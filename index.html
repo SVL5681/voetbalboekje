@@ -276,7 +276,7 @@ button.reeks .ic{width:16px;height:16px}
 .stand .eigen{background:var(--blauwvlak)}.stand .eigen td:first-child{color:var(--inkt)}.stand .eigen th button{font-weight:700}
 .uitleg{padding:0 16px 4px;font-size:.85rem}
 .weg{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-.vorm{display:inline-flex;gap:4px}
+.vorm{display:inline-flex;margin:0 -2px;vertical-align:middle}.vorm button{width:28px;height:44px;display:grid;place-items:center}.vorm button:active i{transform:scale(.88)}.vglvorm .vorm button{width:26px}.vglvorm .vorm i{width:22px;height:22px}.vglvorm .stil{font-size:.82rem}
 .vorm i{width:24px;height:24px;border-radius:7px;display:grid;place-items:center;font-style:normal;font-size:.78rem;font-weight:700;color:#fff}
 .vW{background:#0c7a45}.vG{background:#626873}.vV{background:#b3261e}
 
@@ -760,12 +760,13 @@ function balans(l, team, kant){
   for (const x of l) {
     if (x.hg === null || x.live || (x.h.id !== team && x.a.id !== team) || (kant && x[kant].id !== team)) continue;
     const [wij, zij] = x.h.id === team ? [x.hg, x.ag] : [x.ag, x.hg];
-    b.m++; b.vo += wij; b.te += zij; b[wij > zij ? "w" : wij < zij ? "v" : "g"]++; b.vorm.push(wij > zij ? "W" : wij < zij ? "V" : "G");
+    b.m++; b.vo += wij; b.te += zij; b[wij > zij ? "w" : wij < zij ? "v" : "g"]++; b.vorm.push([wij > zij ? "W" : wij < zij ? "V" : "G", x]);
   }
   return {...b, ds:b.vo - b.te, pt:3 * b.w + b.g, vorm:b.vorm.slice(-5)};
 }
 const VORM = {W:"gewonnen", G:"gelijk", V:"verloren"}, plus = n => n > 0 ? "+" + n : String(n ?? "-");
-const vormRij = v => v.length ? `<span class="vorm" role="img" aria-label="Laatste matchen: ${v.map(x => VORM[x]).join(", ")}">${v.map(x => `<i class="v${x}">${x}</i>`).join("")}</span>` : `<span class="stil">-</span>`;
+/* De gekleurde blokjes van de laatste vijf. Elk blokje opent zijn wedstrijd. */
+const vormRij = v => v.length ? `<span class="vorm" role="group" aria-label="Laatste matchen">${v.map(([x, m]) => `<button data-act="wed" data-id="${esc(m.id)}" aria-label="${esc(`${VORM[x]}, ${m.h.n} ${m.hg} - ${m.ag} ${m.a.n}`)}"><i class="v${x}">${x}</i></button>`).join("")}</span>` : `<span class="stil">-</span>`;
 const plaatsIn = (reeks, team) => { const r = reeksen[reeks]; return r?.stand ? r.standen.find(s => s.soort === "generalRanking")?.rijen.find(x => x.id === team) : null; };
 const plaatsTekst = (reeks, team) => { const x = plaatsIn(reeks, team); return x?.p && x.m ? `${x.p}e van ${reeksen[reeks].standen[0].rijen.length}, ${x.pt} ${x.pt === 1 ? "punt" : "punten"}` : ""; };
 const reeksRij = (id, naam, sub) => `<button class="rijknop" data-act="reeks" data-id="${esc(id)}">${ic("beker")}<span>${esc(naam)}<small class="stil" style="display:block">${esc(sub)}</small></span>${ic("rechts")}</button>`;
@@ -805,7 +806,7 @@ function standDeel(r){
   else if (k === "vorm") {                       // wie haalde de meeste punten in zijn laatste vijf matchen?
     const vijf = id => balans(r.l.filter(m => m.hg !== null && !m.live && (m.h.id === id || m.a.id === id)).sort(opMoment).slice(-5), id);
     t = tabel([["Laatste vijf","Laatste vijf matchen, de recentste rechts"],["Ptn","Punten in de laatste vijf matchen"]], alg.rijen.map(x => ({...vijf(x.id), id:x.id, c:x.c, n:x.n})).sort((a, b) => b.pt - a.pt || b.w - a.w || opSaldo(a, b)).map(x => [x, [vormRij(x.vorm), x.pt]]), r.cat);
-    uitleg = "Wie is nu het best in vorm? Gerangschikt op de punten uit de laatste vijf matchen, berekend door de app. W: gewonnen, G: gelijk, V: verloren. De recentste match staat rechts.";
+    uitleg = "Wie is nu het best in vorm? Gerangschikt op de punten uit de laatste vijf matchen, berekend door de app. W: gewonnen, G: gelijk, V: verloren. De recentste match staat rechts. Tik op een blokje om die wedstrijd te openen.";
   }
   else if (k === "thuis" || k === "uit") { t = tabel(STAND, alg.rijen.map(x => ({...balans(r.l, x.id, k === "thuis" ? "h" : "a"), id:x.id, c:x.c, n:x.n})).sort((a, b) => b.pt - a.pt || b.w - a.w || b.ds - a.ds || b.vo - a.vo).map(rijStand), r.cat); uitleg += " Berekend door de app uit de officiële uitslagen."; }
   else {
@@ -1072,7 +1073,7 @@ function vergelijk(m){
       const top = Math.max(x, y) || 1, w = v => t === "Plaats" ? (n - v + 1) / n * 100 : v / top * 100, beter = x === y ? 0 : (x > y) !== !!laag ? 1 : 2;
       return `<div class="vglrij"><div><b class="${beter === 1 ? "top" : ""}">${f(x)}</b><span>${t}</span><b class="${beter === 2 ? "top" : ""}">${f(y)}</b></div><div class="vglbalk" aria-hidden="true"><i><u class="${beter === 1 ? "top" : ""}" style="width:${w(x)}%"></u></i><i><u class="${beter === 2 ? "top" : ""}" style="width:${w(y)}%"></u></i></div></div>`; }).join("")}
     <div class="vglvorm">${vorm[0]}<span class="stil">Vorm</span>${vorm[1]}</div></div>
-    <p class="stil bron" style="padding-top:0">De gekleurde balk is de sterkste van de twee. Berekend uit de officiële stand en uitslagen van deze reeks.</p>
+    <p class="stil bron" style="padding-top:0">De gekleurde balk is de sterkste van de twee. Berekend uit de officiële stand en uitslagen van deze reeks. Tik op een vormblokje om die wedstrijd te openen.</p>
     ${(o => o.some(x => x[1].length) ? `<h2>Opvallend op dit moment</h2>${o.filter(x => x[1].length).map(([t, x]) => `<div class="kaart"><div class="opvkop">${embleem(t.c)}<b>${esc(t.n)}</b></div>${opvallendRijen(x)}</div>`).join("")}` : "")([m.h, m.a].map(t => [t, opvallend(r.l, t.id)]))}`;
 }
 function wedScherm(m){
