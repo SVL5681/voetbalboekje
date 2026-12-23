@@ -333,6 +333,10 @@ nav .plus .ic{width:28px;height:28px}
 small.op{color:var(--omhoog)!important}small.neer{color:var(--rood)!important}.mijnkop strong small.op,.mijnkop strong small.neer{font-size:.8rem;font-weight:700;margin-right:8px;vertical-align:middle}
 .opv.goed svg{color:var(--omhoog)}.opv.min svg{color:var(--rood)}.opvkop{display:flex;align-items:center;gap:10px;padding:12px 0 6px}
 .voorlopig{margin:0 0 10px;padding:11px 16px;border-radius:16px;background:var(--tipvlak);font-size:.9rem;line-height:1.35}
+.kortrij{display:flex;align-items:center;gap:10px;width:100%;min-height:50px;padding:6px 0;text-align:left;border-bottom:1px solid var(--rand);font-size:.9rem;line-height:1.2}
+.kortrij>span:first-child{width:62px;flex:none;font-size:.8rem}.kortrij>span:nth-child(2){flex:1;min-width:0;overflow-wrap:anywhere}.kortrij small{display:block;margin-top:2px;font-size:.8rem}.kortrij>b{white-space:nowrap}
+.kortrij i{width:24px;height:24px;flex:none;border-radius:7px;display:grid;place-items:center;font-style:normal;font-size:.78rem;font-weight:700;color:#fff}.kortrij .plusn{color:var(--zacht);font-size:.82rem}
+.kaart>.kortrij:last-child{border-bottom:0}.teamrij:has(+.kortrij){border-bottom-color:transparent}
 .weeksom{text-align:center;font-size:.9rem;padding:0 14px 4px}
 .teamrij.ordenrij{margin-left:0;gap:12px;min-height:58px}.ordenrij:last-child{border-bottom:0}.ordenrij>span{flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.2}
 .ordenrij .rond{color:var(--groen)}.ordenrij .rond+.rond{margin-left:-8px}.ordenrij .rond:disabled{opacity:.25}
@@ -506,7 +510,7 @@ function mistRij(club, teams){
 }
 function eigenRij(x){
   const v = eigenEvents(x).filter(e => e.datum >= vandaag() && !e.status).sort(opTijd)[0];
-  return `<div class="teamrij">${ster(true, "stereigen", x.id, eigenNaam(x))}<button class="rijknop" data-act="eigen" data-id="${esc(x.id)}">${embleem(x.club)}<span><b>${esc(eigenNaam(x))}</b><small class="stil" style="display:block">${v ? esc(`${wanneer(v.datum)}: ${titel(v)}`) : "Nog niets gepland"}</small></span>${ic("rechts")}</button></div>`;
+  return `<div class="teamrij">${ster(true, "stereigen", x.id, eigenNaam(x))}<button class="rijknop" data-act="eigen" data-id="${esc(x.id)}">${embleem(x.club)}<span><b>${esc(eigenNaam(x))}</b><small class="stil" style="display:block">${v ? esc(`${wanneer(v.datum)}: ${titel(v)}`) : "Nog niets gepland"}</small></span>${ic("rechts")}</button></div>${kortEigen(x)}`;
 }
 const eigenBlok = () => favs.eigen.length ? `<h2>Zelf bijgehouden</h2><div class="kaart">${favs.eigen.map(eigenRij).join("")}</div>` : "";
 function eigenScherm(x){
@@ -1044,11 +1048,31 @@ function ordenen(){
     const [beeld, naam, sub] = wat(k, x), knop = (d, icoon, t, uit) => `<button class="rond" data-act="schuif" data-w="${k}" data-id="${esc(x.id || x)}" data-d="${d}" aria-label="${esc(naam + (sub ? ", " + sub : ""))} ${t}"${uit ? " disabled" : ""}>${ic(icoon)}</button>`;
     return `<div class="teamrij ordenrij">${beeld}<span><b>${esc(naam)}</b>${sub ? `<small class="stil" style="display:block">${esc(sub)}</small>` : ""}</span>${l.length > 1 ? knop(-1, "omhoog", "naar boven", !i) + knop(1, "omlaag", "naar onder", i === l.length - 1) : ""}</div>`; }).join("")}</div>`).join("")}</main>`;
 }
+/* Onder elke favoriete club en ploeg: de laatste uitslag en de volgende wedstrijd. Bij een club telt je leeftijdsfilter mee. */
+function kortRij(kop, d, u, tekst, eind, act, id){
+  return `<button class="kortrij" data-act="${act}" data-id="${esc(id)}"><span class="stil">${kop}</span><span>${esc(tekst)}<small class="stil">${esc(datum(d, {weekday:"short", day:"numeric", month:"short"}))}${u ? ` om ${esc(u)}` : ""}</small></span>${eind}</button>`;
+}
+function kortVan(sleutel, team){
+  const toon = zichtbaar(), nu = vandaag() + new Date().toTimeString().slice(0, 5), l = (kalenders[sleutel]?.l || []).filter(m => (team || toon(m)) && !favs.uit.includes(m.id)).sort(opMoment);
+  if (!l.length) return "";
+  const wie = m => !team ? `${m.h.n} - ${m.a.n}` : m.h.id === team ? `Thuis tegen ${m.a.n}` : `Uit bij ${m.h.n}`;
+  const meer = (x, m) => { const n = team ? 0 : x.filter(y => y.d === m.d).length - 1; return n > 0 ? `<b class="plusn" aria-label="en nog ${n} die dag">+${n}</b>` : ""; };
+  const af = l.filter(m => !m.live && !m.st && (m.hg !== null || !m.toon && m.d < vandaag())), nuBij = l.find(isNu), straks = l.filter(m => !m.st && m.hg === null && !isNu(m) && m.d + m.u >= nu), v = af.at(-1), s = straks[0], uit = v && team ? uitslagVan(v, team) : "";
+  return (nuBij ? kortRij("Nu", nuBij.d, nuBij.u, wie(nuBij), `<b>${nuBij.hg !== null ? `${nuBij.hg} - ${nuBij.ag}` : "Bezig"}</b>`, "wed", nuBij.id) : "") +
+    (v ? kortRij("Laatste", v.d, "", wie(v), `${v.hg !== null ? `<b>${v.hg} - ${v.ag}</b>` : ""}${uit ? `<i class="v${uit}" role="img" aria-label="${VORM[uit]}">${uit}</i>` : ""}${meer(af, v)}`, "wed", v.id) : "") +
+    (s ? kortRij("Volgende", s.d, s.u, wie(s), meer(straks, s), "wed", s.id) : "");
+}
+/* Hetzelfde voor een ploeg die je zelf bijhoudt, zoals de U6 */
+function kortEigen(x){
+  const l = eigenEvents(x).filter(e => e.type === "wedstrijd" && !e.status && gespeeld(e.games[0])).sort(opTijd), e = l.at(-1); if (!e) return "";
+  const g = e.games[0], u = g.wij > g.zij ? "W" : g.wij < g.zij ? "V" : "G";
+  return kortRij("Laatste", e.datum, "", titel(e), `<b>${e.thuis ? `${g.wij} - ${g.zij}` : `${g.zij} - ${g.wij}`}</b><i class="v${u}" role="img" aria-label="${VORM[u]}">${u}</i>`, "open", e.id);
+}
 function favorieten(){
   const f = scherm.fav, nuTijd = vandaag() + new Date().toTimeString().slice(0, 5);
-  const kop = lichteKop("Favorieten", "", "", `<button class="rond" data-act="favplus" aria-label="Club of team toevoegen">${ic("plus")}</button>`) + `<main style="padding-bottom:0"><div class="keuze twee" role="group" aria-label="Wat tonen"><button data-act="fav" data-w="tijdlijn" aria-pressed="${f !== "teams"}">Wedstrijden</button><button data-act="fav" data-w="teams" aria-pressed="${f === "teams"}">Beheren (${favs.reeksen.length + favs.clubs.length + favs.teams.length + favs.eigen.length})</button></div>${zoekKnop}</main>`;
+  const kop = lichteKop("Favorieten", "", "", `<button class="rond" data-act="favplus" aria-label="Club of team toevoegen">${ic("plus")}</button>`) + `<main style="padding-bottom:0"><div class="keuze twee" role="group" aria-label="Wat tonen"><button data-act="fav" data-w="tijdlijn" aria-pressed="${f !== "teams"}">Wedstrijden</button><button data-act="fav" data-w="teams" aria-pressed="${f === "teams"}">Overzicht (${favs.reeksen.length + favs.clubs.length + favs.teams.length + favs.eigen.length})</button></div>${zoekKnop}</main>`;
   if (f === "teams" && scherm.orden) return kop.replace(zoekKnop, "") + ordenen();
-  if (f === "teams") return kop + `<main>${kanOrdenen() ? `<button class="link meer" data-act="orden" style="margin-top:0">Volgorde aanpassen</button>` : ""}${eigenBlok()}${favs.reeksen.length ? `<h2>Reeksen</h2><div class="kaart">${favs.reeksen.map(r => reeksStrook(r.id, r.naam)).join("")}</div>` : ""}${favs.clubs.length ? `<h2>Clubs</h2><div class="kaart">${favs.clubs.map(c => `<div class="teamrij">${ster(true, "sterclub", c, clubMet.get(c)?.naam)}<button class="rijknop" data-act="club" data-id="${esc(c)}">${embleem(c)}<span><b>${esc(clubMet.get(c)?.naam)}</b><span class="stil" style="display:block">Alle ploegen</span></span>${ic("rechts")}</button></div>`).join("")}</div>` : ""}${favs.teams.length ? "<h2>Teams</h2>" : ""}<div class="kaart">${favs.teams.map(t => `<div class="teamrij">${ster(true, "sterteam", t.id, t.naam)}<button class="rijknop" data-act="ploeg" data-id="${esc(t.id)}">${embleem(t.club)}<span><b>${esc(clubMet.get(t.club)?.naam || "")}</b><span class="stil" style="display:block">${esc(t.naam)}</span></span>${ic("rechts")}</button></div>`).join("")}<button class="rijknop" data-act="favplus">${ic("plus")}<span>Club of team toevoegen</span></button><button class="rijknop" data-act="zoek">${ic("plus")}<span>Reeks toevoegen</span></button></div></main>`;
+  if (f === "teams") return kop + `<main>${kanOrdenen() ? `<button class="link meer" data-act="orden" style="margin-top:0">Volgorde aanpassen</button>` : ""}${eigenBlok()}${favs.reeksen.length ? `<h2>Reeksen</h2><div class="kaart">${favs.reeksen.map(r => reeksStrook(r.id, r.naam)).join("")}</div>` : ""}${favs.clubs.length ? `<h2>Clubs</h2><div class="kaart">${favs.clubs.map(c => `<div class="teamrij">${ster(true, "sterclub", c, clubMet.get(c)?.naam)}<button class="rijknop" data-act="club" data-id="${esc(c)}">${embleem(c)}<span><b>${esc(clubMet.get(c)?.naam)}</b><span class="stil" style="display:block">Alle ploegen</span></span>${ic("rechts")}</button></div>${kortVan("c" + c)}`).join("")}</div>` : ""}${favs.teams.length ? "<h2>Teams</h2>" : ""}<div class="kaart">${favs.teams.map(t => `<div class="teamrij">${ster(true, "sterteam", t.id, t.naam)}<button class="rijknop" data-act="ploeg" data-id="${esc(t.id)}">${embleem(t.club)}<span><b>${esc(clubMet.get(t.club)?.naam || "")}</b><span class="stil" style="display:block">${esc(t.naam)}</span></span>${ic("rechts")}</button></div>${kortVan(t.id, t.id)}`).join("")}<button class="rijknop" data-act="favplus">${ic("plus")}<span>Club of team toevoegen</span></button><button class="rijknop" data-act="zoek">${ic("plus")}<span>Reeks toevoegen</span></button></div></main>`;
   const l = [...alleMatchen().values()].filter(zichtbaar()).sort(opMoment);
   const voorbij = l.filter(m => m.hg !== null && !m.live || m.d < vandaag()), straks = l.filter(m => !voorbij.includes(m));
   const volgende = straks.find(m => m.d + m.u >= nuTijd && !m.st)?.id;
