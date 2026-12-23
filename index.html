@@ -12,13 +12,28 @@
 <link rel="preconnect" href="https://belgianfootball.s3.eu-central-1.amazonaws.com">
 <link rel="manifest" href="manifest.webmanifest">
 <title>Voetbalboekje</title>
+<script>
+/* Meteen het juiste thema, anders flitst een donkere app even wit */
+function donkerNu(w){ return w === "donker" || w === "auto" && matchMedia("(prefers-color-scheme: dark)").matches; }
+try { document.documentElement.classList.toggle("donker", donkerNu(localStorage.getItem("thema"))); } catch {}
+</script>
 <style>
 :root{
   color-scheme:light;
   --van:#17806f; --tot:#0f8a43; --fel:#1ed760; --groen:#0c7a45; --lijn:#12a150; --op:#fff; --opfel:#1d2126; --boord:transparent;
   --inkt:#1d2126; --zacht:#626873; --grond:#f5f6fa; --kaart:#fff; --rand:#e6e8ed; --vak:#e6e9ed;
   --blauw:#1769aa; --blauwvlak:#ebf6fe; --rood:#b3261e;
+  --veld:#eff1f4; --knoprand:#c9ced6; --grijs:#8b929d; --streep:#f4f5f8; --reekskop:#fafbfc; --netvlak:#fdecea; --zweef:#fffffff5; --punt:#c3c9d3; --tipvlak:#fff6d6; --ster:#b07d00; --opwit:#0c7a45; --focus:#1a73d9;
 }
+/* Donker thema. De clubkleuren rekent kleuren() uit; hier staan enkel de grijzen. */
+html.donker{
+  color-scheme:dark;
+  --groen:#3fd283; --lijn:#1fae5c; --inkt:#eceef2; --zacht:#a3aab6; --grond:#101317; --kaart:#1b1f26; --rand:#2c323b; --vak:#2a3039;
+  --blauw:#8cc6f5; --blauwvlak:#1b2c3a; --rood:#ff8f86;
+  --veld:#272d36; --knoprand:#434b57; --grijs:#8b929d; --streep:#1f242c; --reekskop:#20252d; --netvlak:#43211f; --zweef:#1f242cf5; --punt:#59616e; --tipvlak:#3b3318; --ster:#ffc42e; --focus:#7db8ff;
+}
+.donker img.embleem{background:#fff;border-radius:22%;padding:1px}
+.donker nav>*{box-shadow:0 4px 22px #0009}.donker .keuze [aria-pressed=true]{background:#4a5361}
 *{box-sizing:border-box}
 body{margin:0;background:var(--grond);color:var(--inkt);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 #app{max-width:620px;margin:0 auto}
@@ -28,7 +43,7 @@ h1{font-size:1.12rem;font-weight:650;line-height:1.25;overflow-wrap:anywhere}
 h2{font-size:.8rem;font-weight:500;text-transform:uppercase;letter-spacing:.03em;color:var(--zacht);text-align:center;padding:22px 14px 9px}
 button,input,textarea{font:inherit;color:inherit}
 button,.rijknop{cursor:pointer;border:0;background:none;padding:0;text-decoration:none;color:inherit;-webkit-tap-highlight-color:transparent}
-:focus-visible{outline:3px solid #1a73d9;outline-offset:2px}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .stil{color:var(--zacht)}
 .gevaar,.gevaar .ic{color:var(--rood)!important}
@@ -48,10 +63,10 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .week button{min-height:66px;display:flex;flex-direction:column;align-items:center;font-size:1.3rem;font-variant-numeric:tabular-nums}
 .week button b{font-weight:400;width:42px;height:42px;display:grid;place-items:center;border-radius:50%}
 .week .vandaag b{box-shadow:inset 0 0 0 1.5px currentColor}
-.week [aria-pressed=true] b{background:#fff;color:var(--groen);font-weight:600}
-.week i{font-style:normal;font-size:.75rem;line-height:18px;min-width:28px;padding:0 7px;border-radius:9px;background:#fff;color:var(--groen);font-weight:650;margin-top:2px}
+.week [aria-pressed=true] b{background:#fff;color:var(--opwit);font-weight:600}
+.week i{font-style:normal;font-size:.75rem;line-height:18px;min-width:28px;padding:0 7px;border-radius:9px;background:#fff;color:var(--opwit);font-weight:650;margin-top:2px}
 .maand button{min-height:58px}
-.maand .buiten{opacity:.75}
+.maand .buiten{opacity:.92}.maand .buiten b{font-size:1.05rem}
 .kop :focus-visible{outline-color:var(--op)}
 .greep{display:block;width:100%;height:28px}
 .greep::before{content:"";display:block;width:46px;height:5px;border-radius:3px;background:currentColor;opacity:.6;margin:auto}
@@ -73,9 +88,9 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .regel .cijfer.dagen{white-space:normal;max-width:66px;text-align:right;line-height:1.25}
 .route{grid-column:2/-1;list-style:none;margin:6px 0 0;padding:0;font-size:.92rem}
 .route li{position:relative;padding:3px 0 3px 22px;overflow-wrap:anywhere}
-.route li::before{content:"";position:absolute;left:2px;top:9px;width:10px;height:10px;border-radius:50%;background:#c3c9d3}
-.route li+li::after{content:"";position:absolute;left:6px;top:-9px;height:14px;border-left:2px dotted #c3c9d3}
-.leeg{text-align:center;padding:26px 20px;background:repeating-linear-gradient(120deg,#fff 0 34px,#f4f5f8 34px 68px)}
+.route li::before{content:"";position:absolute;left:2px;top:9px;width:10px;height:10px;border-radius:50%;background:var(--punt)}
+.route li+li::after{content:"";position:absolute;left:6px;top:-9px;height:14px;border-left:2px dotted var(--punt)}
+.leeg{text-align:center;padding:26px 20px;background:repeating-linear-gradient(120deg,var(--kaart) 0 34px,var(--streep) 34px 68px)}
 
 /* Lichte kop, kaarten en rijen */
 .licht{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;text-align:center;padding:calc(12px + env(safe-area-inset-top)) 10px 14px;min-height:70px}
@@ -91,7 +106,7 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .info b{font-variant-numeric:tabular-nums}
 .wedkop{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0 2px}
 .wedkop b{overflow-wrap:anywhere}
-.chip{min-height:44px;padding:0 15px;border:1px solid #c9ced6;border-radius:22px;font-size:.9rem;background:#fff}
+.chip{min-height:44px;padding:0 15px;border:1px solid var(--knoprand);border-radius:22px;font-size:.9rem;background:var(--kaart)}
 .teller{display:flex;align-items:center;gap:4px;padding:5px 0}
 .teller span{flex:1;min-width:0;overflow-wrap:anywhere}
 .teller output{width:50px;height:46px;display:grid;place-items:center;background:var(--vak);border-radius:11px;font-size:1.3rem;font-variant-numeric:tabular-nums}
@@ -100,15 +115,15 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .fotos{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:12px 0}
 .fotos button{overflow:hidden;aspect-ratio:1;border-radius:12px}
 .fotos img{width:100%;height:100%;object-fit:cover;display:block}
-.tip{margin:14px;padding:14px 16px;border-radius:18px;background:#fff6d6}
+.tip{margin:14px;padding:14px 16px;border-radius:18px;background:var(--tipvlak)}
 
 /* Seizoen */
 .keuze{display:grid;grid-template-columns:repeat(3,1fr);background:var(--vak);border-radius:24px;padding:3px;margin-bottom:14px}
 .keuze button{min-height:44px;border-radius:21px;font-size:.9rem;font-weight:600;padding:2px 6px;overflow-wrap:anywhere}
-.keuze [aria-pressed=true]{background:#fff}
+.keuze [aria-pressed=true]{background:var(--kaart)}
 
 /* Ploeg kiezen */
-.embleem{width:34px;height:34px;object-fit:contain;flex:none;color:#8b929d}
+.embleem{width:34px;height:34px;object-fit:contain;flex:none;color:var(--grijs)}
 .club{display:flex;align-items:center;gap:14px;width:100%;min-height:62px;padding:8px 16px;text-align:left}
 .club+.club{border-top:1px solid var(--rand)}
 .club .embleem{width:42px;height:42px}
@@ -128,13 +143,13 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .kiesveld i{display:grid}
 
 /* Favorieten */
-.ster{width:46px;min-height:46px;display:grid;place-items:center;flex:none;color:#8b929d}
-.ster.aan{color:#b07d00}.ster.aan path{fill:#ffc42e}
-.licht .ster{color:#626873}.licht .ster.aan{color:#b07d00}
+.ster{width:46px;min-height:46px;display:grid;place-items:center;flex:none;color:var(--grijs)}
+.ster.aan{color:var(--ster)}.ster.aan path{fill:#ffc42e}
+.licht .ster{color:var(--zacht)}.licht .ster.aan{color:var(--ster)}
 .keuze.twee{grid-template-columns:1fr 1fr}
 .keuze.vier{grid-template-columns:.8fr 1.15fr 1.15fr .85fr}.keuze.vier button{font-size:.85rem;padding:2px}
 .favknop{padding-top:2px}
-.favknop button{flex:none;display:flex;align-items:center;gap:9px;min-height:52px;max-width:235px;padding:6px 16px 6px 10px;border:1px solid #c9ced6;border-radius:18px;background:#fff;text-align:left;font-size:.9rem;line-height:1.15;font-weight:600}
+.favknop button{flex:none;display:flex;align-items:center;gap:9px;min-height:52px;max-width:235px;padding:6px 16px 6px 10px;border:1px solid var(--knoprand);border-radius:18px;background:var(--kaart);text-align:left;font-size:.9rem;line-height:1.15;font-weight:600}
 .favknop button span{overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .favknop small{display:block;font-weight:500;font-size:.8rem}
 .favknop button:last-child{padding:6px 14px}
@@ -155,12 +170,12 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .vglrij span{font-size:.85rem;color:var(--zacht)}.vglrij b{font-weight:500;text-align:left}.vglrij b:last-child{text-align:right}.vglrij b.top{font-weight:750}
 .vglbalk{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:5px}
 .vglbalk i{height:7px;border-radius:4px;background:var(--vak);display:flex;overflow:hidden}.vglbalk i:first-child{justify-content:flex-end}
-.vglbalk u{background:#8b929d;border-radius:4px}.vglbalk u.top{background:var(--lijn)}
+.vglbalk u{background:var(--grijs);border-radius:4px}.vglbalk u.top{background:var(--lijn)}
 .vglvorm{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:12px 0;border-top:1px solid var(--rand);margin-top:6px}
 .filters{display:flex;gap:8px;padding:0 14px 12px;overflow-x:auto;scrollbar-width:none}
 .filters .chip{flex:none}
 .filters [aria-pressed=true]{background:var(--fel);border-color:var(--fel);color:var(--opfel);font-weight:600}
-.reeks{background:#fafbfc;border-bottom:1px solid var(--rand);padding:7px 16px;font-size:.85rem;color:var(--zacht)}
+.reeks{background:var(--reekskop);border-bottom:1px solid var(--rand);padding:7px 16px;font-size:.85rem;color:var(--zacht)}
 .wed+.reeks,.regel+.reeks{border-top:1px solid var(--rand)}
 .wed{display:flex;align-items:center}
 .wed+.wed{border-top:1px solid var(--rand)}
@@ -179,9 +194,9 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .kant b{font-weight:500;font-variant-numeric:tabular-nums}
 .wint>span,.wint b{font-weight:700}
 .live{color:var(--rood)!important;font-weight:700}
-.wed.net,.duel.net{background:#fdecea}.scoort,.scoort b,.duel.net>div>b{color:var(--rood);font-weight:750}
+.wed.net,.duel.net{background:var(--netvlak)}.scoort,.scoort b,.duel.net>div>b{color:var(--rood);font-weight:750}
 html.app{overscroll-behavior-y:none}
-#trek{position:fixed;left:50%;top:env(safe-area-inset-top);transform:translate(-50%,-50px);opacity:0;pointer-events:none;z-index:6;width:42px;height:42px;border-radius:50%;background:#fff;color:var(--zacht);display:grid;place-items:center;box-shadow:0 3px 14px #0003}
+#trek{position:fixed;left:50%;top:env(safe-area-inset-top);transform:translate(-50%,-50px);opacity:0;pointer-events:none;z-index:6;width:42px;height:42px;border-radius:50%;background:var(--kaart);color:var(--zacht);display:grid;place-items:center;box-shadow:0 3px 14px #0003}
 #trek.klaar,#trek.draait{color:var(--inkt)}
 #trek.draait svg{animation:rond .8s linear infinite}
 @keyframes rond{from{rotate:0deg}to{rotate:360deg}}
@@ -193,7 +208,7 @@ html.app{overscroll-behavior-y:none}
 .ploegkant .embleem{width:58px;height:58px}
 .link{text-decoration:underline;text-underline-offset:3px;min-height:44px;color:var(--groen);font-weight:600}
 .meer{display:block;margin:8px auto 0}
-select{display:block;width:100%;min-height:46px;margin-top:6px;border:0;border-radius:11px;padding:10px 12px;background:#eff1f4;font:inherit;color:inherit}
+select{display:block;width:100%;min-height:46px;margin-top:6px;border:0;border-radius:11px;padding:10px 12px;background:var(--veld);font:inherit;color:inherit}
 
 /* Delen */
 .deelbeeld{display:block;width:calc(100% - 40px);max-width:420px;aspect-ratio:1;margin:10px auto 18px;border-radius:22px;box-shadow:0 4px 20px #1d212633}
@@ -221,7 +236,7 @@ select{display:block;width:100%;min-height:46px;margin-top:6px;border:0;border-r
 .nieuwsrij .wat{display:block;padding:9px 16px 0 48px;font-size:.8rem;font-weight:600;color:var(--zacht)}
 .nieuwsrij .letop{color:var(--rood)}
 nav .bol{position:relative}
-nav .bol::after{content:"";position:absolute;top:9px;left:calc(50% + 9px);width:10px;height:10px;border-radius:50%;background:var(--rood);box-shadow:0 0 0 2px #fff}
+nav .bol::after{content:"";position:absolute;top:9px;left:calc(50% + 9px);width:10px;height:10px;border-radius:50%;background:var(--rood);box-shadow:0 0 0 2px var(--kaart)}
 /* Embleem als icoon */
 .icoonrij{display:flex;align-items:center;gap:14px;padding:12px 0}
 .icoonvb{width:60px;height:60px;border-radius:14px;background:#fff;box-shadow:0 0 0 1px var(--rand),0 2px 8px #1d212622;display:grid;place-items:center;overflow:hidden;flex:none}
@@ -232,9 +247,9 @@ nav .bol::after{content:"";position:absolute;top:9px;left:calc(50% + 9px);width:
 .staal i{flex:1}
 .rijknop[aria-pressed] .ic{visibility:hidden}.rijknop[aria-pressed=true] .ic{visibility:visible}
 .kleurveld{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:58px}
-.kleurveld input{width:52px;height:40px;min-height:40px;padding:3px;margin:0;border:1px solid #8b929d;border-radius:11px;background:#fff}
+.kleurveld input{width:52px;height:40px;min-height:40px;padding:3px;margin:0;border:1px solid var(--grijs);border-radius:11px;background:var(--kaart)}
 /* Zoeken en reekskoppen */
-.zoekknop,#zoekveld{display:flex;align-items:center;gap:10px;width:100%;min-height:46px;border:1px solid var(--rand);border-radius:23px;background:#fff;padding:0 16px;margin:0 0 14px;color:var(--zacht);text-align:left;font:inherit}
+.zoekknop,#zoekveld{display:flex;align-items:center;gap:10px;width:100%;min-height:46px;border:1px solid var(--rand);border-radius:23px;background:var(--kaart);padding:0 16px;margin:0 0 14px;color:var(--zacht);text-align:left;font:inherit}
 #zoekveld{color:inherit;-webkit-appearance:none;appearance:none}
 .zoekknop .ic{width:20px;height:20px}
 .chips.midden{justify-content:center}
@@ -258,7 +273,7 @@ button.reeks .ic{width:16px;height:16px}
 .stand tbody th{font-weight:500;text-align:left}
 .stand tbody th button{display:flex;align-items:center;gap:7px;width:100%;min-height:46px;padding:5px 0;text-align:left;line-height:1.15;font-size:.86rem;overflow-wrap:anywhere}
 .stand .embleem{width:22px;height:22px;flex:none}
-.stand .eigen{background:var(--blauwvlak)}.stand .eigen th button{font-weight:700}
+.stand .eigen{background:var(--blauwvlak)}.stand .eigen td:first-child{color:var(--inkt)}.stand .eigen th button{font-weight:700}
 .uitleg{padding:0 16px 4px;font-size:.85rem}
 .weg{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .vorm{display:inline-flex;gap:4px}
@@ -269,7 +284,7 @@ button.reeks .ic{width:16px;height:16px}
 .vol .dagblok{content-visibility:visible}
 /* Zwevend menu */
 nav{position:fixed;inset:auto 0 0;max-width:620px;margin:auto;padding:0 10px calc(14px + env(safe-area-inset-bottom));display:flex;z-index:2;pointer-events:none}
-nav>*{pointer-events:auto;background:#fffffff5;box-shadow:0 4px 22px #1d212626}
+nav>*{pointer-events:auto;background:var(--zweef);box-shadow:0 4px 22px #1d212626}
 nav .tabs{flex:1;display:flex;border-radius:33px;padding:4px}
 nav .tabs button{flex:1;min-width:0;height:58px;border-radius:29px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:.68rem;letter-spacing:-.01em;font-weight:600}
 nav [aria-current=page]{background:var(--vak);color:var(--groen)}
@@ -289,24 +304,24 @@ dialog::backdrop{background:#1d2126a6}
 #formdlg form{min-height:100%;display:flex;flex-direction:column}
 #kiesdlg .inhoud{padding:0 14px}
 #formdlg .inhoud{flex:1;padding:0 14px}
-.voet{position:sticky;bottom:0;display:flex;justify-content:flex-end;gap:10px;background:#fff;padding:12px 16px calc(12px + env(safe-area-inset-bottom))}
+.voet{position:sticky;bottom:0;display:flex;justify-content:flex-end;gap:10px;background:var(--kaart);padding:12px 16px calc(12px + env(safe-area-inset-bottom))}
 label{display:block;padding:11px 0;font-size:.92rem}
 label small{color:var(--zacht);font-size:inherit}
 .kaart>label+label,.kaart>.duo+label{border-top:1px solid var(--rand)}
-input,textarea{display:block;width:100%;min-height:46px;margin-top:6px;border:1px solid transparent;border-radius:11px;padding:10px 12px;background:#eff1f4;font-size:1rem}
+input,textarea{display:block;width:100%;min-height:46px;margin-top:6px;border:1px solid transparent;border-radius:11px;padding:10px 12px;background:var(--veld);font-size:1rem}
 input[type=date],input[type=time]{-webkit-appearance:none;appearance:none;min-width:0}
 .duo{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .chips{display:flex;flex-wrap:wrap;gap:8px;padding:2px 0 14px;align-items:center}
 fieldset{border:0;padding:0;margin:0 0 16px;display:flex;justify-content:center;gap:8px}
 fieldset label{position:relative;padding:0}
 fieldset input{position:absolute;opacity:0;inset:0;height:100%;margin:0;cursor:pointer}
-fieldset span{display:grid;place-items:center;min-height:44px;padding:0 20px;border:1px solid #8b929d;border-radius:11px;background:#fff}
+fieldset span{display:grid;place-items:center;min-height:44px;padding:0 20px;border:1px solid var(--grijs);border-radius:11px;background:var(--kaart)}
 fieldset input:checked+span{background:var(--fel);border-color:var(--fel);color:var(--opfel);font-weight:600}
-fieldset input:focus-visible+span{outline:3px solid #1a73d9;outline-offset:2px}
+fieldset input:focus-visible+span{outline:3px solid var(--focus);outline-offset:2px}
 #fotodlg{border-radius:22px;padding:14px;width:min(560px,calc(100vw - 24px))}
 #fotodlg img{width:100%;max-height:70dvh;object-fit:contain;display:block;border-radius:12px}
 #fotodlg .chips{justify-content:space-between;padding:14px 0 0}
-#melding{position:fixed;left:50%;translate:-50% 0;bottom:calc(96px + env(safe-area-inset-bottom));background:var(--inkt);color:#fff;border-radius:22px;padding:11px 20px;z-index:5;width:max-content;max-width:90vw}
+#melding{position:fixed;left:50%;translate:-50% 0;bottom:calc(96px + env(safe-area-inset-bottom));background:var(--inkt);color:var(--kaart);border-radius:22px;padding:11px 20px;z-index:5;width:max-content;max-width:90vw}
 #melding:empty{display:none}
 [hidden]{display:none!important}
 </style>
@@ -1042,15 +1057,25 @@ function thema([a, b]){
   const accent = !wit && b && contrast(b, "e6e9ed") >= 4.5 ? b : donkerder(a, "e6e9ed", 4.6), vlak = meng(a, "ffffff", .88);
   return {van, tot, op:wit ? "ffffff" : INKT, fel:wit ? van : a, opfel:wit ? "ffffff" : INKT, groen:accent, lijn:donkerder(a, "ffffff", 3.1), blauw:donkerder(accent, vlak, 4.6), blauwvlak:vlak, boord:b && contrast(b, van) > 1.25 ? b : ""};
 }
+/* Donker: dezelfde clubkleuren, maar lichter gemaakt waar ze op een donkere achtergrond staan */
+const DONKER = "1b1f26", lichter = (h, tegen, min) => { let k = h; for (let d = 0; contrast(k, tegen) < min && d < 1; ) k = meng(h, "ffffff", d += .03); return k; };
+function themaDonker([a, b], t){
+  const accent = lichter(a, "2a3039", 4.8), vlak = meng(a, DONKER, .82), fel = lichter(t.fel, DONKER, 2);
+  return {...t, van:lichter(t.van, "101317", 1.3), fel, opfel:contrast(fel, "ffffff") >= contrast(fel, INKT) ? "ffffff" : INKT, groen:accent, lijn:lichter(a, DONKER, 3.1), blauw:lichter(accent, vlak, 4.8), blauwvlak:vlak};
+}
 let themaNu = "";
 function kleuren(){
-  const {k} = gekozenKleur(), sleutel = String(k); if (sleutel === themaNu) return;
+  const donker = donkerNu(inst.thema), {k} = gekozenKleur(), sleutel = `${k}|${donker}`; if (sleutel === themaNu) return;
   themaNu = sleutel;
-  const t = k ? thema(k) : {}, st = document.documentElement.style;
-  for (const n of ["van","tot","op","fel","opfel","groen","lijn","blauw","blauwvlak","boord"]) t[n] ? st.setProperty("--" + n, "#" + t[n]) : st.removeProperty("--" + n);
+  const basis = k ? thema(k) : {}, t = k && donker ? themaDonker(k, basis) : {...basis}, st = document.documentElement.style;
+  t.opwit = basis.groen; document.documentElement.classList.toggle("donker", donker);
+  for (const n of ["van","tot","op","fel","opfel","groen","lijn","blauw","blauwvlak","boord","opwit"]) t[n] ? st.setProperty("--" + n, "#" + t[n]) : st.removeProperty("--" + n);
   $("meta[name=theme-color]").content = "#" + (t.van || STANDAARD[0]);
 }
 const staal = k => `<span class="staal" aria-hidden="true">${k.map(x => `<i style="background:#${x}"></i>`).join("")}</span>`;
+const themaKeuze = () => `<h2>Weergave</h2><div class="keuze" role="group" aria-label="Weergave">${[["licht","Licht"],["donker","Donker"],["auto","Automatisch"]].map(([w, x]) => `<button data-act="thema" data-w="${w}" aria-pressed="${(inst.thema || "licht") === w}">${x}</button>`).join("")}</div>${inst.thema === "auto" ? `<p class="stil uitleg">Volgt de instelling van je toestel: overdag licht, 's avonds donker als je dat zo koos.</p>` : ""}`;
+function bewaarThema(){ try { localStorage.setItem("thema", inst.thema || "licht"); } catch {} }      // enkel voor de eerste tel bij het openen
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { if (db && inst.thema === "auto") { kleuren(); } });
 function kleurKeuze(){
   const nu = gekozenKleur().wat, knop = (w, k, t) => `<button class="rijknop" data-act="kleur" data-w="${esc(w)}" aria-pressed="${nu === w}">${staal(k)}<span>${esc(t)}</span>${ic("vink")}</button>`;
   return `<h2>Kleuren</h2><div class="kaart">${kleurClubs().slice(0, 10).map(id => knop(id, clubMet.get(id).kleuren, clubMet.get(id).naam)).join("")}${knop("standaard", STANDAARD, "Standaard groen")}
@@ -1283,6 +1308,7 @@ function standVan(r, fav){
 /* ---------- Meer: kleuren, icoon en reservekopie ---------- */
 function meer(){
   return lichteKop("Meer") + `<main>${icoonLink && !alsApp ? icoonKeuze() : ""}
+    ${themaKeuze()}
     ${kleurKeuze()}
     ${icoonLink && !alsApp ? "" : icoonKeuze()}
     <h2>Reservekopie</h2><div class="kaart">${rij("export","neer","Kopie bewaren")}${rij("import","op","Kopie terugzetten")}</div>
@@ -1695,7 +1721,7 @@ function leesKopie(tekst){
     return {id:e.id, ...(isNr(e.off) && {off:e.off}), type, titel:s(e.titel), club:club(e.club), thuis:!!e.thuis, datum:e.datum, samen:uur(e.samen), uur:uur(e.uur), plaats:s(e.plaats), notitie:s(e.notitie), games, ...(s(e.ploeg) && {ploeg:s(e.ploeg), ploegClub:club(e.ploegClub)})};
   });
   const fotos = b.fotos.filter(f => s(f.id) && s(f.eventId) && /^data:image\/jpeg;base64,/.test(f.data)).map(({id,eventId,data}) => ({id,eventId,data}));
-  return {ev, fotos, inst:{...(b.inst && "naam" in b.inst && {naam:"", team:isNr(b.inst.team) ? b.inst.team : "", teamNaam:s(b.inst.teamNaam), cat:s(b.inst.cat)}), ploeg:s(b.inst?.ploeg), club:club(b.inst?.club), kleur:/^(#[0-9a-f]{6}|\d{1,12}|standaard)$/.test(b.inst?.kleur) ? b.inst.kleur : "", wissel:b.inst?.wissel === true, stand:isReeks(b.inst?.stand) ? b.inst.stand : "", standFav:s(b.inst?.standFav), mijn:s(b.inst?.mijn), leeftijd:lijst(b.inst?.leeftijd).filter(x => /^(U\d{1,2}|Volwassenen)$/.test(x))},
+  return {ev, fotos, inst:{...(b.inst && "naam" in b.inst && {naam:"", team:isNr(b.inst.team) ? b.inst.team : "", teamNaam:s(b.inst.teamNaam), cat:s(b.inst.cat)}), ploeg:s(b.inst?.ploeg), club:club(b.inst?.club), kleur:/^(#[0-9a-f]{6}|\d{1,12}|standaard)$/.test(b.inst?.kleur) ? b.inst.kleur : "", wissel:b.inst?.wissel === true, thema:["licht","donker","auto"].includes(b.inst?.thema) ? b.inst.thema : "", stand:isReeks(b.inst?.stand) ? b.inst.stand : "", standFav:s(b.inst?.standFav), mijn:s(b.inst?.mijn), leeftijd:lijst(b.inst?.leeftijd).filter(x => /^(U\d{1,2}|Volwassenen)$/.test(x))},
     favs:{reeksen:lijst(b.favs?.reeksen).filter(r => isReeks(r?.id)).slice(0, MAX_REEKSEN).map(r => ({id:r.id, naam:s(r.naam)})), clubs:[...new Set(lijst(b.favs?.clubs).filter(c => clubMet.has(c)))].slice(0, MAX_CLUBS), teams:lijst(b.favs?.teams).filter(t => isNr(t?.id)).slice(0, MAX_TEAMS).map(t => ({id:t.id, club:club(t.club), naam:s(t.naam)})), los:lijst(b.favs?.los).filter(l => isNr(l?.id) && isNr(l?.team)).map(({id, team}) => ({id, team})), uit:lijst(b.favs?.uit).filter(isNr), eigen:lijst(b.favs?.eigen).filter(x => clubMet.has(x?.club) && JEUGD.includes(x?.cat)).slice(0, MAX_EIGEN).map(x => ({id:`${x.club}-${x.cat}`, club:x.club, cat:x.cat, t:0}))}};
 }
 $("#backupkies").addEventListener("change", async ev => {
@@ -1741,6 +1767,7 @@ const acties = {
     const url = new URL(b.dataset.id === "1797" ? "icoon/1797/" : "?icoon=" + b.dataset.id, location.origin + location.pathname).href;
     try { await navigator.clipboard.writeText(url); meld("Link gekopieerd, plak hem in Safari"); } catch { prompt("Kopieer deze link", url); }
   },
+  async thema(b){ inst = {...inst, thema:b.dataset.w}; bewaarThema(); await metaPut("inst", inst); return teken(); },
   kleur(b){ return zetKleur({kleur:b.dataset.w, wissel:false}); },
   wissel(){ return zetKleur({kleur:gekozenKleur().wat, wissel:!inst.wissel}); },
   blad(b){ scherm.blad = b.dataset.w; teken(); },
@@ -1908,7 +1935,7 @@ async function laad(){
   ruw = await vraag(lees("events").getAll());
   inst = {...inst, ...await vraag(lees("meta").get("inst"))};
   favs = {...favs, ...await vraag(lees("meta").get("favs"))};
-  await zonderSpeler(); zorgClub();
+  await zonderSpeler(); zorgClub(); bewaarThema();
   plekken = await vraag(lees("meta").get("plekken")) || {};
   nieuws = await vraag(lees("meta").get("nieuws")) || [];
   for (const t of nodig()) { const k = await vraag(lees("meta").get("kal:" + t)); if (k) kalenders[t] = k; }
