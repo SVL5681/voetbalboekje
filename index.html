@@ -603,7 +603,8 @@ function nieuwsBlok(){
 }
 
 /* ---------- Volgende wedstrijd, met aftelling ---------- */
-function aftel(d, u){
+function aftel(d, u, vanaf){                       // vanaf: de dag die je in de agenda aantikte, telt enkel als die na vandaag ligt
+  if (vanaf > vandaag()) { const n = Math.round((dag(d) - dag(vanaf)) / 864e5); return n > 1 ? `Over ${n} dagen` : n === 1 ? "Over 1 dag" : "Op deze dag"; }
   const dagenTot = Math.round((dag(d) - dag(vandaag())) / 864e5);
   if (dagenTot > 1) return `Over ${dagenTot} dagen`;
   if (dagenTot === 1) return "Morgen";
@@ -611,17 +612,17 @@ function aftel(d, u){
   const min = Math.ceil((new Date(`${d}T${u}`) - Date.now()) / 6e4);
   return min <= 0 ? "Bezig" : min < 60 ? `Over ${min} min` : `Over ${Math.floor(min / 60)} u${min % 60 ? ` ${min % 60} min` : ""}`;
 }
-setInterval(() => document.querySelectorAll(".aftel").forEach(x => { const t = aftel(x.dataset.d, x.dataset.u); if (x.textContent !== t) x.textContent = t; }), 2e4);
-function volgendeKaart(){
-  const toon = zichtbaar(), nu = vandaag(), voorbij = (d, u) => d === nu && u && Date.now() - new Date(`${d}T${u}`) > 72e5;
-  const e = events.filter(e => e.datum >= nu && !e.status && (e.type !== "wedstrijd" || !voorbij(e.datum, e.uur) && !(e.datum === nu && e.games.some(gespeeld)))).sort(opTijd)[0];
-  const m = !e && [...alleMatchen().values()].filter(m => m.d >= nu && !m.st && m.hg === null && toon(m) && !voorbij(m.d, m.u)).sort(opMoment)[0];
+setInterval(() => document.querySelectorAll(".aftel").forEach(x => { const t = aftel(x.dataset.d, x.dataset.u, x.dataset.v); if (x.textContent !== t) x.textContent = t; }), 2e4);
+function volgendeKaart(gekozen){
+  const toon = zichtbaar(), nu = vandaag(), vanaf = gekozen > nu ? gekozen : nu, voorbij = (d, u) => d === nu && u && Date.now() - new Date(`${d}T${u}`) > 72e5;
+  const e = events.filter(e => e.datum >= vanaf && !e.status && (e.type !== "wedstrijd" || !voorbij(e.datum, e.uur) && !(e.datum === nu && e.games.some(gespeeld)))).sort(opTijd)[0];
+  const m = !e && [...alleMatchen().values()].filter(m => m.d >= vanaf && !m.st && m.hg === null && toon(m) && !voorbij(m.d, m.u)).sort(opMoment)[0];
   if (!e && !m) return "";
   const d = e ? e.datum : m.d, u = e ? e.uur || "" : m.u, tornooi = e && e.type !== "wedstrijd";
   const ik = mijnPloeg(e), zij = e && {c:e.club, n:e.titel}, [h, a] = m ? [m.h, m.a] : e.thuis ? [ik, zij] : [zij, ik];
   const zijde = t => `<span class="vkant"><span class="vemb">${embleem(t.c)}</span><b>${esc(t.n)}</b></span>`;
   return `<button class="volgende" ${e ? `data-act="open" data-id="${esc(e.id)}"` : `data-act="wed" data-id="${esc(m.id)}"`}>
-    <span class="vkop"><span>${e ? "Volgende wedstrijd" : "Volgende bij je favorieten"}</span><span class="aftel" data-d="${esc(d)}" data-u="${esc(u)}">${aftel(d, u)}</span></span>
+    <span class="vkop"><span>${e ? "Volgende wedstrijd" : "Volgende bij je favorieten"}</span><span class="aftel" data-d="${esc(d)}" data-u="${esc(u)}" data-v="${vanaf}">${aftel(d, u, vanaf)}</span></span>
     ${tornooi ? `<span class="vtor">${ic("beker")}<b>${esc(e.titel)}</b></span>` : `<span class="vduel">${zijde(h)}<span class="vuur">${u ? `<b>${esc(u)}</b>` : "<b>-</b>"}</span>${zijde(a)}</span>`}
     <span class="vvoet">${esc(datum(d, {weekday:"long", day:"numeric", month:"long"}))}${tornooi && u ? ` om ${esc(u)}` : ""}${m ? `, ${esc(m.r || m.cat)}` : e.plaats ? `<br>${esc(e.plaats)}` : ""}</span></button>`;
 }
@@ -1209,7 +1210,7 @@ function agenda(){
       <button class="rond" data-act="maand" aria-label="${scherm.maand ? "Toon week" : "Toon maand"}">${ic("kalender")}</button></div>
     <div class="week${scherm.maand ? " maand" : ""}">${["MA","DI","WO","DO","VR","ZA","ZO"].map(d => `<span aria-hidden="true">${d}</span>`).join("")}${knoppen}</div>
     <button class="greep" data-act="maand" tabindex="-1" aria-hidden="true"></button></header>
-    ${tip()}${gevondenKaart()}${leeftijdRij()}${s === nu && !scherm.maand ? volgendeKaart() + nieuwsBlok() : ""}<h2>${langeDatum(s)}</h2>
+    ${tip()}${gevondenKaart()}${leeftijdRij()}${s >= nu ? volgendeKaart(s) : ""}${s === nu && !scherm.maand ? nieuwsBlok() : ""}<h2>${langeDatum(s)}</h2>
     <div class="lijst">${dagInhoud(vanDag, msDag, volgend) || `<p class="leeg">Geen voetbal op deze dag</p>`}</div>
     ${geenFavs() && !events.length ? `<main style="padding:16px 14px 0">${welkom()}</main>` : ""}
     <h2>Alle wedstrijden</h2><main style="padding-bottom:0">${zoekKnop}<div class="keuze twee" role="group" aria-label="Wanneer"><button data-act="periode" data-w="komend" aria-pressed="${!terug}">Komend (${alleN - voorbijN})</button><button data-act="periode" data-w="voorbij" aria-pressed="${terug}">Voorbij (${voorbijN})</button></div></main>
