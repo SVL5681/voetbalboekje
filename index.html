@@ -212,6 +212,7 @@ select{display:block;width:100%;min-height:46px;margin-top:6px;border:0;border-r
 
 /* Delen */
 .deelbeeld{display:block;width:calc(100% - 40px);max-width:420px;aspect-ratio:1;margin:10px auto 18px;border-radius:22px;box-shadow:0 4px 20px #1d212633}
+.deelbeeld.hoog{aspect-ratio:auto;width:auto;max-width:calc(100% - 40px);max-height:58vh}
 #deeldlg{width:min(100vw,480px);max-width:100vw;border-radius:26px}
 #deeldlg .chips{justify-content:center;align-items:center}
 .kop+.leeftijd{padding-top:14px}
@@ -814,7 +815,9 @@ function beweging(r){
   return {van:d[0], tot:d.at(-1), per:new Map(alg.rijen.map(x => [x.id, toen.get(x.id) - x.p]))};
 }
 const pijl = n => n ? `<small class="${n > 0 ? "op" : "neer"}" role="img" aria-label="${Math.abs(n)} ${Math.abs(n) === 1 ? "plaats" : "plaatsen"} ${n > 0 ? "gestegen" : "gedaald"}">${n > 0 ? "\u25B2" : "\u25BC"}${Math.abs(n)}</small>` : "";
+let tabelNu = null, standBeeld = null;            // wat er nu in de tabel staat, om te kunnen delen
 function tabel(koppen, rijen, cat, bew){
+  tabelNu = {koppen:koppen.map(k => k[0]), rijen};
   const w = scherm.wed && alleMatchen().get(scherm.wed), duo = w ? [w.h.id, w.a.id] : [];
   return `<div class="kaart stand"><table><thead><tr><th scope="col"><span class="weg">Plaats</span></th><th scope="col" class="ploeg">Ploeg</th>${koppen.map(([k, uit]) => `<th scope="col"><abbr title="${uit}">${k}</abbr></th>`).join("")}</tr></thead><tbody>
     ${rijen.map(([x, cijfers], i) => `<tr${x.id === scherm.ploeg?.id || duo.includes(x.id) || isFavTeam(x.id) || isFavClub(x.c) ? ` class="eigen"` : ""}><td>${x.p ?? i + 1}${bew ? pijl(bew.per.get(x.id)) : ""}</td><th scope="row"><button data-act="ploegvan" data-id="${esc(x.id)}" data-club="${esc(x.c)}" data-naam="${esc(cat)}">${embleem(x.c)}<span>${esc(x.n)}</span></button></th>${cijfers.map((c, j) => `<td${j === cijfers.length - 1 ? ` class="slot"` : ""}>${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
@@ -855,7 +858,9 @@ function standDeel(r){
   }
   const af = r.l.filter(m => m.hg !== null && !m.live), goals = af.reduce((s, m) => s + m.hg + m.ag, 0), groot = [...af].sort((a, b) => Math.abs(b.hg - b.ag) - Math.abs(a.hg - a.ag))[0];
   const c = (i, a, b) => `<div class="info">${ic(i)}<span>${a}</span><b>${b}</b></div>`;
-  return `<div class="filters" role="group" aria-label="Soort stand">${keuzes.map(([w, x]) => `<button class="chip" data-act="soort" data-w="${w}" aria-pressed="${w === k}">${x}</button>`).join("")}</div><main style="padding-bottom:0">${t}<p class="stil uitleg">${uitleg}</p>
+  const wat = k === "vorm" ? `Vorm, laatste ${scherm.vormN || 5}${scherm.vormKant ? scherm.vormKant === "h" ? " thuis" : " uit" : ""}` : {stand:!r.voorlopig ? "Stand" : r.voorlopig.live ? "Live stand" : "Voorlopige stand", officieel:"Officiële stand", thuis:"Stand thuismatchen", uit:"Stand uitmatchen"}[k] || keuzes.find(x => x[0] === k)[1];
+  standBeeld = {...tabelNu, kern:k === "doel" ? 1 : -1, wat, naam:r.naam, cat:r.cat, t:r.t};
+  return `<div class="filters" role="group" aria-label="Soort stand">${keuzes.map(([w, x]) => `<button class="chip" data-act="soort" data-w="${w}" aria-pressed="${w === k}">${x}</button>`).join("")}</div><main style="padding-bottom:0">${t}<p class="stil uitleg">${uitleg}</p><div class="kaart">${rij("deelstand","deel",`${wat.split(",")[0]} delen`)}</div>
     ${r.stand && af.length ? `<h2>Cijfers van de reeks</h2><div class="kaart">${c("kalender","Matchen gespeeld",`${af.length} van ${r.l.length}`)}${c("bal","Doelpunten",goals)}${c("grafiek","Gemiddeld per match",(goals / af.length).toFixed(1).replace(".", ","))}${groot.hg !== groot.ag ? `<button class="rijknop" data-act="wed" data-id="${esc(groot.id)}">${ic("beker")}<span>Grootste verschil: ${groot.hg}-${groot.ag}<small class="stil" style="display:block">${esc(groot.h.n)} tegen ${esc(groot.a.n)}</small></span>${ic("rechts")}</button>` : ""}</div>` : ""}</main>`;
 }
 function reeksScherm(id){
@@ -2025,14 +2030,49 @@ function deelBeeld(x){
   else tekst("Voetbalboekje", 966, 34, op, 600);
   return new Promise(ok => c.toBlob(ok, "image/png"));
 }
+/* De stand als beeld. In plaats van emblemen staan er bolletjes in de clubkleuren: emblemen mag een browser niet in een beeld kopiëren. */
+function standAlsBeeld(x){
+  const B = 1080, RIJ = 68, TOP = 236, n = x.rijen.length, H = TOP + 78 + n * RIJ + 130, c = Object.assign(document.createElement("canvas"), {width:B, height:H}), p = c.getContext("2d"), F = '-apple-system,system-ui,"Segoe UI",Roboto,sans-serif';
+  const st = getComputedStyle(document.documentElement), k = q => st.getPropertyValue("--" + q).trim(), op = k("op"), inkt = "#1d2126", zacht = "#626873";
+  const v = p.createLinearGradient(0, 0, B, H); v.addColorStop(0, k("van")); v.addColorStop(1, k("tot")); p.fillStyle = v; p.fillRect(0, 0, B, H); p.textBaseline = "middle";
+  const zet = (tekst, x0, y, maat, kleur, dik, kant, breed) => { p.textAlign = kant; p.fillStyle = kleur; let m = maat; do p.font = `${dik} ${m}px ${F}`; while (p.measureText(tekst).width > breed && --m > 18); let q = String(tekst); while (p.measureText(q).width > breed && q.length > 3) q = q.slice(0, -2).trimEnd() + "\u2026"; p.fillText(q, x0, y); };
+  const vak = (x0, y, w, h, z) => { p.beginPath(); p.moveTo(x0 + z, y); p.arcTo(x0 + w, y, x0 + w, y + h, z); p.arcTo(x0 + w, y + h, x0, y + h, z); p.arcTo(x0, y + h, x0, y, z); p.arcTo(x0, y, x0 + w, y, z); p.closePath(); };
+  zet(x.naam, B / 2, 88, 60, op, 750, "center", B - 100); zet([x.wat, x.cat].filter(Boolean).join(", "), B / 2, 164, 38, op, 500, "center", B - 100);
+  p.fillStyle = "#fff"; vak(40, TOP, B - 80, 78 + n * RIJ + 16, 40); p.fill();
+  /* Kolommen van rechts naar links: de laatste is altijd het belangrijkste cijfer */
+  const vorm = x.koppen[0] === "Laatste vijf", breed = x.koppen.map(q => q === "Laatste vijf" ? 300 : q === "Fairplay" ? 170 : q === "+/-" || q === "Voor" || q === "Tegen" ? 96 : q === "Ptn" ? 88 : 66), rechts = []; let r0 = B - 76;
+  for (let i = breed.length - 1; i >= 0; i--) { rechts[i] = r0; r0 -= breed[i]; }
+  zet("Ploeg", 178, TOP + 46, 28, zacht, 600, "left", 300); x.koppen.forEach((q, i) => zet(q, rechts[i], TOP + 46, 28, zacht, 600, "right", breed[i] - 8));
+  x.rijen.forEach(([t, cijfers], i) => {
+    const y = TOP + 78 + i * RIJ, m = y + RIJ / 2, eigen = isFavTeam(t.id) || isFavClub(t.c), [een = "8b929d", twee = "ffffff"] = clubMet.get(t.c)?.kleuren || [];
+    if (eigen) { p.fillStyle = "#eaf1f8"; p.fillRect(40, y, B - 80, RIJ); } else if (i) { p.fillStyle = "#e6e8ed"; p.fillRect(76, y, B - 152, 2); }
+    zet(String(t.p ?? i + 1), 98, m, 32, zacht, 600, "center", 60);
+    p.save(); p.beginPath(); p.arc(148, m, 14, 0, 7); p.clip(); p.fillStyle = "#" + een; p.fillRect(134, m - 14, 14, 28); p.fillStyle = "#" + twee; p.fillRect(148, m - 14, 14, 28); p.restore(); p.strokeStyle = "#1d212655"; p.lineWidth = 2; p.beginPath(); p.arc(148, m, 14, 0, 7); p.stroke();
+    zet(t.n, 178, m, 32, inkt, eigen ? 750 : 500, "left", r0 - 178);
+    cijfers.forEach((q, j) => {
+      if (vorm && !j) return t.vorm.forEach(([l], z) => { const vx = rechts[0] - (t.vorm.length - z) * 54; p.fillStyle = {W:"#0c7a45", G:"#626873", V:"#b3261e"}[l]; vak(vx, m - 23, 46, 46, 12); p.fill(); zet(l, vx + 23, m + 1, 26, "#fff", 700, "center", 40); });
+      zet(String(q), rechts[j], m, 32, inkt, j === cijfers.length - 1 ? 750 : 500, "right", breed[j] - 8);
+    });
+  });
+  zet(`Cijfers: Voetbal Vlaanderen, ${new Intl.DateTimeFormat("nl-BE", {day:"numeric", month:"long", year:"numeric"}).format(x.t)}`, B / 2, H - 66, 30, op, 500, "center", B - 100);
+  return new Promise(ok => c.toBlob(ok, "image/png"));
+}
+const standAlsTekst = x => `${x.naam}${x.cat ? `, ${x.cat}` : ""}\n${x.wat}\n\n` + x.rijen.map(([t, c], i) => `${t.p ?? i + 1}. ${t.n}: ${c.at(x.kern)}`).join("\n");
+async function openStandDelen(){
+  const x = standBeeld; if (!x) return;
+  toonDelen(await standAlsBeeld(x), standAlsTekst(x), `stand-${vandaag()}.png`, "Je favorieten zijn licht gemarkeerd.", true);
+}
 let deelNu = null;
 async function openDelen(){
   const x = deelGegevens(); if (!x) return;
-  const blob = await deelBeeld(x), url = URL.createObjectURL(blob), d = $("#deeldlg");
-  deelNu = {tekst:deelTekst(x), file:new File([blob], `voetbal-${x.d}.png`, {type:"image/png"})};
-  d.innerHTML = `<div class="inhoud">${lichteKop("Delen", "", `<button class="rond" data-act="sluit" aria-label="Sluiten">${ic("links")}</button>`)}<img class="deelbeeld" src="${url}" alt="${esc(deelNu.tekst)}">
+  toonDelen(await deelBeeld(x), deelTekst(x), `voetbal-${x.d}.png`, "Je notities en foto's staan er niet op.");
+}
+function toonDelen(blob, tekst, naam, noot, hoog){
+  const url = URL.createObjectURL(blob), d = $("#deeldlg");
+  deelNu = {tekst, file:new File([blob], naam, {type:"image/png"})};
+  d.innerHTML = `<div class="inhoud">${lichteKop("Delen", "", `<button class="rond" data-act="sluit" aria-label="Sluiten">${ic("links")}</button>`)}<img class="deelbeeld${hoog ? " hoog" : ""}" src="${url}" alt="${esc(deelNu.tekst)}">
     <div class="chips midden"><button class="groot" data-act="deelbeeld">Beeld delen</button><button class="chip" data-act="deeltekst">Alleen tekst</button></div>
-    <p class="stil bron" style="text-align:center">Je notities en foto's staan er niet op.</p></div>`;
+    <p class="stil bron" style="text-align:center">${noot}</p></div>`;
   d.addEventListener("close", () => URL.revokeObjectURL(url), {once:true}); d.showModal();
 }
 async function stuurDeel(wat, anders){
@@ -2247,6 +2287,7 @@ const acties = {
   async kieszelf(){ await kies.klaar($("#kieszoek").value.trim(), ""); $("#kiesdlg").close(); },
   wijzig(){ const e = huidig(); e.off ? offForm(e) : eventForm(e); },
   deel(){ return openDelen(); },
+  deelstand(){ return openStandDelen(); },
   deelbeeld(){ return stuurDeel({files:[deelNu.file]}, () => { download(deelNu.file.name, deelNu.file, "image/png"); meld("Beeld bewaard"); }); },
   deeltekst(){ return stuurDeel({text:deelNu.tekst}, async () => { try { await navigator.clipboard.writeText(deelNu.tekst); $("#deeldlg").close(); meld("Tekst gekopieerd"); } catch { prompt("Kopieer deze tekst", deelNu.tekst); } }); },
   sluit(b){ b.closest("dialog").close(); },
