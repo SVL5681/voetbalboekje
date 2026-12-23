@@ -170,6 +170,11 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .meer{display:block;margin:8px auto 0}
 select{display:block;width:100%;min-height:46px;margin-top:6px;border:0;border-radius:11px;padding:10px 12px;background:#eff1f4;font:inherit;color:inherit}
 
+/* Embleem als icoon */
+.icoonrij{display:flex;align-items:center;gap:14px;padding:12px 0}
+.icoonvb{width:60px;height:60px;border-radius:14px;background:#fff;box-shadow:0 0 0 1px var(--rand),0 2px 8px #1d212622;display:grid;place-items:center;overflow:hidden;flex:none}
+.icoonvb .embleem{width:100%;height:100%}
+.stappen{margin:0;padding:4px 0 12px 22px}.stappen li{padding:3px 0}
 /* Kleurkeuze */
 .rijknop .staal{display:flex;flex:none;width:34px;height:34px;border-radius:50%;overflow:hidden;box-shadow:inset 0 0 0 1px #1d212626}
 .staal i{flex:1}
@@ -652,28 +657,81 @@ function stap(naar){                          // nieuw scherm, met werkende teru
 }
 
 /* ---------- Zoeken: clubs, ploegen en reeksen ---------- */
-const zoek = {woord:"", teams:[], reeksen:[], totaal:0, bezig:false, fout:false, nr:0};
+const zoek = {woord:"", teams:[], reeksen:[], van:[], vraag:null, vanBezig:false, gehaald:0, totaal:0, bezig:false, fout:false, nr:0};
 let zoekTimer;
 const zoekKnop = `<button class="zoekknop" data-act="zoek">${'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.500"/><path d="M16 16l4.500 4.500"/></svg>'}<span>Zoek club, ploeg of reeks</span></button>`;
+/* De bond zoekt letterlijk en gebruikt afkortingen ("1 Provinciaal Antw"). Vertaal gewone woorden daarom eerst. */
+const PROVINCIES = {antw:/\b(antwerpen|antwerps|antwerp|anvers|antw)\b/g, wvl:/\b(west ?vlaanderen|west ?vlaams|wvl)\b/g, ovl:/\b(oost ?vlaanderen|oost ?vlaams|ovl)\b/g, "vl brab":/\b(vlaams ?brabant|vl ?brab(ant)?)\b/g, limb:/\b(limburg|limburgs|limb)\b/g,
+  liege:/\b(luik|liege)\b/g, hainaut:/\b(henegouwen|hainaut)\b/g, namur:/\b(namen|namur)\b/g, luxembourg:/\b(luxemburg|luxembourg)\b/g, "brabant wallon":/\b(waals ?brabant|brabant wallon)\b/g};
+const REEKSWOORDEN = ["provinciaal","provinciale","gewestelijk","gewestelijke","interprovinciaal","nationaal","nationale","vrouwen","meisjes","reserven","antwerpen","limburg","vlaanderen","brabant","henegouwen"];
+function reeksVraag(tekst){
+  let t = " " + tekst.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim() + " ";
+  t = t.replace(/\b[a-z]{6,}\b/g, w => REEKSWOORDEN.includes(w) ? w : REEKSWOORDEN.find(x => x[0] === w[0] && Math.abs(x.length - w.length) <= 2 && typfout(w, x, w.length > 7 ? 2 : 1) <= (w.length > 7 ? 2 : 1)) || w)
+    .replace(/\b(?:u|onder|under) ?(\d{1,2})\b/g, "u$1")
+    .replace(/\beerste (?!elftal)/g, "1 ").replace(/\btweede /g, "2 ").replace(/\bderde /g, "3 ").replace(/\bvierde /g, "4 ")
+    .replace(/\b(\d)(ste|de|e|er|ere)\b/g, "$1").replace(/\bp([1-4])\b/g, "$1 provinciaal")
+    .replace(/\binterprov[a-z]*/g, "interprov").replace(/\bprov(inciaal|inciale|incie)?\b/g, "provinciaal").replace(/\bgew(est|estelijke?)?\b/g, "gewestelijk")
+    .replace(/\bnationaal\b/g, "nationale").replace(/\b(dames|vrouw)\b/g, "vrouwen").replace(/\b(meisje|girls)\b/g, "meisjes")
+    .replace(/\b(reeks|reeksen|klasse|afdeling|competitie|voetbal|van|in|de|het)\b/g, " ");
+  const prov = [];
+  for (const [kort, re] of Object.entries(PROVINCIES)) t = t.replace(re, () => { prov.push(kort); return " "; });
+  const w = t.split(" ").filter(Boolean), leeftijd = w.some(isLeeftijd), vrouw = w.includes("vrouwen");
+  const kern = w.map(x => leeftijd && x === "vrouwen" ? "meisjes" : vrouw && !leeftijd && x === "provinciaal" ? "prov" : x).join(" ");
+  const waals = prov.some(p => /^(liege|hainaut|namur|luxembourg|brabant wallon)$/.test(p)), vol = [kern, ...prov].join(" ").trim();
+  const v = [];
+  if (leeftijd && !waals && !prov.length && !/nationale/.test(kern)) v.push({q:"voetbal vlaanderen " + kern, vl:true});
+  v.push({q:vol});
+  if (leeftijd && prov.length && !waals && kern) v.push({q:"voetbal vlaanderen " + kern, vl:true, zonder:true});   // jeugdreeksen hebben geen provincie in hun naam
+  v.push({q:tekst.trim()});
+  return v.filter((x, i) => x.q && v.findIndex(y => y.q === x.q) === i);
+}
+const zoekBewaard = new Map();                // antwoorden van de bond, zolang de app openstaat
+async function zoekVraag(type, q, n, o){
+  const k = [type, q, n, o].join("|"); if (zoekBewaard.has(k)) return zoekBewaard.get(k);
+  const d = (await bond("query($f:SearchFilter!,$n:PaginationAmount,$o:Int){search(first:$n,offset:$o,filter:$f,language:nl,channel:voetbalvlaanderen,location:\"\"){results{... on SeriesSearchResult{id seriesName} ... on TeamSearchResult{id clubId teamName clubName}} pageInfo{total}}}", {f:{query:q, type}, n, o})).search || {};
+  zoekBewaard.set(k, d); return d;
+}
+const LEEG = () => ({teams:[], reeksen:[], van:[], totaal:0, gehaald:0, fout:false, vraag:null});
 async function zoekBond(erbij){
-  const nr = ++zoek.nr, w = zoek.woord.trim();
-  if (vlak(w).length < 2) { Object.assign(zoek, {teams:[], reeksen:[], totaal:0, bezig:false, fout:false}); return zoekTonen(); }
-  Object.assign(zoek, {bezig:true, fout:false}, erbij ? {} : {teams:[], reeksen:[], totaal:0}); zoekTonen();
-  const Q = "query($f:SearchFilter!,$n:PaginationAmount,$o:Int){search(first:$n,offset:$o,filter:$f,language:nl,channel:voetbalvlaanderen,location:\"\"){results{... on SeriesSearchResult{id seriesName} ... on TeamSearchResult{id clubId teamName clubName}} pageInfo{total}}}";
-  const haal = async (type, n, o, q = w) => (await bond(Q, {f:{query:q, type}, n, o})).search || {};
+  const nr = ++zoek.nr, w = zoek.woord.trim(), oud = () => nr !== zoek.nr;   // oud: er is intussen verder getypt
+  if (vlak(w).length < 2) { Object.assign(zoek, LEEG(), {bezig:false}); return zoekTonen(); }
+  Object.assign(zoek, {bezig:true, fout:false}, erbij ? {} : LEEG()); zoekTonen();
   try {
-    const r = await haal("competition", 30, zoek.gehaald && erbij ? zoek.gehaald : 0);
-    let t = erbij ? null : await haal("team", 40, 0);
-    // De bond kent geen afkortingen of typfouten: zoek dan met de officiële naam van de best passende club
-    const beste = t && !t.results?.length && nr === zoek.nr && zoekClubs(w)[0];
-    if (beste) t = await haal("team", 40, 0, [beste.naam, ...woorden(w).filter(isLeeftijd)].join(" "));
-    if (nr !== zoek.nr) return;               // er is intussen verder getypt
+    const club = zoekClubs(w)[0];
+    // Reeksen: probeer de vertaalde vraag, en enkel als die niets geeft een ruimere
+    let r = {}, vraagNu = erbij ? zoek.vraag : null;
+    for (const v of erbij ? [zoek.vraag] : reeksVraag(w)) {
+      r = await zoekVraag("competition", v.q, 30, erbij ? zoek.gehaald : 0); vraagNu = v;
+      if (oud()) return;
+      if (r.results?.length) break;
+    }
     const nieuw = (r.results || []).filter(x => isReeks(x.id) && /^Voetbal : /.test(x.seriesName)).map(x => { const [bondNaam, ...n] = x.seriesName.slice(10).split(" - "); return {id:x.id, naam:n.join(" - ") || bondNaam, sub:bondNaam}; });
-    zoek.gehaald = (erbij ? zoek.gehaald : 0) + (r.results || []).length;
-    zoek.reeksen = (erbij ? zoek.reeksen : []).concat(nieuw); zoek.totaal = r.pageInfo?.total || 0;
-    if (t) zoek.teams = (t.results || []).filter(x => isNr(x.id) && /^Voetbal : /.test(x.teamName)).map(x => ({id:x.id, club:String(x.clubId), clubNaam:String(x.clubName), naam:x.teamName.slice(10).replace(x.clubName, "").trim() || x.clubName}));
-  } catch (x) { console.warn(x); if (nr !== zoek.nr) return; zoek.fout = true; }
+    zoek.gehaald += (r.results || []).length; zoek.reeksen = zoek.reeksen.concat(nieuw); zoek.totaal = r.pageInfo?.total || 0; zoek.vraag = vraagNu;
+    if (!erbij && (club || !zoek.reeksen.length)) {
+      let t = await zoekVraag("team", w, 40, 0);
+      if (oud()) return;
+      // De bond kent geen afkortingen of typfouten: zoek dan met de officiële naam van de best passende club
+      if (!t.results?.length && club) t = await zoekVraag("team", [club.naam, ...woorden(w).filter(isLeeftijd)].join(" "), 40, 0);
+      if (oud()) return;
+      zoek.teams = (t.results || []).filter(x => isNr(x.id) && /^Voetbal : /.test(x.teamName)).map(x => ({id:x.id, club:String(x.clubId), clubNaam:String(x.clubName), naam:x.teamName.slice(10).replace(x.clubName, "").trim() || x.clubName}));
+      // Weinig ploegen gevonden: toon ook meteen in welke reeksen ze spelen
+      if (zoek.teams.length && zoek.teams.length <= 4) {
+        zoekTonen();
+        for (const t of zoek.teams) { await zoekKalender(t.id); if (oud()) return; }
+        zoek.van = reeksenUit(zoek.teams.flatMap(t => (zoekKal[t.id]?.l || [])));
+      }
+    }
+  } catch (x) { console.warn(x); if (oud()) return; zoek.fout = true; }
   zoek.bezig = false; zoekTonen();
+}
+const zoekKal = {};
+async function zoekKalender(k){ return zoekKal[k] ||= kalenders[k]?.l?.length ? kalenders[k] : await haalKalender(k); }
+const reeksenUit = l => { const m = new Map(); for (const x of l) if (x.ri?.startsWith("CHP_")) m.set(x.ri, x.r); return [...m].map(([id, naam]) => ({id, naam})).sort((a, b) => a.naam.localeCompare(b.naam, "nl", {numeric:true})); };
+async function clubReeksen(id){                // alle reeksen van één club, enkel als je erom vraagt
+  const nr = zoek.nr; zoek.vanBezig = true; zoekTonen();
+  try { const k = await zoekKalender("c" + id); if (nr === zoek.nr) zoek.van = reeksenUit(k.l); if (!zoek.van.length) meld("Nog geen reeksen gevonden"); }
+  catch (x) { console.warn(x); meld("De reeksen ophalen is niet gelukt"); }
+  zoek.vanBezig = false; zoekTonen();
 }
 const zoekTonen = () => { const v = $("#zoekuit"); if (v) v.innerHTML = zoekUit(); };
 const sterRij = (s, act, data, tekst, sub, beeld) => `<div class="teamrij">${s}<button class="rijknop" data-act="${act}" ${data}>${beeld}<span><b>${esc(tekst)}</b>${sub ? `<small class="stil" style="display:block">${esc(sub)}</small>` : ""}</span>${ic("rechts")}</button></div>`;
@@ -689,11 +747,12 @@ function zoekUit(){
   const c = zoekClubs(zoek.woord).slice(0, 8);
   return (c.length ? `<h2>Clubs</h2><div class="kaart">${c.map(x => sterRij(ster(isFavClub(x.id), "sterclub", x.id, x.naam), "club", `data-id="${esc(x.id)}"`, x.naam, x.plaats, embleem(x.id))).join("")}</div>` : "") +
     (zoek.teams.length ? `<h2>Ploegen</h2><div class="kaart">${zoek.teams.map(t => sterRij(ster(isFavTeam(t.id), "sterteam", t.id, t.naam), "ploegvan", `data-id="${esc(t.id)}" data-club="${esc(t.club)}" data-naam="${esc(t.naam)}"`, t.naam, t.clubNaam, embleem(t.club))).join("")}</div>` : "") +
-    (zoek.reeksen.length ? `<h2>Reeksen</h2><div class="kaart">${zoek.reeksen.map(r => reeksStrook(r.id, r.naam, r.sub)).join("")}</div>` : "") +
-    (zoek.bezig ? `<p class="leeg">Aan het zoeken</p>` : zoek.fout ? `<p class="stil bron">${foutTekst()}</p>` : zoek.gehaald < zoek.totaal ? `<button class="link meer" data-act="zoekmeer">Meer reeksen tonen</button>` : !c.length && !zoek.teams.length && !zoek.reeksen.length ? `<p class="leeg">Niets gevonden</p>` : "");
+    (zoek.van.length ? `<h2>Reeksen van ${zoek.teams.length > 4 ? "deze club" : "deze ploegen"}</h2><div class="kaart">${zoek.van.map(r => reeksStrook(r.id, r.naam)).join("")}</div>` : zoek.teams.length > 4 && c.length && zoek.teams.every(t => t.club === zoek.teams[0].club) ? `<button class="link meer" data-act="clubreeksen" data-id="${esc(zoek.teams[0].club)}"${zoek.vanBezig ? " disabled" : ""}>${zoek.vanBezig ? "Reeksen ophalen" : "Toon de reeksen van deze club"}</button>` : "") +
+    (zoek.reeksen.length ? `<h2>Reeksen</h2>${zoek.vraag?.zonder ? `<p class="stil bron">De bond zet bij jeugdreeksen geen provincie in de naam. Dit zijn de reeksen van heel Vlaanderen.</p>` : ""}<div class="kaart">${zoek.reeksen.map(r => reeksStrook(r.id, r.naam, r.sub)).join("")}</div>` : "") +
+    (zoek.bezig ? `<p class="leeg">Aan het zoeken</p>` : zoek.fout ? `<p class="stil bron">${foutTekst()}</p>` : zoek.gehaald < zoek.totaal ? `<button class="link meer" data-act="zoekmeer">Meer reeksen tonen</button>` : !c.length && !zoek.teams.length && !zoek.reeksen.length && !zoek.van.length ? `<p class="leeg">Niets gevonden</p>` : "");
 }
 const zoekScherm = () => lichteKop("Zoeken", "", `<button class="rond" data-act="terug" aria-label="Terug">${ic("links")}</button>`) + `<main><input id="zoekveld" type="search" enterkeyhint="search" autocomplete="off" aria-label="Zoek club, ploeg of reeks" placeholder="Zoek club, ploeg of reeks" value="${esc(zoek.woord)}"><div id="zoekuit" aria-live="polite">${zoekUit()}</div></main>`;
-addEventListener("input", ev => { if (ev.target.id !== "zoekveld") return; zoek.woord = ev.target.value; zoek.nr++; Object.assign(zoek, {teams:[], reeksen:[], totaal:0, gehaald:0, fout:false, bezig:vlak(zoek.woord).length > 1}); zoekTonen(); clearTimeout(zoekTimer); zoekTimer = setTimeout(zoekBond, 450); });
+addEventListener("input", ev => { if (ev.target.id !== "zoekveld") return; zoek.woord = ev.target.value; zoek.nr++; Object.assign(zoek, LEEG(), {bezig:vlak(zoek.woord).length > 1}); zoekTonen(); clearTimeout(zoekTimer); zoekTimer = setTimeout(zoekBond, 450); });
 
 /* ---------- Clubkleuren ----------
    De layout neemt de kleuren van je club over. Elke combinatie wordt bijgesteld tot de tekst goed leesbaar is. */
@@ -733,6 +792,22 @@ function kleurKeuze(){
     ${clubMet.get(nu)?.kleuren[1] ? `<button class="rijknop" data-act="wissel"><span>Hoofdkleur en tweede kleur omwisselen</span></button>` : ""}</div>`;
 }
 async function zetKleur(x){ inst = {...inst, ...x}; await metaPut("inst", inst); return teken(); }
+
+/* ---------- Embleem als app-icoon ----------
+   Een iPhone leest het icoon op het moment dat je de app op het beginscherm zet. De link ?icoon=<club> zet het juiste embleem klaar. */
+const alsApp = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
+const icoonLink = new URLSearchParams(location.search).get("icoon");
+const icoonClub = () => clubMet.get(!alsApp && icoonLink) || clubMet.get(inst.club) || clubMet.get(favs.clubs[0]);
+function zetIcoon(){
+  const c = icoonClub(), url = c ? LOGO + encodeURI(c.logo) : "icoon-180.png", l = $("link[rel=apple-touch-icon]");
+  if (l.getAttribute("href") !== url) { l.setAttribute("href", url); $("link[rel=icon]").setAttribute("href", c ? url : "icoon-192.png"); }
+}
+function icoonKeuze(){
+  const c = icoonClub(); if (!c) return "";
+  const kop = `<h2>App-icoon</h2><div class="kaart"><div class="icoonrij"><span class="icoonvb">${embleem(c.id)}</span><span><b>${esc(c.naam)}</b><small class="stil" style="display:block">Zo komt het op je beginscherm</small></span></div>`;
+  return kop + (alsApp ? `<ol class="stappen"><li>Tik hieronder op <b>Kopie bewaren</b>, anders ben je je gegevens kwijt.</li><li>Kopieer de link en open die in Safari.</li><li>Tik op Deel en kies Zet op beginscherm.</li><li>Open de nieuwe app en kies bij Speler <b>Kopie terugzetten</b>.</li><li>Staat alles erin? Verwijder dan pas de oude app.</li></ol><button class="rijknop" data-act="icoonlink" data-id="${esc(c.id)}">${ic("tekst")}<span>Link kopiëren</span></button></div>`
+    : `<ol class="stappen"><li>Tik in Safari op Deel.</li><li>Kies Zet op beginscherm. Je ziet daar het embleem.</li><li>Tik op Voeg toe.</li></ol></div>`);
+}
 
 /* ---------- Schermen ---------- */
 const vormen = {
@@ -885,17 +960,18 @@ function seizoen(){
     ${p.length ? `<div class="kaart">${[...p].reverse().map(q => { const t = datum(q.m+"-01",{month:"long",year:"numeric"}); return `<div class="maandrij"><div><span>${t[0].toUpperCase()+t.slice(1)}</span><b>${q.n}</b></div><div class="balk"><i style="width:${q.n/top*100}%"></i></div></div>`; }).join("")}</div>` : ""}</main>`;
 }
 function speler(){
-  return lichteKop("Speler", [inst.ploeg, inst.teamNaam || inst.cat].filter(Boolean).join(", ")) + `<main>
+  return lichteKop("Speler", [inst.ploeg, inst.teamNaam || inst.cat].filter(Boolean).join(", ")) + `<main>${icoonLink && !alsApp ? icoonKeuze() : ""}
     <form id="instform"><div class="kaart"><label>Voornaam<input name="naam" maxlength="40" value="${esc(inst.naam)}" autocomplete="off"></label>
     <div class="chips"><button class="groot">Opslaan</button></div></div></form>
     <h2>Ploeg</h2><div class="kaart"><button class="rijknop" data-act="kieseigen">${embleem(inst.club)}<span>${esc(inst.ploeg) || "Kies je ploeg"}<small class="stil" style="display:block">${inst.team ? esc(inst.teamNaam) + ", tik om te wijzigen" : inst.cat ? esc(inst.cat) + ", zonder officiële kalender" : inst.club ? "Kies nu je leeftijdscategorie" : "Per provincie, regio en leeftijd"}</small></span>${ic("rechts")}</button>
     ${inst.ploeg && !inst.team ? `<label>Leeftijdscategorie<select id="catkies"><option value="">Niet ingevuld</option>${Array.from({length:17}, (_, i) => "U" + (i + 5)).map(c => `<option${c === inst.cat ? " selected" : ""}>${c}</option>`).join("")}</select></label>` : ""}</div>
     ${kleurKeuze()}
+    ${icoonLink && !alsApp ? "" : icoonKeuze()}
     <h2>Reservekopie</h2><div class="kaart">${rij("export","neer","Kopie bewaren")}${rij("import","op","Kopie terugzetten")}</div>
     <p class="stil" style="padding:0 16px;font-size:.92rem">Alles staat alleen op dit toestel. Bewaar af en toe een kopie, zeker voor je browsergegevens wist of van gsm wisselt.</p></main>`;
 }
 async function teken(naarBoven){
-  kleuren();
+  kleuren(); zetIcoon();
   const nr = ++tekenNr, act = {...document.activeElement?.dataset}, e = huidig();
   const w = scherm.wed && alleMatchen().get(scherm.wed);
   const html = e ? await detail(e) : w ? wedScherm(w) : scherm.ploeg ? ploegScherm(scherm.ploeg) : scherm.club ? clubScherm(scherm.club) : scherm.reeks ? reeksScherm(scherm.reeks) : scherm.zoek ? zoekScherm() : scherm.tab === "favorieten" ? favorieten() : scherm.tab === "seizoen" ? seizoen() : scherm.tab === "speler" ? speler() : agenda();
@@ -1247,12 +1323,17 @@ const acties = {
   club(b){ scherm.clubdeel = "wedstrijden"; return stap({club:b.dataset.id}); },
   clubdeel(b){ scherm.clubdeel = b.dataset.w; if (b.dataset.w === "info") laadInfo(scherm.club); teken(); },
   reeks(b){ Object.assign(scherm, {reeksdeel:"stand", soort:""}); return stap({reeks:b.dataset.id}); },
+  async icoonlink(b){
+    const url = new URL("?icoon=" + b.dataset.id, location.origin + location.pathname).href;
+    try { await navigator.clipboard.writeText(url); meld("Link gekopieerd, plak hem in Safari"); } catch { prompt("Kopieer deze link", url); }
+  },
   kleur(b){ return zetKleur({kleur:b.dataset.w, wissel:false}); },
   wissel(){ return zetKleur({kleur:gekozenKleur().wat, wissel:!inst.wissel}); },
   blad(b){ scherm.blad = b.dataset.w; teken(); },
   vouw(b){ const w = b.dataset.w; scherm.dicht.has(w) ? scherm.dicht.delete(w) : scherm.dicht.add(w); teken(); },
   zoek(){ return stap({zoek:true}).then(() => $("#zoekveld")?.focus()); },
   zoekop(b){ zoek.woord = b.dataset.w; $("#zoekveld").value = zoek.woord; return zoekBond(); },
+  clubreeksen(b){ return clubReeksen(b.dataset.id); },
   zoekmeer(){ return zoekBond(true); },
   wedinfo(){ return stap({wed:huidig().off}); },
   async sterreeks(b){
@@ -1392,7 +1473,7 @@ async function laad(){
 setInterval(() => { if (!document.hidden && db && nuBezig()) ververs(); }, 6e4);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && db) ververs(); });
 (async () => {
-  try { db = await openDb(); await laad(); history.replaceState(null, ""); await teken(); ververs(); zoekPloeg(); }
+  try { db = await openDb(); await laad(); if (icoonLink && !alsApp) scherm.tab = "speler"; history.replaceState(null, ""); await teken(); ververs(); zoekPloeg(); }
   catch (x) { console.error(x); $("#app").innerHTML = `<main><div class="kaart" style="margin-top:30px;padding:20px">De app kan hier niets opslaan. Open ze in een gewoon browservenster, niet in privémodus.</div></main>`; }
 })();
 </script>
