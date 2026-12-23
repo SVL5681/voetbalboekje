@@ -340,9 +340,12 @@ small.op{color:var(--omhoog)!important}small.neer{color:var(--rood)!important}.m
 /* Formulieren op volledig scherm */
 dialog{border:0;padding:0;color:var(--inkt);background:var(--grond)}
 dialog::backdrop{background:#1d2126a6}
-#formdlg,#kiesdlg{width:100%;max-width:620px;height:100dvh;max-height:none}
+#formdlg,#kiesdlg,#widgetdlg{width:100%;max-width:620px;height:100dvh;max-height:none}
 #formdlg form{min-height:100%;display:flex;flex-direction:column}
-#kiesdlg .inhoud{padding:0 14px}
+#kiesdlg .inhoud,#widgetdlg .inhoud{padding:0 14px}
+#widgetdlg .inhoud{padding-bottom:calc(24px + env(safe-area-inset-bottom))}.wuitleg{padding:4px 16px 6px}
+.wkeuze{padding:14px 16px}.wkeuze .chip[aria-pressed=true]{background:var(--fel);color:var(--opfel);border-color:var(--fel);font-weight:600}.wkeuze .chips{flex-wrap:wrap}.wkeuze .stil{font-size:.9rem;padding:12px 0 8px}.wkeuze .stil:first-child{padding-top:0}.wkeuze .stil:last-child{padding-bottom:0}
+.wstap{padding:8px 0 10px 22px}.wstap li{padding:9px 0}.wstap .chip{margin:9px 0 2px -22px}#widgetdlg a.chip,.wstap .chip{display:flex;width:fit-content;align-items:center;text-decoration:none;color:var(--inkt)}
 #formdlg .inhoud{flex:1;padding:0 14px}
 .voet{position:sticky;bottom:0;display:flex;justify-content:flex-end;gap:10px;background:var(--kaart);padding:12px 16px calc(12px + env(safe-area-inset-bottom))}
 label{display:block;padding:11px 0;font-size:.92rem}
@@ -388,6 +391,7 @@ fieldset input:focus-visible+span{outline:3px solid var(--focus);outline-offset:
 <dialog id="kiesdlg" aria-label="Ploeg kiezen"></dialog>
 <dialog id="fotodlg" aria-label="Foto"></dialog>
 <dialog id="deeldlg" aria-label="Wedstrijd delen"></dialog>
+<dialog id="widgetdlg" aria-label="Widget en meldingen"></dialog>
 <input type="file" id="fotokies" accept="image/*" multiple hidden>
 <input type="file" id="backupkies" accept=".json,application/json" hidden>
 
@@ -1502,12 +1506,44 @@ function standVan(r, fav){
       ${volg ? `<button class="rijknop" data-act="wed" data-id="${esc(volg.id)}">${embleem((volg.h.id === t.id ? volg.a : volg.h).c)}<span><small class="stil">Volgende, ${volg.h.id === t.id ? "thuis" : "uit"}</small>${esc((volg.h.id === t.id ? volg.a : volg.h).n)}</span><b>${datum(volg.d, {weekday:"short", day:"numeric", month:"short"})}<small class="stil">${esc(volg.u)}</small></b></button>` : ""}</div>`;
   }).join("")}</main>`;
 }
+/* ---------- Widget en meldingen ----------
+   Een webapp mag op de iPhone zelf geen widget tonen, en meldingen vragen normaal een server. De gratis app Scriptable kan het wel, met het script in widget.js.
+   De favorieten gaan via een link van app naar app: ze blijven op het toestel. */
+const MELD = [["avond","De avond ervoor"],["kort","2 uur ervoor"],["uitslag","Uitslagen"],["wijzig","Verplaatst of afgelast"]];
+const meldKeuze = () => ({avond:true, kort:true, uitslag:true, wijzig:true, wie:favs.teams.length || favs.los.length || events.some(e => !e.off) ? "ploegen" : "alles", ...inst.meld});
+function widgetGegevens(){
+  const st = getComputedStyle(document.documentElement), hex = n => { const v = st.getPropertyValue(n).trim(); return /^#[0-9a-f]{3}$/i.test(v) ? "#" + [...v.slice(1)].map(x => x + x).join("") : v; };
+  return {v:1, clubs:favs.clubs, teams:favs.teams.map(t => t.id), reeksen:favs.reeksen.map(x => x.id).filter(x => !isOefen(x)), los:favs.los, uit:favs.uit, leeftijd:inst.leeftijd?.length ? gekozenLeeftijden(leeftijden()) : [],
+    events:events.filter(e => !e.off && e.datum >= vandaag() && !e.status).sort(opTijd).slice(0, 25).map(e => ({id:e.id, d:e.datum, u:e.uur || "", s:e.samen || "", t:titel(e), p:e.plaats || ""})), kleur:{vlak:hex("--van"), tekst:hex("--op")}, meld:meldKeuze()};
+}
+const doorLink = () => "scriptable:///run/Voetbalboekje?gegevens=" + encodeURIComponent(JSON.stringify(widgetGegevens()));
+let widgetScript = "";
+function toonWidget(){
+  const m = meldKeuze(), d = $("#widgetdlg"), y = d.scrollTop, knop = (w, x, aan) => `<button class="chip" data-act="meldkeuze" data-w="${w}" aria-pressed="${aan}">${x}</button>`;
+  d.innerHTML = `<div class="inhoud">${lichteKop("Widget en meldingen", "", `<button class="rond" data-act="sluit" aria-label="Sluiten">${ic("links")}</button>`)}
+    <p class="stil wuitleg">Zet je volgende wedstrijd op je beginscherm en krijg een melding voor de match. Apple laat dat niet toe in een webapp. Daarom werkt het via de gratis app Scriptable. Je stelt het één keer in.</p>
+    <h2>Welke meldingen?</h2><div class="kaart wkeuze"><div class="chips">${MELD.map(([w, x]) => knop(w, x, m[w])).join("")}</div>
+      <p class="stil">Voor welke wedstrijden?</p><div class="chips">${knop("ploegen", "Mijn ploegen", m.wie === "ploegen")}${knop("alles", "Al mijn favorieten", m.wie === "alles")}</div>
+      <p class="stil">${m.wie === "alles" ? "Ook elke wedstrijd van je favoriete clubs en reeksen. Dat kunnen er veel zijn." : "Ploegen en wedstrijden met een ster, en wat je zelf toevoegde. Clubs en reeksen niet."}</p></div>
+    <h2>Eén keer instellen</h2><div class="kaart"><ol class="stappen wstap">
+      <li>Installeer de gratis app Scriptable.<a class="chip" href="https://apps.apple.com/be/app/scriptable/id1405459188" target="_blank" rel="noopener">Naar de App Store</a></li>
+      <li>Kopieer het script.<button class="chip" data-act="widgetkopie">Script kopiëren</button></li>
+      <li>Open Scriptable, houd je vinger in het lege venster en kies Plak.<a class="chip" href="scriptable:///add">Open Scriptable</a></li>
+      <li>Tik bovenaan op de naam, noem het script precies <b>Voetbalboekje</b> en tik op Done of Gereed.</li>
+      <li>Kom terug naar hier en stuur je favorieten door. Vraagt je iPhone of meldingen mogen? Kies Sta toe.<a class="chip" data-door href="${esc(doorLink())}">Favorieten doorsturen</a></li>
+      <li>Houd je vinger op een lege plek van je beginscherm. Tik op Wijzig, dan op Voeg widget toe, en zoek Scriptable.</li>
+      <li>Tik op de nieuwe widget terwijl alles nog beweegt, en kies bij Script <b>Voetbalboekje</b>.</li></ol></div>
+    <h2>Later iets gewijzigd?</h2><div class="kaart wkeuze"><p class="stil">Andere favorieten, andere meldingen of een zelf toegevoegde wedstrijd? Stuur ze dan opnieuw door. De kalender en de uitslagen haalt de widget zelf op.</p><div class="chips"><a class="chip" data-door href="${esc(doorLink())}">Favorieten doorsturen</a></div></div>
+    <p class="stil bron">Herinneringen komen op tijd, ook zonder internet. Uitslagen en wijzigingen kunnen later komen: je iPhone beslist zelf wanneer een widget ververst. Alles blijft op je toestel.</p></div>`;
+  if (!d.open) d.showModal(); d.scrollTop = y;
+}
 /* ---------- Meer: kleuren, icoon en reservekopie ---------- */
 function meer(){
   return lichteKop("Meer") + `<main>${icoonLink && !alsApp ? icoonKeuze() : ""}
     ${themaKeuze()}
     ${kleurKeuze()}
     ${icoonLink && !alsApp ? "" : icoonKeuze()}
+    <h2>Beginscherm</h2><div class="kaart">${rij("widget","klok","Widget en meldingen")}</div>
     <h2>Reservekopie</h2><div class="kaart">${rij("export","neer","Kopie bewaren")}${rij("import","op","Kopie terugzetten")}</div>
     <p class="stil" style="padding:0 16px;font-size:.92rem">Alles staat alleen op dit toestel. Bewaar af en toe een kopie, zeker voor je browsergegevens wist of van gsm wisselt.</p></main>`;
 }
@@ -2156,6 +2192,20 @@ const acties = {
   deelbeeld(){ return stuurDeel({files:[deelNu.file]}, () => { download(deelNu.file.name, deelNu.file, "image/png"); meld("Beeld bewaard"); }); },
   deeltekst(){ return stuurDeel({text:deelNu.tekst}, async () => { try { await navigator.clipboard.writeText(deelNu.tekst); $("#deeldlg").close(); meld("Tekst gekopieerd"); } catch { prompt("Kopieer deze tekst", deelNu.tekst); } }); },
   sluit(b){ b.closest("dialog").close(); },
+  widget(){                                       // het script al klaarzetten: kopiëren mag op de iPhone enkel meteen na een tik
+    if (!widgetScript) fetch("widget.js").then(async a => { if (a.ok) widgetScript = await a.text(); }).catch(console.warn);
+    mengen(); toonWidget();
+  },
+  async widgetkopie(){
+    if (!widgetScript) { acties.widget(); $("[data-act=widgetkopie]").textContent = "Nog even laden, tik opnieuw"; return; }
+    const k = $("[data-act=widgetkopie]");       // een berichtje onderaan zou achter dit venster verdwijnen
+    try { await navigator.clipboard.writeText(widgetScript); } catch (x) { console.warn(x); k.textContent = "Niet gelukt, tik opnieuw"; return; }
+    k.textContent = "Gekopieerd";
+  },
+  async meldkeuze(b){
+    const m = meldKeuze(), w = b.dataset.w; if (w === "ploegen" || w === "alles") m.wie = w; else m[w] = !m[w];
+    inst = {...inst, meld:m}; await metaPut("inst", inst); toonWidget(); $(`#widgetdlg [data-w=${w}]`)?.focus();
+  },
   match(b){ matchForm(huidig().games.find(g => g.id === b.dataset.id)); },
   async matchweg(b){
     if (!confirm("Deze match verwijderen?")) return;
