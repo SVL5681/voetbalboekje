@@ -331,6 +331,7 @@ nav .plus .ic{width:28px;height:28px}
 .partij .mijn>span{color:var(--groen);font-weight:700}
 .stand td small.op,.stand td small.neer{display:block;font-size:.66rem;line-height:1;margin-top:1px;font-weight:700;letter-spacing:-.02em}
 small.op{color:var(--omhoog)!important}small.neer{color:var(--rood)!important}.mijnkop strong small.op,.mijnkop strong small.neer{font-size:.8rem;font-weight:700;margin-right:8px;vertical-align:middle}
+.opv.goed svg{color:var(--omhoog)}.opv.min svg{color:var(--rood)}.opvkop{display:flex;align-items:center;gap:10px;padding:12px 0 6px}
 .weeksom{text-align:center;font-size:.9rem;padding:0 14px 4px}
 .teamrij.ordenrij{margin-left:0;gap:12px;min-height:58px}.ordenrij:last-child{border-bottom:0}.ordenrij>span{flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.2}
 .ordenrij .rond{color:var(--groen)}.ordenrij .rond+.rond{margin-left:-8px}.ordenrij .rond:disabled{opacity:.25}
@@ -879,12 +880,37 @@ function reeksInhoud(id, fav){
       : d === "schema" ? schemaDeel(id) : d === "stand" || d === "ploegen" ? (mijnIn(r, fav).length > 1 ? standDeel(r) + standVan(r, fav) : standVan(r, fav) + standDeel(r)) : d === "uitslagen" ? perWeek(voorbij, "Nog niets gespeeld") : perWeek(straks, "Geen wedstrijden meer gepland")) + (r && d !== "stand" && d !== "ploegen" ? geenScore(r.l) : "") +
     `<p class="stil bron">${laden ? "Gegevens worden opgehaald…" : fout ? `Ophalen is niet gelukt. ${uur ? `Je ziet de gegevens van ${uur}.` : foutTekst()}` : uur ? `Bron: Voetbal Vlaanderen / KBVB, opgehaald ${uur}.` : ""} <button class="link" data-act="ververs">Vernieuwen</button></p>`;
 }
+/* Opvallend: lopende reeksen van een ploeg, geteld vanaf de laatste match. Ontbreekt er een uitslag, dan stopt de telling daar. */
+function opvallend(l, team){
+  const nu = vandaag(), g = [];
+  for (const m of l.filter(m => (m.h.id === team || m.a.id === team) && m.d <= nu).sort((a, b) => opMoment(b, a))) {
+    if (m.hg === null || m.live) { if (m.live || m.d === nu || ["Uitgesteld","Afgelast"].includes(m.st)) continue; break; }
+    const thuis = m.h.id === team; g.push({thuis, wij:thuis ? m.hg : m.ag, zij:thuis ? m.ag : m.hg});
+  }
+  const rij = (f, x = g) => { const i = x.findIndex(y => !f(y)); return i < 0 ? x.length : i; }, W = x => x.wij > x.zij, V = x => x.wij < x.zij;
+  const w = rij(W), v = rij(V), ong = rij(x => !V(x)), zonder = rij(x => !W(x)), uit = [], bij = (ja, goed, tekst) => ja && uit.push([goed, tekst]);
+  bij(w > 1, true, `${w} keer op rij gewonnen`);
+  bij(ong > 2 && ong > w, true, `Al ${ong} matchen ongeslagen`);
+  bij(v > 1, false, `${v} keer op rij verloren`);
+  bij(zonder > 2 && zonder > v, false, `Al ${zonder} matchen zonder zege`);
+  for (const [thuis, waar] of [[true, "Thuis"], [false, "Uit"]]) {
+    const x = g.filter(y => y.thuis === thuis), a = rij(W, x), b = rij(y => !V(y), x), c = rij(V, x);
+    a > 2 && a > w ? bij(true, true, `${waar} ${a} keer op rij gewonnen`) : bij(b > 3 && b > ong, true, `${waar} al ${b} matchen ongeslagen`);
+    bij(c > 2 && c > v, false, `${waar} ${c} keer op rij verloren`);
+  }
+  const nul = rij(x => !x.zij), gescoord = rij(x => x.wij), droog = rij(x => !x.wij);
+  bij(nul > 1, true, `${nul} matchen op rij geen tegengoal`);
+  bij(gescoord > 4, true, `Scoorde in elk van de laatste ${gescoord} matchen`);
+  bij(droog > 1, false, `${droog} matchen op rij niet gescoord`);
+  return uit.slice(0, 4);
+}
+const opvallendRijen = x => x.map(([goed, tekst]) => `<div class="info opv ${goed ? "goed" : "min"}">${ic(goed ? "omhoog" : "omlaag")}<span>${tekst}</span></div>`).join("");
 /* Reeksen en seizoenscijfers van één ploeg */
 function ploegCijfers(team){
   const l = (kalenders[team]?.l || []).filter(m => m.ri?.startsWith("CHP_")), b = balans(l, team), h = balans(l, team, "h"), a = balans(l, team, "a"), rs = reeksenVan(team);
   const c = (i, t, n) => `<div class="info">${ic(i)}<span>${t}</span><b>${n}</b></div>`, wgv = x => `${x.w}-${x.g}-${x.v}`;
   return (rs.length ? `<h2>Reeksen</h2><div class="kaart">${rs.map(([id, n]) => reeksRij(id, n, reeksSub(id, team))).join("")}</div>` : "") +
-    (b.m ? `<h2>Cijfers dit seizoen</h2><div class="kaart"><div class="info">${ic("grafiek")}<span>Laatste vijf</span>${vormRij(b.vorm)}</div>${c("kalender","Matchen gespeeld",b.m)}${c("beker","Gewonnen, gelijk, verloren",wgv(b))}${c("bal","Doelpunten voor en tegen",`${b.vo} - ${b.te}`)}${c("plek","Thuis",wgv(h))}${c("plek","Uit",wgv(a))}</div>` : "");
+    (b.m ? `${(o => o.length ? `<h2>Opvallend</h2><div class="kaart">${opvallendRijen(o)}</div>` : "")(opvallend(l, team))}<h2>Cijfers dit seizoen</h2><div class="kaart"><div class="info">${ic("grafiek")}<span>Laatste vijf</span>${vormRij(b.vorm)}</div>${c("kalender","Matchen gespeeld",b.m)}${c("beker","Gewonnen, gelijk, verloren",wgv(b))}${c("bal","Doelpunten voor en tegen",`${b.vo} - ${b.te}`)}${c("plek","Thuis",wgv(h))}${c("plek","Uit",wgv(a))}</div>` : "");
 }
 /* Clubgegevens: terrein, website, stamnummer en kleuren */
 const clubInfo = {};
@@ -1006,7 +1032,8 @@ function clubScherm(id){
       (voorbij.length ? `<h2 style="padding-top:34px">Al gespeeld</h2>${perDag(voorbij)}` : "") + geenScore(l) + bijgewerkt());
 }
 function ploegScherm(t){
-  const blad = scherm.blad || "programma", rs = reeksenVan(t.id).map(x => reeksen[x[0]]).filter(Boolean), r = rs.find(x => x.stand) || rs.find(x => x.fair) || rs[0];
+  const blad = scherm.blad || "programma", laatst = id => (kalenders[t.id]?.l || []).filter(m => m.ri === id && m.d < vandaag()).map(m => m.d).sort().at(-1) || "",      // de reeks waarin de ploeg nu speelt eerst, niet een bekergroep van de zomer
+    rs = reeksenVan(t.id).sort((x, y) => laatst(y[0]).localeCompare(laatst(x[0]))).map(x => reeksen[x[0]]).filter(Boolean), r = rs.find(x => x.stand) || rs.find(x => x.fair) || rs[0];
   const l = kalenders[t.id]?.l || [], straks = l.filter(m => m.d >= vandaag() && (m.hg === null || m.live)), voorbij = l.filter(m => m.d < vandaag() || m.hg !== null && !m.live).reverse(), k = scherm.kant, uit = voorbij.filter(m => !k || m[k].id === t.id), som = somRij(uit, t.id);
   return lichteKop(clubMet.get(t.club)?.naam || "Ploeg", t.naam, `<button class="rond" data-act="terug" aria-label="Terug">${ic("links")}</button>`, ster(isFavTeam(t.id), "sterteam", t.id, t.naam)) +
     `<main style="padding-bottom:0"><div class="keuze" role="group" aria-label="Wat tonen">${[["programma","Programma"],["uitslagen","Uitslagen"],["stand","Stand"]].map(([w, x]) => `<button data-act="blad" data-w="${w}" aria-pressed="${blad === w}">${x}</button>`).join("")}</div></main>` +
@@ -1028,7 +1055,8 @@ function vergelijk(m){
       const top = Math.max(x, y) || 1, w = v => t === "Plaats" ? (n - v + 1) / n * 100 : v / top * 100, beter = x === y ? 0 : (x > y) !== !!laag ? 1 : 2;
       return `<div class="vglrij"><div><b class="${beter === 1 ? "top" : ""}">${f(x)}</b><span>${t}</span><b class="${beter === 2 ? "top" : ""}">${f(y)}</b></div><div class="vglbalk" aria-hidden="true"><i><u class="${beter === 1 ? "top" : ""}" style="width:${w(x)}%"></u></i><i><u class="${beter === 2 ? "top" : ""}" style="width:${w(y)}%"></u></i></div></div>`; }).join("")}
     <div class="vglvorm">${vorm[0]}<span class="stil">Vorm</span>${vorm[1]}</div></div>
-    <p class="stil bron" style="padding-top:0">De gekleurde balk is de sterkste van de twee. Berekend uit de officiële stand en uitslagen van deze reeks.</p>`;
+    <p class="stil bron" style="padding-top:0">De gekleurde balk is de sterkste van de twee. Berekend uit de officiële stand en uitslagen van deze reeks.</p>
+    ${(o => o.some(x => x[1].length) ? `<h2>Opvallend op dit moment</h2>${o.filter(x => x[1].length).map(([t, x]) => `<div class="kaart"><div class="opvkop">${embleem(t.c)}<b>${esc(t.n)}</b></div>${opvallendRijen(x)}</div>`).join("")}` : "")([m.h, m.a].map(t => [t, opvallend(r.l, t.id)]))}`;
 }
 function wedScherm(m){
   const alle = [...alleMatchen().values()].filter(x => x.id !== m.id).sort(opMoment), onderling = alle.filter(x => [x.h.id, x.a.id].includes(m.h.id) && [x.h.id, x.a.id].includes(m.a.id));
