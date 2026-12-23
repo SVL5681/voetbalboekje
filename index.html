@@ -162,6 +162,13 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .kant b{font-weight:500;font-variant-numeric:tabular-nums}
 .wint>span,.wint b{font-weight:700}
 .live{color:var(--rood)!important;font-weight:700}
+.wed.net,.duel.net{background:#fdecea}.scoort,.scoort b,.duel.net>div>b{color:var(--rood);font-weight:750}
+html.app{overscroll-behavior-y:none}
+#trek{position:fixed;left:50%;top:env(safe-area-inset-top);transform:translate(-50%,-50px);opacity:0;pointer-events:none;z-index:6;width:42px;height:42px;border-radius:50%;background:#fff;color:var(--zacht);display:grid;place-items:center;box-shadow:0 3px 14px #0003}
+#trek.klaar,#trek.draait{color:var(--inkt)}
+#trek.draait svg{animation:rond .8s linear infinite}
+@keyframes rond{from{rotate:0deg}to{rotate:360deg}}
+@media (prefers-reduced-motion:reduce){#trek.draait svg{animation-duration:3s}}
 .teamrij{display:flex;align-items:center;margin-left:-10px;border-bottom:1px solid var(--rand)}
 .duel{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;text-align:center;padding:20px 12px}
 .duel>div>b{display:block;font-size:1.7rem;font-variant-numeric:tabular-nums}
@@ -291,6 +298,7 @@ fieldset input:focus-visible+span{outline:3px solid #1a73d9;outline-offset:2px}
   </div>
   <button class="plus" data-act="nieuw" aria-label="Wedstrijd of tornooi toevoegen"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.500v15M4.500 12h15"/></svg></button>
 </nav>
+<div id="trek" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.500-5.800"/><path d="M20 3v4.500h-4.500"/></svg></div>
 <div id="melding" role="status"></div>
 <dialog id="formdlg" aria-labelledby="formtitel"></dialog>
 <dialog id="kiesdlg" aria-label="Ploeg kiezen"></dialog>
@@ -456,6 +464,25 @@ function leeftijdRij(){
   return `<div class="filters leeftijd" role="group" aria-label="Leeftijden tonen">${knop("", "Alle leeftijden", !k.length)}${l.map(x => knop(x, x, k.includes(x))).join("")}</div>`;
 }
 const vanMij = m => isFavMatch(m);
+/* Scores van vandaag die net veranderden: twee minuten opgelicht, en een berichtje bij een goal */
+const gewijzigd = new Map(), LICHT = 12e4;
+const netGewijzigd = m => { const x = gewijzigd.get(m.id); return x && Date.now() - x.t < LICHT ? x : null; };
+function merkScores(voor, vers){
+  const toon = zichtbaar(), l = [];
+  for (const m of vers) {
+    const o = voor.get(m.id); if (!o || m.d !== vandaag() || m.hg === null || !toon(m) || o.hg === m.hg && o.ag === m.ag) continue;
+    const h = m.hg > (o.hg ?? 0), a = m.ag > (o.ag ?? 0);
+    gewijzigd.set(m.id, {h, a, t:Date.now()});
+    l.push({goal:m.live && (h || a), t:`${m.h.n} ${m.hg} - ${m.ag} ${m.a.n}`});
+  }
+  return l;
+}
+function meldScores(l){
+  if (!l.length) return;
+  const x = l.find(y => y.goal) || l[0];
+  meld(`${x.goal ? "Goal!" : "Score:"} ${x.t}${l.length > 1 ? ` (en nog ${l.length - 1})` : ""}`);
+  setTimeout(hertekenen, LICHT + 500);
+}
 async function merkNieuws(voor, vers){
   const n = new Map(nieuws.map(x => [x.id, x])), grens = plusDagen(vandaag(), -14);
   for (const m of vers) {
@@ -511,15 +538,15 @@ async function ververs(dwing){
   if (bezig) return;
   const na = versNa(), oud = nodig().filter(t => dwing || !kalenders[t] || kalenders[t].v !== KALV || Date.now() - kalenders[t].t > na);
   if (!oud.length) return laadZicht(dwing);
-  bezig = true; mislukt = false;
+  bezig = true; mislukt = false; const scores = new Map();
   for (const t of oud) {                      // mislukt er één, dan gaan de andere gewoon door
     try {
       const vers = await haalKalender(t, kalenders[t]), voor = alleMatchen();
-      kalenders[t] = {v:KALV, ...vers, t:Date.now()}; await metaPut("kal:" + t, kalenders[t]); await merkNieuws(voor, vers.l);
+      kalenders[t] = {v:KALV, ...vers, t:Date.now()}; merkScores(voor, vers.l).forEach(x => scores.set(x.t, x)); await metaPut("kal:" + t, kalenders[t]); await merkNieuws(voor, vers.l);
     }
     catch (x) { console.warn(x); mislukt = true; }
   }
-  bezig = false; mengen();
+  bezig = false; mengen(); meldScores([...scores.values()]);
   const v = events.filter(e => e.off && e.datum >= vandaag() && !e.status).sort(opTijd)[0];
   if (v && !mislukt) try { await haalPlek(v.off); } catch (x) { console.warn(x); }   // adres van de eerstvolgende wedstrijd
   if (nodig().some(t => !kalenders[t]) && !mislukt) return ververs();   // intussen een ploeg bijgekomen
@@ -686,8 +713,8 @@ async function zetTeam(t, aan){
 function matchRij(m, metDatum, volgende){
   const bij = events.find(e => e.off === m.id), eigen = bij?.games[0], thuis = bij?.thuis;
   const s = m.hg !== null ? [m.hg, m.ag] : eigen && gespeeld(eigen) ? (thuis ? [eigen.wij, eigen.zij] : [eigen.zij, eigen.wij]) : null;
-  const kant = (t, i) => `<span class="kant${s && s[i] > s[1-i] ? " wint" : ""}">${embleem(t.c)}<span>${esc(t.n)}</span><b>${s ? s[i] : ""}</b></span>`;
-  return `<div class="wed${volgende ? " nu" : ""}">${ster(isFavMatch(m), "stermatch", m.id, m.h.n + " tegen " + m.a.n)}<button data-act="wed" data-id="${esc(m.id)}">
+  const net = netGewijzigd(m), kant = (t, i) => `<span class="kant${s && s[i] > s[1-i] ? " wint" : ""}${net && net[i ? "a" : "h"] ? " scoort" : ""}">${embleem(t.c)}<span>${esc(t.n)}</span><b>${s ? s[i] : ""}</b></span>`;
+  return `<div class="wed${volgende ? " nu" : ""}${net ? " net" : ""}">${ster(isFavMatch(m), "stermatch", m.id, m.h.n + " tegen " + m.a.n)}<button data-act="wed" data-id="${esc(m.id)}">
     <span class="tijd">${metDatum ? `<b>${datum(m.d,{day:"numeric",month:"numeric"})}</b>` : ""}${metDatum ? `<span>${esc(m.u)}</span>` : `<b>${esc(m.u)}</b>`}${isNu(m) ? `<span class="live">${m.live ? "Live" : "Bezig"}</span>` : m.st ? `<span>${esc(m.st)}</span>` : ""}</span>
     <span class="kanten">${kant(m.h, 0)}${kant(m.a, 1)}</span></button></div>`;
 }
@@ -774,7 +801,7 @@ function wedScherm(m){
   const stand = m.ri && !isOefen(m.ri) && reeksen[m.ri], vgl = stand && vergelijk(m), blad = scherm.blad === "stand" && !stand || scherm.blad === "vgl" && !vgl ? "info" : scherm.blad || "info";
   const kant = t => `<button class="ploegkant" data-act="ploegvan" data-id="${esc(t.id)}" data-club="${esc(t.c)}" data-naam="${esc(m.cat)}">${embleem(t.c)}<b>${esc(t.n)}</b></button>`;
   return lichteKop(m.r || "Wedstrijd", langeDatum(m.d), `<button class="rond" data-act="terug" aria-label="Terug">${ic("links")}</button>`, ster(isFavMatch(m), "stermatch", m.id, "deze wedstrijd")) + `<main>
-    <div class="kaart duel">${kant(m.h)}<div><b>${m.hg !== null ? `${m.hg} - ${m.ag}` : esc(m.u)}</b>${m.pen ? `<span class="stil">Na strafschoppen ${m.pen}</span>` : ""}${isNu(m) ? `<span class="live">${m.live ? "Live" : "Bezig"}</span>` : m.st ? `<span>${esc(m.st)}</span>` : ""}</div>${kant(m.a)}</div>
+    <div class="kaart duel${netGewijzigd(m) ? " net" : ""}">${kant(m.h)}<div><b>${m.hg !== null ? `${m.hg} - ${m.ag}` : esc(m.u)}</b>${m.pen ? `<span class="stil">Na strafschoppen ${m.pen}</span>` : ""}${isNu(m) ? `<span class="live">${m.live ? "Live" : "Bezig"}</span>` : m.st ? `<span>${esc(m.st)}</span>` : ""}</div>${kant(m.a)}</div>
     <div class="keuze${vgl ? " vier" : stand ? "" : " twee"}" role="group" aria-label="Wat tonen">${[["info","Info"], vgl && ["vgl","Vergelijk"],["onderling","Onderling"], stand && ["stand","Stand"]].filter(Boolean).map(([w, x]) => `<button data-act="blad" data-w="${w}" aria-pressed="${blad === w}">${x}</button>`).join("")}</div>
     ${blad !== "info" ? "" : `<div class="kaart"><div class="info">${ic("klok")}<span>Start</span><b>${esc(m.u)}</b></div>${plekken[m.id] ? routeRij(plekken[m.id], plekken["t" + m.id]) : ""}${rij("wedics","kalender","Zet in agenda")}${rij("deel","deel","Delen")}</div>
     ${m.ri ? `<h2>Reeks</h2><div class="kaart">${reeksRij(m.ri, m.r, "Reeks bekijken")}${[m.h, m.a].map(t => { const p = plaatsTekst(m.ri, t.id), v = reeksen[m.ri]?.stand ? balans(reeksen[m.ri].l, t.id).vorm : []; return p ? `<div class="info">${embleem(t.c)}<span>${esc(t.n)}<small class="stil" style="display:block">${p}</small></span>${vormRij(v)}</div>` : ""; }).join("")}</div>` : ""}`}</main>
@@ -1121,6 +1148,38 @@ addEventListener("touchend", ev => {
   const t = ev.changedTouches[0], dx = t.clientX - veeg[0], dy = t.clientY - veeg[1]; veeg = null;
   if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) blader(dx < 0 ? 1 : -1);
 }, {passive:true});
+
+/* Naar beneden trekken = vernieuwen. Enkel als app op het beginscherm: in een gewone browser zit dat al ingebouwd. */
+const TREK = 70; let trek = null, laatsteTrek = 0;
+if (alsApp) document.documentElement.classList.add("app");
+function toonTrek(px, draait){
+  const el = $("#trek"); el.classList.toggle("draait", !!draait); el.classList.toggle("klaar", px >= TREK);
+  el.style.opacity = px ? Math.min(1, px / 40) : 0; el.style.transform = `translate(-50%,${Math.min(px, 90) - 50}px)`;
+  if (!draait) el.firstElementChild.style.transform = `rotate(${px * 3}deg)`;
+}
+async function trekVernieuw(){
+  if (Date.now() - laatsteTrek < 15e3) { toonTrek(0); return meld("Net bijgewerkt"); }     // de bond niet nodeloos belasten
+  laatsteTrek = Date.now(); toonTrek(TREK, true);
+  const voorMelding = $("#melding").textContent;
+  try {
+    await acties.ververs(); while (bezig) await new Promise(k => setTimeout(k, 200));
+    const fout = mislukt || reeksFout.has(scherm.reeks);
+    if (fout) { laatsteTrek = 0; meld("Vernieuwen is niet gelukt. Controleer je internet."); }
+    else if ($("#melding").textContent === voorMelding || !$("#melding").textContent) meld("Alles is bijgewerkt");
+  } finally { toonTrek(0); }
+}
+addEventListener("touchstart", ev => {
+  const t = ev.touches[0], kan = document.documentElement.classList.contains("app") && ev.touches.length === 1 && scrollY <= 0 && db && !$("dialog[open]") && !$("#trek").classList.contains("draait");
+  trek = kan ? {x:t.clientX, y:t.clientY, px:0} : null;
+}, {passive:true});
+addEventListener("touchmove", ev => {
+  if (!trek) return;
+  const t = ev.touches[0], dx = Math.abs(t.clientX - trek.x), dy = t.clientY - trek.y;
+  if (!trek.px && (dx > 10 && dx > dy || dy < -5) || scrollY > 0 || ev.touches.length > 1) { trek = null; return toonTrek(0); }
+  if (dy > 12) { trek.px = Math.max(1, (dy - 12) * .55); toonTrek(trek.px); } else if (trek.px) { trek.px = 1; toonTrek(0); }
+}, {passive:true});
+addEventListener("touchend", () => { const px = trek?.px || 0; trek = null; if (px >= TREK) trekVernieuw(); else if (px) toonTrek(0); }, {passive:true});
+addEventListener("touchcancel", () => { if (trek) { trek = null; toonTrek(0); } }, {passive:true});
 
 /* ---------- Ploeg kiezen: provincie, dan regio, dan de clubs van A tot Z ---------- */
 const LOGO = "https://belgianfootball.s3.eu-central-1.amazonaws.com/s3fs-public/rbfa/img/logos/clubs/";
