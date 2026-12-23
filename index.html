@@ -337,6 +337,7 @@ small.op{color:var(--omhoog)!important}small.neer{color:var(--rood)!important}.m
 .kortrij>span:first-child{width:62px;flex:none;font-size:.8rem}.kortrij>span:nth-child(2){flex:1;min-width:0;overflow-wrap:anywhere}.kortrij small{display:block;margin-top:2px;font-size:.8rem}.kortrij>b{white-space:nowrap}
 .kortrij i{width:24px;height:24px;flex:none;border-radius:7px;display:grid;place-items:center;font-style:normal;font-size:.78rem;font-weight:700;color:#fff}.kortrij .plusn{color:var(--zacht);font-size:.82rem}
 .kaart>.kortrij:last-child{border-bottom:0}.teamrij:has(+.kortrij){border-bottom-color:transparent}
+.vormkeuze>div{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}.vormkeuze>div:last-child{margin-bottom:12px}.vormkeuze .chip[aria-pressed=true]{background:var(--fel);color:var(--opfel);border-color:var(--fel);font-weight:600}
 .weeksom{text-align:center;font-size:.9rem;padding:0 14px 4px}
 .teamrij.ordenrij{margin-left:0;gap:12px;min-height:58px}.ordenrij:last-child{border-bottom:0}.ordenrij>span{flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.2}
 .ordenrij .rond{color:var(--groen)}.ordenrij .rond+.rond{margin-left:-8px}.ordenrij .rond:disabled{opacity:.25}
@@ -831,10 +832,15 @@ function standDeel(r){
   const gelijk = s => s.rijen.some((x, i) => i && x.op !== null && x.op === s.rijen[i - 1].op) ? " Bij evenveel punten en zeges beslist het doelpuntensaldo." : "";
   if (k === "doel") { t = tabel([["M","Matchen gespeeld"],["Voor","Doelpunten voor"],["Tegen","Doelpunten tegen"],["+/-","Doelpuntensaldo"]], [...alg.rijen].sort((a, b) => b.vo - a.vo).map(x => [{...x, p:null}, [n(x.m), n(x.vo), n(x.te), plus(x.ds)]]), r.cat); uitleg = "Gerangschikt op het aantal gemaakte doelpunten."; }
   else if (k === "fair") { t = tabel([["Fairplay","Fairplay in procent"]], [...alg.rijen].sort((a, b) => (b.fp ?? -1) - (a.fp ?? -1)).map(x => [{...x, p:null}, [x.fp === null ? "-" : x.fp + "%"]]), r.cat); uitleg = `Hoe hoger, hoe sportiever.${r.stand ? "" : " Voor deze leeftijd toont de bond bewust geen punten of scores."}`; }
-  else if (k === "vorm") {                       // wie haalde de meeste punten in zijn laatste vijf matchen?
-    const vijf = id => balans(r.l.filter(m => m.hg !== null && !m.live && (m.h.id === id || m.a.id === id)).sort(opMoment).slice(-5), id);
-    t = tabel([["Laatste vijf","Laatste vijf matchen, de recentste rechts"],["Ptn","Punten in de laatste vijf matchen"]], alg.rijen.map(x => ({...vijf(x.id), id:x.id, c:x.c, n:x.n})).sort((a, b) => b.pt - a.pt || b.w - a.w || opSaldo(a, b)).map(x => [x, [vormRij(x.vorm), x.pt]]), r.cat);
-    uitleg = "Wie is nu het best in vorm? Gerangschikt op de punten uit de laatste vijf matchen, berekend door de app. W: gewonnen, G: gelijk, V: verloren. De recentste match staat rechts. Tik op een blokje om die wedstrijd te openen.";
+  else if (k === "vorm") {                       // wie haalde de meeste punten in zijn laatste 5, 10 of 15 matchen, eventueel enkel thuis of uit?
+    const n = scherm.vormN || 5, kant = scherm.vormKant || "", af = r.l.filter(m => m.hg !== null && !m.live).sort(opMoment);
+    const van = id => balans(af.filter(m => kant ? m[kant].id === id : m.h.id === id || m.a.id === id).slice(-n), id);
+    const rijen = alg.rijen.map(x => ({...van(x.id), id:x.id, c:x.c, n:x.n})).sort((a, b) => b.pt - a.pt || b.w - a.w || opSaldo(a, b));
+    const knop = (act, w, tekst, aan) => `<button class="chip" data-act="${act}" data-w="${w}" aria-pressed="${aan}">${tekst}</button>`;
+    t = `<div class="vormkeuze"><div role="group" aria-label="Aantal matchen">${[5, 10, 15].map(x => knop("vormn", x, `Laatste ${x}`, x === n)).join("")}</div><div role="group" aria-label="Thuis of uit">${[["","Alles"],["h","Thuis"],["a","Uit"]].map(([w, x]) => knop("vormkant", w, x, w === kant)).join("")}</div></div>` +
+      (n === 5 ? tabel([["Laatste vijf","Laatste vijf matchen, de recentste rechts"],["Ptn","Punten in deze matchen"]], rijen.map(x => [x, [vormRij(x.vorm), x.pt]]), r.cat) : tabel(STAND, rijen.map(rijStand), r.cat));
+    const kort = rijen.filter(x => x.m < n).length;
+    uitleg = `Wie is nu het best in vorm? Gerangschikt op de punten uit de laatste ${n} matchen${kant ? kant === "h" ? " thuis" : " op verplaatsing" : ""}, berekend door de app.${kort ? ` Speelde een ploeg er nog geen ${n}, dan telt wat er al is.` : ""} ${n === 5 ? "W: gewonnen, G: gelijk, V: verloren. De recentste match staat rechts. Tik op een blokje om die wedstrijd te openen." : "M: gespeeld, W: gewonnen, G: gelijk, V: verloren, +/-: doelpuntensaldo."}`;
   }
   else if (k === "thuis" || k === "uit") { t = tabel(STAND, alg.rijen.map(x => ({...balans(r.l, x.id, k === "thuis" ? "h" : "a"), id:x.id, c:x.c, n:x.n})).sort((a, b) => b.pt - a.pt || b.w - a.w || b.ds - a.ds || b.vo - a.vo).map(rijStand), r.cat); uitleg += " Berekend door de app uit de officiële uitslagen."; }
   else {
@@ -1637,6 +1643,8 @@ addEventListener("touchend", ev => {
 }, {passive:true});
 
 /* De datums plakken net onder de vaste bovenkant, dus we meten hoe hoog die is */
+/* Opnieuw tekenen zonder dat de rijen met knoppen terugspringen naar links */
+async function tekenRijen(){ const x = [...document.querySelectorAll("#app .filters")].map(e => e.scrollLeft); await teken(); document.querySelectorAll("#app .filters").forEach((e, i) => { if (x[i]) e.scrollLeft = x[i]; }); }
 function meetKop(){
   const k = $("#app>header"), vast = k && getComputedStyle(k).position === "sticky", st = document.documentElement.style;
   const h = vast ? k.offsetHeight + (k.classList.contains("kop") ? 5 : 0) : 0, balk = $(".tabbalk"), balkVast = vast && balk && getComputedStyle(balk).position === "sticky";
@@ -2166,7 +2174,9 @@ const acties = {
   standfav(b){ const f = standGroepen().find(x => x.w === b.dataset.w); if (f) return kiesStand(f.w, (f.l.find(x => x.id === standBij[f.w]) || f.l.find(x => x.id === inst.stand) || f.l[0]).id); },
   standcat(b){ const {fav} = standNu(), x = fav?.l.find(y => y.cat === b.dataset.w); if (x) return kiesStand(fav.w, x.id); },
   standreeks(b){ return kiesStand(standNu().fav.w, b.dataset.w); },
-  soort(b){ const x = $(".filters").scrollLeft; scherm.soort = b.dataset.w; return teken().then(() => $(".filters").scrollLeft = x); },
+  vormn(b){ scherm.vormN = +b.dataset.w; return tekenRijen(); },
+  vormkant(b){ scherm.vormKant = b.dataset.w; return tekenRijen(); },
+  soort(b){ scherm.soort = b.dataset.w; return tekenRijen(); },
   async sterclub(b){ await zetClub(b.dataset.id, !isFavClub(b.dataset.id)); return teken(); },
   ploeg(b){
     const uitClub = (clubTeams[scherm.club] || []).find(t => t.id === b.dataset.id);
