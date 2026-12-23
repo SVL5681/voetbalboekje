@@ -175,6 +175,7 @@ select{display:block;width:100%;min-height:46px;margin-top:6px;border:0;border-r
 .deelbeeld{display:block;width:calc(100% - 40px);max-width:420px;aspect-ratio:1;margin:10px auto 18px;border-radius:22px;box-shadow:0 4px 20px #1d212633}
 #deeldlg{width:min(100vw,480px);max-width:100vw;border-radius:26px}
 #deeldlg .chips{justify-content:center;align-items:center}
+.kop+.leeftijd{padding-top:14px}
 /* Volgende wedstrijd */
 .volgende{display:block;width:calc(100% - 28px);margin:18px 14px 4px;padding:0 0 13px;border-radius:22px;background:var(--kaart);box-shadow:0 3px 16px #1d21261f;overflow:hidden;text-align:center}
 .vkop{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px 10px 16px;background:var(--blauwvlak);font-size:.88rem;font-weight:600;text-align:left}
@@ -385,11 +386,12 @@ async function haalTeams(club){
 const categorie = n => n.replace(/\s+[A-Z]$/, "").trim();
 const catOrde = c => { const m = /^U(\d+)/.exec(c); return m ? +m[1] + (/meisjes/i.test(c) ? .5 : 0) : 100; };
 const STATUS = {postponed:"Uitgesteld", cancelled:"Afgelast", canceled:"Afgelast", stopped:"Gestaakt", forfeitByOneTeam:"Forfait", forfeitByBothTeams:"Forfait"};
-const GROEP = {"Equipe Première":"Eerste elftal", "Réserves":"Reserven"};
+const GROEP = {"Equipe Première":"Eerste elftal", "Réserves":"Reserven", "Equipe Première (Dames)":"Eerste elftal vrouwen"};
+const groep = v => GROEP[v] || String(v ?? "").replace(/^(?:Women|Girls) (U\d+)$/, "$1 meisjes");
 const VELDEN = "id startTime homeTeam{id name clubId} awayTeam{id name clubId} outcome{homeTeamGoals awayTeamGoals homeTeamPenaltiesScored awayTeamPenaltiesScored} series{id name} showScore state ageGroup";
 const kant = t => ({id:String(t?.id ?? ""), n:String(t?.name ?? "Nog niet bekend"), c:String(t?.clubId ?? "")});
 const leesMatchen = l => l.filter(m => isNr(m.id) && /^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(m.startTime)).map(m => {
-  const o = m.outcome || {}, toon = m.showScore === true && Number.isInteger(o.homeTeamGoals) && Number.isInteger(o.awayTeamGoals), cat = GROEP[m.ageGroup] || String(m.ageGroup ?? "");
+  const o = m.outcome || {}, toon = m.showScore === true && Number.isInteger(o.homeTeamGoals) && Number.isInteger(o.awayTeamGoals), cat = groep(m.ageGroup);
   return {id:m.id, d:m.startTime.slice(0, 10), u:m.startTime.slice(11, 16), h:kant(m.homeTeam), a:kant(m.awayTeam), st:STATUS[m.state] || "", live:m.state === "live",
     hg:toon ? o.homeTeamGoals : null, ag:toon ? o.awayTeamGoals : null, toon:m.showScore === true, r:m.series?.name ? reeksNaam(m.series.id, m.series.name) : cat, cat, ri:isReeks(m.series?.id) ? m.series.id : "",
     pen:toon && Number.isInteger(o.homeTeamPenaltiesScored) && Number.isInteger(o.awayTeamPenaltiesScored) ? `${o.homeTeamPenaltiesScored}-${o.awayTeamPenaltiesScored}` : ""};
@@ -434,11 +436,25 @@ const isNu = m => {
 };
 const nuBezig = () => [...alleMatchen().values()].some(m => isNu(m) && isFavMatch(m));
 const versNa = () => nuBezig() ? 24e4 : 18e5;       // tijdens een match om de 4 minuten, anders om het half uur
-const KALV = 4;
+const KALV = 5;
 const nodig = () => [...new Set([...favs.clubs, scherm.club].filter(isNr).map(c => "c" + c)), ...new Set([...favs.teams.map(t => t.id), ...favs.los.map(l => l.team), scherm.ploeg?.id].filter(isNr))];
 /* Wat is er nieuw sinds je laatste bezoek? De app vergelijkt elke verse kalender met wat ze al kende:
    nieuwe uitslagen, verplaatste matchen en afgelastingen van je favorieten. */
 let nieuws = [], nieuwsAlles = false;
+/* Leeftijdsfilter: geldt voor de agenda, de favorieten, de volgende wedstrijd en het nieuws.
+   Een match waar je zelf een ster bij zette en wat je zelf toevoegde, blijft altijd zichtbaar. */
+const leeftijdVan = m => /\bU\d+/.exec(m.cat)?.[0] || "Volwassenen";
+const leeftijden = () => [...new Set([...alleMatchen().values()].filter(isFavMatch).map(leeftijdVan))].sort((a, b) => catOrde(a) - catOrde(b));
+const gekozenLeeftijden = l => (inst.leeftijd || []).filter(x => l.includes(x));      // een leeftijd die je niet meer volgt, telt niet mee
+function zichtbaar(){
+  const k = inst.leeftijd?.length ? gekozenLeeftijden(leeftijden()) : [];
+  return m => isFavMatch(m) && (!k.length || k.includes(leeftijdVan(m)) || favs.los.some(l => l.id === m.id));
+}
+function leeftijdRij(){
+  const l = leeftijden(); if (l.length < 2) return "";
+  const k = gekozenLeeftijden(l), knop = (w, t, aan) => `<button class="chip" data-act="leeftijd" data-w="${esc(w)}" aria-pressed="${aan}">${esc(t)}</button>`;
+  return `<div class="filters leeftijd" role="group" aria-label="Leeftijden tonen">${knop("", "Alle leeftijden", !k.length)}${l.map(x => knop(x, x, k.includes(x))).join("")}</div>`;
+}
 const vanMij = m => isFavMatch(m);
 async function merkNieuws(voor, vers){
   const n = new Map(nieuws.map(x => [x.id, x])), grens = plusDagen(vandaag(), -14);
@@ -456,7 +472,7 @@ async function merkNieuws(voor, vers){
 }
 function nieuwsLijst(){
   const alle = alleMatchen(), grens = plusDagen(vandaag(), -14);
-  return nieuws.map(x => ({...x, m:alle.get(x.id)})).filter(x => x.m && x.m.d >= grens && vanMij(x.m));
+  const toon = zichtbaar(); return nieuws.map(x => ({...x, m:alle.get(x.id)})).filter(x => x.m && x.m.d >= grens && toon(x.m));
 }
 function nieuwsBlok(){
   const l = nieuwsLijst(); if (!l.length) return "";
@@ -479,9 +495,9 @@ function aftel(d, u){
 }
 setInterval(() => document.querySelectorAll(".aftel").forEach(x => { const t = aftel(x.dataset.d, x.dataset.u); if (x.textContent !== t) x.textContent = t; }), 2e4);
 function volgendeKaart(){
-  const nu = vandaag(), voorbij = (d, u) => d === nu && u && Date.now() - new Date(`${d}T${u}`) > 72e5;
+  const toon = zichtbaar(), nu = vandaag(), voorbij = (d, u) => d === nu && u && Date.now() - new Date(`${d}T${u}`) > 72e5;
   const e = events.filter(e => e.datum >= nu && !e.status && (e.type !== "wedstrijd" || !voorbij(e.datum, e.uur) && !(e.datum === nu && e.games.some(gespeeld)))).sort(opTijd)[0];
-  const m = !e && [...alleMatchen().values()].filter(m => m.d >= nu && !m.st && m.hg === null && isFavMatch(m) && !voorbij(m.d, m.u)).sort(opMoment)[0];
+  const m = !e && [...alleMatchen().values()].filter(m => m.d >= nu && !m.st && m.hg === null && toon(m) && !voorbij(m.d, m.u)).sort(opMoment)[0];
   if (!e && !m) return "";
   const d = e ? e.datum : m.d, u = e ? e.uur || "" : m.u, tornooi = e && e.type !== "wedstrijd";
   const ik = mijnPloeg(e), zij = e && {c:e.club, n:e.titel}, [h, a] = m ? [m.h, m.a] : e.thuis ? [ik, zij] : [zij, ik];
@@ -545,7 +561,7 @@ async function haalReeks(id, oud){
   /* De ploegenlijst van de bond is bij nieuwe reeksen soms onvolledig; de kalender vult ze aan */
   const ploegen = new Map((d.teamsInSeries || []).map(t => [String(t.id), {id:String(t.id), c:String(t.clubId ?? ""), n:[t.clubName, t.complement].filter(Boolean).join(" ")}]));
   if (!isOefen(id)) for (const m of k.l) for (const t of [m.h, m.a]) if (isNr(t.id) && !ploegen.has(t.id)) ploegen.set(t.id, t);
-  return {v:KALV, t:Date.now(), vol:k.vol, naam:reeksNaam(id, d.series?.name ?? "Reeks"), cat:GROEP[cat] || cat, toonStand:d.series?.showRanking === true, stand:z.showRanking === true, fair:z.showFairplay === true,
+  return {v:KALV, t:Date.now(), vol:k.vol, naam:reeksNaam(id, d.series?.name ?? "Reeks"), cat:groep(cat), toonStand:d.series?.showRanking === true, stand:z.showRanking === true, fair:z.showFairplay === true,
     standen:(d.seriesRankings?.rankings || []).map(r => ({soort:String(r.type), rijen:(r.teams || []).map(t => ({id:String(t.teamId), c:String(t.clubId ?? ""), n:String(t.name), p:getal(t.position), pt:getal(t.points), m:getal(t.matchesPlayed), w:getal(t.matchesWon), g:getal(t.matchesDrawn), v:getal(t.matchesLost), vo:getal(t.goalsFor), te:getal(t.goalsAgainst), ds:getal(t.goalDifference), fp:getal(t.fairplayPercentage)}))})),
     ploegen:[...ploegen.values()].sort((a, b) => a.n.localeCompare(b.n, "nl")), l:k.l};
 }
@@ -699,7 +715,7 @@ function favorieten(){
   const f = scherm.fav, nuTijd = vandaag() + new Date().toTimeString().slice(0, 5);
   const kop = lichteKop("Favorieten", "", "", `<button class="rond" data-act="favplus" aria-label="Club of team toevoegen">${ic("plus")}</button>`) + `<main style="padding-bottom:0"><div class="keuze twee" role="group" aria-label="Wat tonen"><button data-act="fav" data-w="tijdlijn" aria-pressed="${f !== "teams"}">Wedstrijden</button><button data-act="fav" data-w="teams" aria-pressed="${f === "teams"}">Beheren (${favs.reeksen.length + favs.clubs.length + favs.teams.length})</button></div>${zoekKnop}</main>`;
   if (f === "teams") return kop + `<main>${favs.reeksen.length ? `<h2>Reeksen</h2><div class="kaart">${favs.reeksen.map(r => reeksStrook(r.id, r.naam)).join("")}</div>` : ""}${favs.clubs.length ? `<h2>Clubs</h2><div class="kaart">${favs.clubs.map(c => `<div class="teamrij">${ster(true, "sterclub", c, clubMet.get(c)?.naam)}<button class="rijknop" data-act="club" data-id="${esc(c)}">${embleem(c)}<span><b>${esc(clubMet.get(c)?.naam)}</b><span class="stil" style="display:block">Alle ploegen</span></span>${ic("rechts")}</button></div>`).join("")}</div>` : ""}${favs.teams.length ? "<h2>Teams</h2>" : ""}<div class="kaart">${favs.teams.map(t => `<div class="teamrij">${ster(true, "sterteam", t.id, t.naam)}<button class="rijknop" data-act="ploeg" data-id="${esc(t.id)}">${embleem(t.club)}<span><b>${esc(clubMet.get(t.club)?.naam || "")}</b><span class="stil" style="display:block">${esc(t.naam)}</span></span>${ic("rechts")}</button></div>`).join("")}<button class="rijknop" data-act="favplus">${ic("plus")}<span>Club of team toevoegen</span></button><button class="rijknop" data-act="zoek">${ic("plus")}<span>Reeks toevoegen</span></button></div></main>`;
-  const l = [...alleMatchen().values()].filter(isFavMatch).sort(opMoment);
+  const l = [...alleMatchen().values()].filter(zichtbaar()).sort(opMoment);
   const voorbij = l.filter(m => m.hg !== null && !m.live || m.d < vandaag()), straks = l.filter(m => !voorbij.includes(m));
   const volgende = straks.find(m => m.d + m.u >= nuTijd && !m.st)?.id;
   const dagen = (x, n) => { const d = [...new Set(x.map(m => m.d))].slice(0, n); return x.filter(m => d.includes(m.d)); };
@@ -708,7 +724,7 @@ function favorieten(){
   const leeg = geen
     ? `<main><div class="kaart" style="padding:26px 18px;text-align:center"><p style="margin-bottom:16px">Zet een sterretje bij je favoriete reeksen, clubs en teams. Al hun wedstrijden en uitslagen komen dan hier samen.</p><button class="groot" data-act="favplus">Club of team toevoegen</button></div></main>`
     : `<p class="leeg">${bezig ? "Even geduld, de kalender komt binnen" : f === "nu" ? "Geen match bezig" : "Geen wedstrijden om te tonen"}</p>`;
-  return kop + `<div class="filters">${[["tijdlijn","Tijdlijn"],["nu",`Nu bezig (${l.filter(isNu).length})`],["uitslagen","Uitslagen"],["programma","Programma"]].map(([w, t]) => `<button class="chip" data-act="fav" data-w="${w}" aria-pressed="${f === w}">${t}</button>`).join("")}</div>${perDag(toon, volgende) || leeg}${geenScore(toon)}${geen ? "" : bijgewerkt()}`;
+  return kop + leeftijdRij() + `<div class="filters">${[["tijdlijn","Tijdlijn"],["nu",`Nu bezig (${l.filter(isNu).length})`],["uitslagen","Uitslagen"],["programma","Programma"]].map(([w, t]) => `<button class="chip" data-act="fav" data-w="${w}" aria-pressed="${f === w}">${t}</button>`).join("")}</div>${perDag(toon, volgende) || leeg}${geenScore(toon)}${geen ? "" : bijgewerkt()}`;
 }
 const clubTeams = {};                         // ploegen per club, enkel zolang de app openstaat
 async function laadClub(id){
@@ -983,7 +999,7 @@ function dagKnop(s, buiten, n = 0){
   return `<button data-act="dag" data-dag="${s}" class="${s === vandaag() ? "vandaag" : ""}${buiten ? " buiten" : ""}" aria-pressed="${s === scherm.dag}" aria-label="${langeDatum(s)}${n ? `, ${n} afspra${n > 1 ? "ken" : "ak"}` : ""}"><b>${dag(s).getDate()}</b>${n ? `<i>${n}</i>` : ""}</button>`;
 }
 /* Wedstrijden van favorieten, zonder die waar je zelf al iets bij bewaarde */
-const andere = () => scherm.wie === "eigen" ? [] : [...alleMatchen().values()].filter(m => isFavMatch(m) && !events.some(e => e.off === m.id)).sort(opMoment);
+const andere = () => scherm.wie === "eigen" ? [] : [...alleMatchen().values()].filter(m => !events.some(e => e.off === m.id)).filter(zichtbaar()).sort(opMoment);
 /* Alles per dag: eerst de eigen afspraken, dan de favorieten per reeks */
 function dagen(evs, ms, volgend, omgekeerd){
   const m = new Map(), bij = (d, k, x) => { if (!m.has(d)) m.set(d, {evs:[], ms:[]}); m.get(d)[k].push(x); };
@@ -1015,7 +1031,7 @@ function agenda(){
       <button class="rond" data-act="maand" aria-label="${scherm.maand ? "Toon week" : "Toon maand"}">${ic("kalender")}</button></div>
     <div class="week${scherm.maand ? " maand" : ""}">${["MA","DI","WO","DO","VR","ZA","ZO"].map(d => `<span aria-hidden="true">${d}</span>`).join("")}${knoppen}</div>
     <button class="greep" data-act="maand" tabindex="-1" aria-hidden="true"></button></header>
-    ${tip()}${s === nu && !scherm.maand ? volgendeKaart() + nieuwsBlok() : ""}<h2>${langeDatum(s)}</h2>
+    ${tip()}${leeftijdRij()}${s === nu && !scherm.maand ? volgendeKaart() + nieuwsBlok() : ""}<h2>${langeDatum(s)}</h2>
     <div class="lijst">${dagInhoud(vanDag, msDag, volgend) || `<p class="leeg">Geen voetbal op deze dag</p>`}</div>
     ${geenFavs() && !events.length ? `<main style="padding:16px 14px 0">${welkom()}</main>` : ""}
     <h2>Alle wedstrijden</h2><main style="padding-bottom:0">${zoekKnop}<div class="keuze twee" role="group" aria-label="Wanneer"><button data-act="deel" data-w="komend" aria-pressed="${!terug}">Komend (${alleN - voorbijN})</button><button data-act="deel" data-w="voorbij" aria-pressed="${terug}">Voorbij (${voorbijN})</button></div></main>
@@ -1442,7 +1458,7 @@ function leesKopie(tekst){
     return {id:e.id, ...(isNr(e.off) && {off:e.off}), type, titel:s(e.titel), club:club(e.club), thuis:!!e.thuis, datum:e.datum, samen:uur(e.samen), uur:uur(e.uur), plaats:s(e.plaats), notitie:s(e.notitie), games, ...(s(e.ploeg) && {ploeg:s(e.ploeg), ploegClub:club(e.ploegClub)})};
   });
   const fotos = b.fotos.filter(f => s(f.id) && s(f.eventId) && /^data:image\/jpeg;base64,/.test(f.data)).map(({id,eventId,data}) => ({id,eventId,data}));
-  return {ev, fotos, inst:{...(b.inst && "naam" in b.inst && {naam:"", team:isNr(b.inst.team) ? b.inst.team : "", teamNaam:s(b.inst.teamNaam), cat:s(b.inst.cat)}), ploeg:s(b.inst?.ploeg), club:club(b.inst?.club), kleur:/^(#[0-9a-f]{6}|\d{1,12}|standaard)$/.test(b.inst?.kleur) ? b.inst.kleur : "", wissel:b.inst?.wissel === true, stand:isReeks(b.inst?.stand) ? b.inst.stand : "", mijn:s(b.inst?.mijn)},
+  return {ev, fotos, inst:{...(b.inst && "naam" in b.inst && {naam:"", team:isNr(b.inst.team) ? b.inst.team : "", teamNaam:s(b.inst.teamNaam), cat:s(b.inst.cat)}), ploeg:s(b.inst?.ploeg), club:club(b.inst?.club), kleur:/^(#[0-9a-f]{6}|\d{1,12}|standaard)$/.test(b.inst?.kleur) ? b.inst.kleur : "", wissel:b.inst?.wissel === true, stand:isReeks(b.inst?.stand) ? b.inst.stand : "", mijn:s(b.inst?.mijn), leeftijd:lijst(b.inst?.leeftijd).filter(x => /^(U\d{1,2}|Volwassenen)$/.test(x))},
     favs:{reeksen:lijst(b.favs?.reeksen).filter(r => isReeks(r?.id)).slice(0, MAX_REEKSEN).map(r => ({id:r.id, naam:s(r.naam)})), clubs:[...new Set(lijst(b.favs?.clubs).filter(c => clubMet.has(c)))].slice(0, MAX_CLUBS), teams:lijst(b.favs?.teams).filter(t => isNr(t?.id)).slice(0, MAX_TEAMS).map(t => ({id:t.id, club:club(t.club), naam:s(t.naam)})), los:lijst(b.favs?.los).filter(l => isNr(l?.id) && isNr(l?.team)).map(({id, team}) => ({id, team})), uit:lijst(b.favs?.uit).filter(isNr)}};
 }
 $("#backupkies").addEventListener("change", async ev => {
@@ -1492,7 +1508,12 @@ const acties = {
   vouw(b){ const w = b.dataset.w; scherm.dicht.has(w) ? scherm.dicht.delete(w) : scherm.dicht.add(w); teken(); },
   zoek(){ return stap({zoek:true}).then(() => $("#zoekveld")?.focus()); },
   zoekop(b){ zoek.woord = b.dataset.w; $("#zoekveld").value = zoek.woord; return zoekBond(); },
-  async gezien(){ nieuws = []; nieuwsAlles = false; await metaPut("nieuws", nieuws); meld("Alles gezien"); return teken(); },
+  async gezien(){ const weg = new Set(nieuwsLijst().map(x => x.id)); nieuws = nieuws.filter(x => !weg.has(x.id)); nieuwsAlles = false; await metaPut("nieuws", nieuws); meld("Alles gezien"); return teken(); },
+  async leeftijd(b){
+    const w = b.dataset.w, k = gekozenLeeftijden(leeftijden()), x = $(".leeftijd").scrollLeft;
+    inst = {...inst, leeftijd:!w ? [] : k.includes(w) ? k.filter(y => y !== w) : [...k, w]};
+    await metaPut("inst", inst); await teken(); const rij = $(".leeftijd"); if (rij) rij.scrollLeft = x;
+  },
   nieuwsalles(){ nieuwsAlles = true; return teken(); },
   clubreeksen(b){ return clubReeksen(b.dataset.id); },
   zoekmeer(){ return zoekBond(true); },
