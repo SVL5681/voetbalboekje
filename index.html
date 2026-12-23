@@ -352,6 +352,10 @@ small.op{color:var(--omhoog)!important}small.neer{color:var(--rood)!important}.m
 .spelers{padding-top:2px;padding-bottom:2px}.sprij{display:grid;grid-template-columns:1fr 30px 30px 30px 30px;align-items:center;gap:4px;width:100%;min-height:46px;text-align:left;font-size:.95rem}.sprij+.sprij,.spdetail+.sprij{border-top:1px solid var(--rand)}.sprij>span{min-width:0;overflow-wrap:anywhere;padding:6px 0}.sprij>i{font-style:normal;text-align:center;font-variant-numeric:tabular-nums;display:grid;place-items:center}.sprij .vet{font-weight:750}.spkop{min-height:38px;font-size:.82rem;color:var(--zacht)}.spkop .ic{width:18px;height:18px}.sprij[aria-expanded=true]>span{font-weight:650}
 .spdetail{padding:0 0 10px}.spdetail p{margin:0;padding:4px 0 6px;font-size:.88rem}.spdetail button{display:grid;grid-template-columns:52px 1fr auto;gap:8px;align-items:center;width:100%;min-height:44px;text-align:left;font-size:.88rem;line-height:1.25}.spdetail span{min-width:0;overflow-wrap:anywhere}.spdetail b{font-weight:600;max-width:112px;text-align:right}
 .schutters .sprij{grid-template-columns:24px 1fr 30px 34px}.schutters button.sprij{grid-template-columns:24px 38px 1fr 30px 34px;min-height:54px;gap:6px}.schutters .sprij small{display:block;font-size:.8rem;margin-top:1px}.schutters .mijn{background:var(--blauwvlak);margin:0 -8px;padding:0 8px;width:calc(100% + 16px)}
+.gok{padding-top:12px;padding-bottom:14px}.tipkop{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:10px}.tipkeuze{display:grid;grid-template-columns:1fr .7fr 1fr;gap:8px}.tipkeuze button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:84px;padding:8px 6px;border:1.5px solid var(--rand);border-radius:16px;font-size:.84rem;line-height:1.2;text-align:center}.tipkeuze button span{overflow-wrap:anywhere}.tipkeuze button i{font-style:normal;font-size:1.5rem;line-height:1;font-weight:600;color:var(--zacht)}.tipkeuze [aria-pressed=true]{background:var(--fel);color:var(--opfel);border-color:var(--fel);font-weight:650}.tipkeuze [aria-pressed=true] i{color:inherit}
+.gok.na{display:flex;align-items:center;gap:12px}.gok.na p{margin:0}.gok.na small{display:block;margin-top:2px}.gok.na>span{display:grid;place-items:center;width:36px;height:36px;flex:none;border-radius:50%;background:var(--rand)}.gok.na .ja{background:#0c7a45;color:#fff}
+.tiptotaal{display:grid;grid-template-columns:repeat(3,1fr);text-align:center;padding-top:14px;padding-bottom:14px}.tiptotaal p{margin:0}.tiptotaal b{display:block;font-size:1.6rem;font-variant-numeric:tabular-nums}.tiptotaal span{font-size:.84rem;color:var(--zacht)}
+.tiprij{display:grid;grid-template-columns:50px 1fr auto 22px;gap:8px;align-items:center;width:100%;min-height:56px;padding:6px 0;text-align:left;font-size:.93rem;line-height:1.25}.tiprij+.tiprij{border-top:1px solid var(--rand)}.tiprij>span{min-width:0;overflow-wrap:anywhere}.tiprij span small{display:block;margin-top:2px}.tiprij b{font-variant-numeric:tabular-nums}.tiprij i{font-style:normal;font-weight:700;text-align:center}.tiprij .ja{color:var(--omhoog)}.tiprij .nee{color:var(--rood)}
 .vb{padding-bottom:10px}.vb+.vb{margin-top:12px}.vb>.stil{margin:0;padding:4px 0 8px;font-size:.92rem}.vbrij{display:flex;gap:12px;padding:10px 0;border-top:1px solid var(--rand)}.vbrij.weet:first-child{border-top:0}.vbrij>span{width:22px;flex:none;display:grid;place-items:start center;padding-top:2px}.vbrij .ic{width:20px;height:20px}.vbrij>div{flex:1;min-width:0}.vbrij b{font-size:.84rem;font-weight:600;color:var(--zacht)}.vbrij p{margin:2px 0 0;font-size:.95rem;line-height:1.35;overflow-wrap:anywhere}.vbrij strong{font-weight:650}.weet{align-items:center}.weet p{margin:0}
 .keuze.vier.smal{grid-template-columns:1.2fr 1.1fr .85fr .95fr}.keuze.vier.smal button{font-size:.84rem;white-space:nowrap}
 .weeksom{text-align:center;font-size:.9rem;padding:0 14px 4px}
@@ -362,9 +366,9 @@ small.op{color:var(--omhoog)!important}small.neer{color:var(--rood)!important}.m
 /* Formulieren op volledig scherm */
 dialog{border:0;padding:0;color:var(--inkt);background:var(--grond)}
 dialog::backdrop{background:#1d2126a6}
-#formdlg,#kiesdlg,#widgetdlg{width:100%;max-width:620px;height:100dvh;max-height:none}
+#formdlg,#kiesdlg,#tipsdlg,#widgetdlg{width:100%;max-width:620px;height:100dvh;max-height:none}
 #formdlg form{min-height:100%;display:flex;flex-direction:column}
-#kiesdlg .inhoud,#widgetdlg .inhoud{padding:0 14px}
+#kiesdlg .inhoud,#tipsdlg .inhoud,#widgetdlg .inhoud{padding:0 14px}
 #widgetdlg .inhoud{padding-bottom:calc(24px + env(safe-area-inset-bottom))}.wuitleg{padding:4px 16px 6px}
 .wkeuze{padding:14px 16px}.wkeuze .chip[aria-pressed=true]{background:var(--fel);color:var(--opfel);border-color:var(--fel);font-weight:600}.wkeuze .chips{flex-wrap:wrap}.wkeuze .stil{font-size:.9rem;padding:12px 0 8px}.wkeuze .stil:first-child{padding-top:0}.wkeuze .stil:last-child{padding-bottom:0}
 .wstap{padding:8px 0 10px 22px}.wstap li{padding:9px 0}.wstap .chip{margin:9px 0 2px -22px}#widgetdlg a.chip,.wstap .chip{display:flex;width:fit-content;align-items:center;text-decoration:none;color:var(--inkt)}
@@ -414,6 +418,7 @@ fieldset input:focus-visible+span{outline:3px solid var(--focus);outline-offset:
 <dialog id="fotodlg" aria-label="Foto"></dialog>
 <dialog id="deeldlg" aria-label="Wedstrijd delen"></dialog>
 <dialog id="agendadlg" aria-label="Matchen in je agenda zetten"></dialog>
+<dialog id="tipsdlg" aria-label="Mijn tips"></dialog>
 <dialog id="widgetdlg" aria-label="Widget en meldingen"></dialog>
 <input type="file" id="fotokies" accept="image/*" multiple hidden>
 <input type="file" id="backupkies" accept=".json,application/json" hidden>
@@ -1338,6 +1343,44 @@ function voorbeschouwing(m){
     ${w.length ? `<h2>Weetje${w.length > 1 ? "s" : ""}</h2><div class="kaart vb">${w.map(x => `<div class="vbrij weet">${embleem(x.c)}<p>${x.tekst}</p></div>`).join("")}</div>` : ""}
     <p class="stil bron" style="padding-top:0">${ban ? "Schorsingen zijn door de app geteld: drie gele kaarten in de competitie of twee in één match is één match schorsing. Dit is niet officieel. " : ""}Blessures maakt de bond niet bekend. Staat iemand niet op het blad, dan weten we dus niet waarom.${onzeker ? " Van sommige matchen ontbreekt het wedstrijdblad." : ""}</p>`;
 }
+/* ---------- Wie wint? Tip een match, de app houdt bij hoe vaak je juist zat. Enkel op dit toestel. ----------
+   Niet bij de jongste ploegen: daar toont de bond bewust geen scores, dus is er ook geen winnaar. */
+let tips = {};                                    // per match: {k:"h"|"g"|"a", d, u, h, a, s:[2,1] zodra er een uitslag is}
+const tipUit = s => s[0] > s[1] ? "h" : s[0] < s[1] ? "a" : "g", tipJuist = x => x.s && tipUit(x.s) === x.k;
+const begonnen = m => m.d + m.u <= vandaag() + new Date().toTimeString().slice(0, 5);
+const kanTippen = m => m.toon && m.hg === null && !m.live && !m.st && !!m.u && !begonnen(m) && isNr(m.h.id) && isNr(m.a.id);
+const bewaarTips = () => metaPut("tips", tips).catch(x => { console.warn(x); meld("Je tip bewaren is niet gelukt"); });
+/* Uitslagen bijschrijven. Verandert de bond uur of uitslag nog, dan volgt de tip vanzelf. */
+function werkTips(){
+  const nu = vandaag(), open = Object.entries(tips).filter(([, x]) => !x.s || x.d >= plusDagen(nu, -14)); if (!open.length) return;
+  const alle = alleMatchen(); let anders = false;
+  for (const [id, x] of open) {
+    const m = alle.get(id); if (!m) continue;
+    const s = m.toon && m.hg !== null && !m.live && !m.st ? [m.hg, m.ag] : null;
+    if (m.d !== x.d || m.u !== x.u || String(s) !== String(x.s || null)) { Object.assign(x, {d:m.d, u:m.u, s}); anders = true; }
+  }
+  if (anders) bewaarTips();
+}
+const tipStand = () => { const l = Object.values(tips).filter(x => x.s); return {n:l.length, juist:l.filter(tipJuist).length}; };
+const tipNaam = x => x.k === "g" ? "gelijk" : x.k === "h" ? x.h : x.a;
+const tipScore = () => { const {n, juist} = tipStand(); return n ? `${juist} van je ${n} ${n === 1 ? "tip" : "tips"} juist` : ""; };
+function tipBlok(m){
+  const x = tips[m.id], mag = kanTippen(m); if (!mag && !x) return "";
+  if (!mag) return `<div class="kaart gok na"><span class="${x.s ? tipJuist(x) ? "ja" : "nee" : ""}">${x.s ? ic(tipJuist(x) ? "vink" : "bal") : ic("klok")}</span><p><b>${x.s ? tipJuist(x) ? "Juist getipt!" : "Deze keer niet juist" : "Je tip staat vast"}</b><small class="stil">Je tipte ${x.k === "g" ? "een gelijkspel" : `winst voor ${esc(tipNaam(x))}`}</small></p></div>`;
+  const knop = (k, naam, c) => `<button data-act="tip" data-id="${esc(m.id)}" data-w="${k}" aria-pressed="${x?.k === k}">${c === undefined ? `<i aria-hidden="true">=</i>` : embleem(c)}<span>${esc(naam)}</span></button>`;
+  return `<div class="kaart gok"><div class="tipkop"><b>Wie wint?</b><small class="stil">${tipScore() || (x ? "Je kunt wijzigen tot de aftrap" : "Geef je tip voor de aftrap")}</small></div><div class="tipkeuze" role="group" aria-label="Wie wint?">${knop("h", m.h.n, m.h.c)}${knop("g", "Gelijk")}${knop("a", m.a.n, m.a.c)}</div></div>`;
+}
+function toonTips(){
+  const d = $("#tipsdlg"), alle = alleMatchen(), l = Object.entries(tips).sort((a, b) => (b[1].d + b[1].u).localeCompare(a[1].d + a[1].u)), straks = l.filter(x => !x[1].s).reverse(), klaar = l.filter(x => x[1].s), {n, juist} = tipStand();
+  let reeks = 0; for (const [, x] of klaar) { if (!tipJuist(x)) break; reeks++; }
+  const regel = ([id, x]) => { const in_ = `<small class="stil">${datum(x.d, {day:"numeric", month:"short"})}</small><span>${esc(x.h)} - ${esc(x.a)}<small class="stil">Je tip: ${esc(tipNaam(x))}</small></span>${x.s ? `<b>${x.s[0]} - ${x.s[1]}</b><i class="${tipJuist(x) ? "ja" : "nee"}" role="img" aria-label="${tipJuist(x) ? "Juist" : "Niet juist"}">${tipJuist(x) ? "✓" : "✕"}</i>` : `<b></b><i></i>`}`; return alle.has(id) ? `<button class="tiprij" data-act="tipwed" data-id="${esc(id)}">${in_}</button>` : `<div class="tiprij">${in_}</div>`; };
+  d.innerHTML = `<div class="inhoud">${lichteKop("Mijn tips", "", `<button class="rond" data-act="sluit" aria-label="Sluiten">${ic("links")}</button>`)}
+    ${!l.length ? `<div class="kaart" style="padding:22px 18px;text-align:center"><p style="margin:0">Open een komende wedstrijd en tik onder <b>Wie wint?</b> op je favoriet. Hier zie je daarna hoe vaak je juist zat.</p></div>` : `
+    ${n ? `<div class="kaart tiptotaal"><p><b>${juist}</b><span>juist van ${n}</span></p><p><b>${Math.round(juist / n * 100)}%</b><span>raak</span></p><p><b>${reeks}</b><span>op rij juist</span></p></div>` : ""}
+    ${straks.length ? `<h2>Nog te spelen</h2><div class="kaart">${straks.map(regel).join("")}</div>` : ""}${klaar.length ? `<h2>Afgelopen</h2><div class="kaart">${klaar.map(regel).join("")}</div>` : ""}`}
+    <p class="stil bron">Je tips staan alleen op dit toestel en gaan mee in je reservekopie. Bij de jongste ploegen kun je niet tippen, omdat de bond daar geen scores toont.</p></div>`;
+  if (!d.open) d.showModal();
+}
 function wedScherm(m){
   const alle = [...alleMatchen().values()].filter(x => x.id !== m.id).sort(opMoment), onderling = alle.filter(x => [x.h.id, x.a.id].includes(m.h.id) && [x.h.id, x.a.id].includes(m.a.id));
   const blok = (t, l) => l.length ? `<h2>${esc(t)}</h2><div class="lijst">${l.map(x => matchRij(x, true)).join("")}</div>` : "";
@@ -1351,7 +1394,7 @@ function wedScherm(m){
   return lichteKop(m.r || "Wedstrijd", langeDatum(m.d), `<button class="rond" data-act="terug" aria-label="Terug">${ic("links")}</button>`, ster(isFavMatch(m), "stermatch", m.id, "deze wedstrijd")) + `<main>
     <div class="kaart duel${netGewijzigd(m) ? " net" : ""}">${kant(m.h)}<div><b>${m.hg !== null ? `${m.hg} - ${m.ag}` : esc(m.u)}</b>${m.pen ? `<span class="stil">Na strafschoppen ${m.pen}</span>` : ""}${isNu(m) ? `<span class="live">${m.live ? "Live" : "Bezig"}</span>` : m.st ? `<span>${esc(m.st)}</span>` : ""}</div>${kant(m.a)}</div>
     <div class="keuze${vgl ? " vier" : stand ? "" : " twee"}" role="group" aria-label="Wat tonen">${[["info","Info"], vgl && ["vgl","Vergelijk"],["onderling","Onderling"], stand && ["stand","Stand"]].filter(Boolean).map(([w, x]) => `<button data-act="blad" data-w="${w}" aria-pressed="${blad === w}">${x}</button>`).join("")}</div>
-    ${blad !== "info" ? "" : `<div class="kaart"><div class="info">${ic("klok")}<span>Start</span><b>${esc(m.u)}</b></div>${plekken[m.id] ? routeRij(plekken[m.id], plekken["t" + m.id]) : ""}${rij("wedics","kalender","Zet in agenda")}${rij("deel","deel","Delen")}</div>${voorbeschouwing(m)}${verslagBlok(m)}
+    ${blad !== "info" ? "" : `<div class="kaart"><div class="info">${ic("klok")}<span>Start</span><b>${esc(m.u)}</b></div>${plekken[m.id] ? routeRij(plekken[m.id], plekken["t" + m.id]) : ""}${rij("wedics","kalender","Zet in agenda")}${rij("deel","deel","Delen")}</div>${tipBlok(m)}${voorbeschouwing(m)}${verslagBlok(m)}
     ${m.ri ? `<h2>Reeks</h2><div class="kaart">${reeksRij(m.ri, m.r, "Reeks bekijken")}${[m.h, m.a].map(t => { const p = plaatsTekst(m.ri, t.id), v = reeksen[m.ri]?.stand ? balans(reeksen[m.ri].l, t.id).vorm : []; return p ? `<div class="info">${embleem(t.c)}<span>${esc(t.n)}<small class="stil" style="display:block">${p}</small></span>${vormRij(v)}</div>` : ""; }).join("")}</div>` : ""}`}</main>
     ${blad === "vgl" ? `<main>${vgl}</main>` : ""}${blad === "stand" ? standDeel(reeksen[m.ri]) : ""}${blad === "onderling" ? kantRij([["","Alle matchen"],["1","Thuisploeg thuis, bezoekers uit"]]) + blok("Tegen elkaar", onderling) + zelfdeTegen(m) + laatste(m.h, "h") + laatste(m.a, "a") : ""}${blad === "stand" || blad === "vgl" ? "" : geenScore([m])}`;
 }
@@ -1802,6 +1845,7 @@ function meer(){
     ${themaKeuze()}
     ${kleurKeuze()}
     ${icoonLink && !alsApp ? "" : icoonKeuze()}
+    <h2>Wie wint?</h2><div class="kaart">${rij("tips","beker",`Mijn tips${tipScore() ? `, ${tipStand().juist} van ${tipStand().n} juist` : ""}`)}</div>
     <h2>Beginscherm</h2><div class="kaart">${rij("widget","klok","Widget en meldingen")}</div>
     <h2>Reservekopie</h2><div class="kaart">${rij("export","neer","Kopie bewaren")}${rij("import","op","Kopie terugzetten")}</div>
     <p class="stil" style="padding:0 16px;font-size:.92rem">Alles staat alleen op dit toestel. Bewaar af en toe een kopie, zeker voor je browsergegevens wist of van gsm wisselt.</p></main>`;
@@ -1810,7 +1854,7 @@ function meer(){
 let straks = null;                              // plaats waar het volgende scherm moet openen
 async function teken(naarBoven){
   if (naarBoven) straks = {y:0};
-  zorgClub(); kleuren(); zetIcoon();
+  zorgClub(); kleuren(); zetIcoon(); werkTips();
   const nr = ++tekenNr, act = {...document.activeElement?.dataset}, e = huidig();
   const w = scherm.wed && alleMatchen().get(scherm.wed);
   const html = e ? await detail(e) : w ? wedScherm(w) : scherm.ploeg ? ploegScherm(scherm.ploeg) : scherm.club ? clubScherm(scherm.club) : scherm.reeks ? reeksScherm(scherm.reeks) : scherm.zoek ? zoekScherm() : favs.eigen.some(x => x.id === scherm.eigen) ? eigenScherm(favs.eigen.find(x => x.id === scherm.eigen)) : scherm.tab === "favorieten" ? favorieten() : scherm.tab === "competities" ? competities() : scherm.tab === "stand" ? standScherm() : scherm.tab === "meer" ? meer() : agenda();
@@ -2342,7 +2386,8 @@ function leesKopie(tekst){
     return {id:e.id, ...(isNr(e.off) && {off:e.off}), type, titel:s(e.titel), club:club(e.club), thuis:!!e.thuis, datum:e.datum, samen:uur(e.samen), uur:uur(e.uur), plaats:s(e.plaats), notitie:s(e.notitie), games, ...(s(e.ploeg) && {ploeg:s(e.ploeg), ploegClub:club(e.ploegClub)})};
   });
   const fotos = b.fotos.filter(f => s(f.id) && s(f.eventId) && /^data:image\/jpeg;base64,/.test(f.data)).map(({id,eventId,data}) => ({id,eventId,data}));
-  return {ev, fotos, inst:{...(b.inst && "naam" in b.inst && {naam:"", team:isNr(b.inst.team) ? b.inst.team : "", teamNaam:s(b.inst.teamNaam), cat:s(b.inst.cat)}), ploeg:s(b.inst?.ploeg), club:club(b.inst?.club), kleur:/^(#[0-9a-f]{6}|\d{1,12}|standaard)$/.test(b.inst?.kleur) ? b.inst.kleur : "", wissel:b.inst?.wissel === true, thema:["licht","donker","auto"].includes(b.inst?.thema) ? b.inst.thema : "", sorteer:b.inst?.sorteer === "uur" ? "uur" : "", stand:isReeks(b.inst?.stand) ? b.inst.stand : "", standFav:s(b.inst?.standFav), mijn:s(b.inst?.mijn), leeftijd:lijst(b.inst?.leeftijd).filter(x => /^(U\d{1,2}|Volwassenen)$/.test(x))},
+  const getip = Object.fromEntries(Object.entries(b.tips && typeof b.tips === "object" && !Array.isArray(b.tips) ? b.tips : {}).filter(([id, x]) => isNr(id) && ["h","g","a"].includes(x?.k) && /^\d{4}-\d\d-\d\d$/.test(x.d)).map(([id, x]) => [id, {k:x.k, d:x.d, u:uur(x.u), h:s(x.h), a:s(x.a), s:Array.isArray(x.s) && x.s.length === 2 && x.s.every(v => n(v) !== null) ? x.s : null}]));
+  return {ev, fotos, tips:getip, inst:{...(b.inst && "naam" in b.inst && {naam:"", team:isNr(b.inst.team) ? b.inst.team : "", teamNaam:s(b.inst.teamNaam), cat:s(b.inst.cat)}), ploeg:s(b.inst?.ploeg), club:club(b.inst?.club), kleur:/^(#[0-9a-f]{6}|\d{1,12}|standaard)$/.test(b.inst?.kleur) ? b.inst.kleur : "", wissel:b.inst?.wissel === true, thema:["licht","donker","auto"].includes(b.inst?.thema) ? b.inst.thema : "", sorteer:b.inst?.sorteer === "uur" ? "uur" : "", stand:isReeks(b.inst?.stand) ? b.inst.stand : "", standFav:s(b.inst?.standFav), mijn:s(b.inst?.mijn), leeftijd:lijst(b.inst?.leeftijd).filter(x => /^(U\d{1,2}|Volwassenen)$/.test(x))},
     favs:{reeksen:lijst(b.favs?.reeksen).filter(r => isReeks(r?.id)).slice(0, MAX_REEKSEN).map(r => ({id:r.id, naam:s(r.naam)})), clubs:[...new Set(lijst(b.favs?.clubs).filter(c => clubMet.has(c)))].slice(0, MAX_CLUBS), teams:lijst(b.favs?.teams).filter(t => isNr(t?.id)).slice(0, MAX_TEAMS).map(t => ({id:t.id, club:club(t.club), naam:s(t.naam)})), los:lijst(b.favs?.los).filter(l => isNr(l?.id) && isNr(l?.team)).map(({id, team}) => ({id, team})), uit:lijst(b.favs?.uit).filter(isNr), eigen:lijst(b.favs?.eigen).filter(x => clubMet.has(x?.club) && JEUGD.includes(x?.cat)).slice(0, MAX_EIGEN).map(x => ({id:`${x.club}-${x.cat}`, club:x.club, cat:x.cat, t:0}))}};
 }
 $("#backupkies").addEventListener("change", async ev => {
@@ -2351,7 +2396,7 @@ $("#backupkies").addEventListener("change", async ev => {
   try {
     const k = leesKopie(await file.text());
     if (!confirm(`Deze kopie bevat ${k.ev.length} afspraken en ${k.fotos.length} foto's. Dezelfde afspraken op dit toestel worden overschreven, andere blijven staan. Doorgaan?`)) return;
-    await schrijf(["events","fotos","meta"], s => { k.ev.forEach(e => s("events").put(e)); k.fotos.forEach(f => s("fotos").put(f)); s("meta").put(k.inst, "inst"); s("meta").put(k.favs, "favs"); });
+    await schrijf(["events","fotos","meta"], s => { k.ev.forEach(e => s("events").put(e)); k.fotos.forEach(f => s("fotos").put(f)); s("meta").put(k.inst, "inst"); s("meta").put(k.favs, "favs"); s("meta").put({...tips, ...k.tips}, "tips"); });
     await laad(); ververs(); meld("Kopie teruggezet"); teken(true);
   } catch (x) { console.error(x); meld("Dit bestand is geen geldige kopie"); }
   finally { ev.target.value = ""; }
@@ -2469,6 +2514,13 @@ const acties = {
   },
   agendaploeg(){ return openAgenda(); },
   agendaklaar(){ if (!agendaNu?.klaar) return; download("voetbal-agenda.ics", maakIcs(...agendaNu.l), "text/calendar"); $("#agendadlg").close(); },
+  async tip(b){
+    const m = alleMatchen().get(b.dataset.id), k = b.dataset.w; if (!m) return; if (!kanTippen(m)) { meld("De match is begonnen, tippen kan niet meer"); return teken(); }
+    if (tips[m.id]?.k === k) delete tips[m.id]; else tips[m.id] = {k, d:m.d, u:m.u, h:m.h.n, a:m.a.n, s:null};
+    await bewaarTips(); await teken(); $(`#app .gok [data-w=${k}]`)?.focus({preventScroll:true});
+  },
+  tips(){ return toonTips(); },
+  tipwed(b){ $("#tipsdlg").close(); return stap({wed:b.dataset.id}); },
   schutter(b){ return stap({ploeg:favs.teams.find(t => t.id === b.dataset.id) || {id:b.dataset.id, club:b.dataset.club, naam:b.dataset.naam}}, {blad:"spelers", alles:new Set(["sp:" + b.dataset.w, "spelers"])}); },
   spsort(b){ scherm.spsort = b.dataset.w; return tekenRijen(); },
   speler(b){ const k = "sp:" + b.dataset.w; scherm.alles.has(k) ? scherm.alles.delete(k) : scherm.alles.add(k); return teken(); },
@@ -2580,7 +2632,7 @@ const acties = {
   },
   async export(){
     const fotos = await vraag(lees("fotos").getAll());
-    const bestand = `voetbalboekje-${vandaag()}.json`, inhoud = JSON.stringify({app:"voetbalboekje", versie:1, inst, favs, events:ruw, fotos});
+    const bestand = `voetbalboekje-${vandaag()}.json`, inhoud = JSON.stringify({app:"voetbalboekje", versie:1, inst, favs, events:ruw, fotos, tips});
     const file = new File([inhoud], bestand, {type:"application/json"});
     if (isIphone && navigator.canShare?.({files:[file]})) {   // iPhone: via het deelmenu, bv. "Bewaar in Bestanden"
       try { return await navigator.share({files:[file]}); }
@@ -2612,7 +2664,7 @@ async function laad(){
   inst = {...inst, ...await vraag(lees("meta").get("inst"))};
   favs = {...favs, ...await vraag(lees("meta").get("favs"))};
   await zonderSpeler(); zorgClub(); bewaarThema();
-  plekken = await vraag(lees("meta").get("plekken")) || {};
+  plekken = await vraag(lees("meta").get("plekken")) || {}; tips = await vraag(lees("meta").get("tips")) || {};
   nieuws = await vraag(lees("meta").get("nieuws")) || []; recent = await vraag(lees("meta").get("recent")) || [];
   for (const t of nodig()) { const k = await vraag(lees("meta").get("kal:" + t)); if (k) kalenders[t] = k; }
   mengen();
