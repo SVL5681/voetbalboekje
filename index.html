@@ -1324,7 +1324,7 @@ const acties = {
   clubdeel(b){ scherm.clubdeel = b.dataset.w; if (b.dataset.w === "info") laadInfo(scherm.club); teken(); },
   reeks(b){ Object.assign(scherm, {reeksdeel:"stand", soort:""}); return stap({reeks:b.dataset.id}); },
   async icoonlink(b){
-    const url = new URL("?icoon=" + b.dataset.id, location.origin + location.pathname).href;
+    const url = new URL(b.dataset.id === "1797" ? "icoon/1797/" : "?icoon=" + b.dataset.id, location.origin + location.pathname).href;
     try { await navigator.clipboard.writeText(url); meld("Link gekopieerd, plak hem in Safari"); } catch { prompt("Kopieer deze link", url); }
   },
   kleur(b){ return zetKleur({kleur:b.dataset.w, wissel:false}); },
