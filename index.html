@@ -289,7 +289,11 @@ html{scroll-padding-top:var(--kop,0px)}
 #app>header.licht{background:var(--grond)}
 .gescrold #app>header.licht{box-shadow:0 1px 0 var(--rand),0 4px 10px #0000000d}
 #app>header:has(.maand){position:relative}
-@media (max-height:480px){#app>header.kop{position:relative}}
+.tabbalk{position:sticky;top:var(--kop0,0px);z-index:3;background:var(--grond);padding:0 14px}
+.tabbalk .keuze{margin:0;padding-block:3px}.tabbalk{padding-bottom:12px}
+.gescrold #app:has(.tabbalk)>header.licht{box-shadow:none}
+.stand thead th{position:sticky;top:var(--kop,0px);z-index:1;background:var(--kaart)}
+@media (max-height:480px){#app>header.kop,.tabbalk{position:relative;top:0}}
 .dagblok>h2{position:sticky;top:calc(var(--kop,env(safe-area-inset-top)) - 13px);z-index:2;background:var(--grond)}
 .dagblok>h2::before{content:"";position:absolute;inset:auto 0 100%;height:env(safe-area-inset-top);background:inherit}
 #boven{position:fixed;left:14px;bottom:calc(98px + env(safe-area-inset-bottom));z-index:3;width:48px;height:48px;border-radius:50%;border:1px solid var(--rand);background:var(--kaart);color:var(--groen);display:grid;place-items:center;box-shadow:0 3px 14px #0003}
@@ -1477,7 +1481,7 @@ async function teken(naarBoven){
     const o = was.get(k); if (o) x.scrollLeft = o[0];
     if (aan && o?.[1] !== aan.dataset.w) { const a = aan.getBoundingClientRect(), b = x.getBoundingClientRect(); if (a.left < b.left || a.right > b.right) x.scrollLeft += a.left - b.left - 60; }
   }
-  meetKop();
+  zetTabbalk(); meetKop();
   if ($(".schema") && schemaPlek.k === `${scherm.reeks}|${scherm.ronde}`) $(".schema").scrollLeft = schemaPlek.x;
   document.querySelectorAll("nav [data-tab]").forEach(b => b.dataset.tab === scherm.tab ? b.setAttribute("aria-current","page") : b.removeAttribute("aria-current"));
   $("nav .plus").hidden = !["agenda","favorieten"].includes(scherm.tab);
@@ -1505,7 +1509,25 @@ addEventListener("touchend", ev => {
 /* De datums plakken net onder de vaste bovenkant, dus we meten hoe hoog die is */
 function meetKop(){
   const k = $("#app>header"), vast = k && getComputedStyle(k).position === "sticky", st = document.documentElement.style;
-  vast ? st.setProperty("--kop", k.offsetHeight + (k.classList.contains("kop") ? 5 : 0) + "px") : st.removeProperty("--kop");
+  const h = vast ? k.offsetHeight + (k.classList.contains("kop") ? 5 : 0) : 0, balk = $(".tabbalk"), balkVast = vast && balk && getComputedStyle(balk).position === "sticky";
+  st.setProperty("--kop0", h + "px");
+  vast ? st.setProperty("--kop", h + (balkVast ? balk.offsetHeight : 0) + "px") : st.removeProperty("--kop");
+}
+/* De rij met tabbladen krijgt een eigen plaats net onder de titel, zodat ze kan blijven staan bij het scrollen */
+function zetTabbalk(){
+  const k = $('#app .keuze[aria-label="Wat tonen"]'), m = k?.parentElement; if (!k) return;
+  const balk = document.createElement("div"); balk.className = "tabbalk";
+  if (m.matches("#app>main")) {
+    const na = m.cloneNode(false); while (k.nextSibling) na.append(k.nextSibling);
+    m.after(balk); if (na.childElementCount) balk.after(na);
+  } else k.before(balk);
+  balk.append(k); if (m.matches("main") && !m.childElementCount) m.remove();
+}
+/* Wissel je van tabblad terwijl je naar beneden gescrold bent, dan begint het nieuwe tabblad bovenaan */
+function naarTabbegin(){
+  const b = $(".tabbalk"), v = b?.previousElementSibling; if (!v || getComputedStyle(b).position !== "sticky") return;
+  const kop = $("#app>header"), y = v === kop ? 0 : v.getBoundingClientRect().bottom + scrollY - kop.offsetHeight;
+  if (scrollY > y + 1) scrollTo(0, Math.max(0, y));
 }
 addEventListener("resize", meetKop);
 /* Een andere dag kiezen terwijl je naar beneden gescrold bent: naar boven, want daar staat die dag */
@@ -1957,7 +1979,7 @@ const acties = {
   ververs(){
     if (scherm.reeks) { const p = laadReeks(scherm.reeks, true); teken(); return p; }
     const p = ververs(true); teken(); return p; },
-  fav(b){ scherm.fav = b.dataset.w; scherm.orden = false; teken(); },
+  fav(b){ scherm.fav = b.dataset.w; scherm.orden = false; return teken().then(naarTabbegin); },
   orden(){ scherm.orden = !scherm.orden; return teken(); },
   async schuif(b){
     const l = [...favs[b.dataset.w]], i = l.findIndex(x => (x.id || x) === b.dataset.id), j = i + +b.dataset.d, top = b.getBoundingClientRect().top;
@@ -1968,7 +1990,7 @@ const acties = {
   },
   wed(b){ const e = events.find(x => x.off === b.dataset.id); return e ? open(e.id) : stap({wed:b.dataset.id}); },
   club(b){ return stap({club:b.dataset.id}, {clubdeel:"wedstrijden"}); },
-  clubdeel(b){ scherm.clubdeel = b.dataset.w; if (b.dataset.w === "info") laadInfo(scherm.club); teken(); },
+  clubdeel(b){ scherm.clubdeel = b.dataset.w; if (b.dataset.w === "info") laadInfo(scherm.club); return teken().then(naarTabbegin); },
   reeks(b){ return stap({reeks:b.dataset.id}, {reeksdeel:"stand", week:"", ronde:null, soort:""}); },
   async icoonlink(b){
     const url = new URL(b.dataset.id === "1797" ? "icoon/1797/" : "?icoon=" + b.dataset.id, location.origin + location.pathname).href;
@@ -1977,7 +1999,7 @@ const acties = {
   async thema(b){ inst = {...inst, thema:b.dataset.w}; bewaarThema(); await metaPut("inst", inst); return teken(); },
   kleur(b){ return zetKleur({kleur:b.dataset.w, wissel:false}); },
   wissel(){ return zetKleur({kleur:gekozenKleur().wat, wissel:!inst.wissel}); },
-  blad(b){ scherm.blad = b.dataset.w; teken(); },
+  async blad(b){ scherm.blad = b.dataset.w; await teken(); naarTabbegin(); },
   kant(b){ scherm.kant = b.dataset.w; return teken(); },
   allesvan(b){ scherm.alles.add(b.dataset.w); return teken(); },
   vouw(b){ const w = b.dataset.w; scherm.dicht.has(w) ? scherm.dicht.delete(w) : scherm.dicht.add(w); teken(); },
@@ -2007,7 +2029,7 @@ const acties = {
     const top = b.getBoundingClientRect().top; await teken();                  // bovenaan komt er een rij bij of af: hou de lijst op haar plaats
     const x = gelijke({act:"sterreeks", id}).at(-1); if (x && scrollY > 0) scrollBy(0, x.getBoundingClientRect().top - top);
   },
-  reeksdeel(b){ scherm.reeksdeel = b.dataset.w; scherm.week = ""; teken(); },
+  reeksdeel(b){ scherm.reeksdeel = b.dataset.w; scherm.week = ""; return teken().then(naarTabbegin); },
   async sorteer(){ inst = {...inst, sorteer:opUurAan() ? "" : "uur"}; await metaPut("inst", inst); await teken(); meld(opUurAan() ? "Wedstrijden staan op uur" : "Wedstrijden staan per reeks"); },
   ronde(b){ scherm.ronde = +b.dataset.w; return teken(); },
   week(b){ scherm.week = b.dataset.w; return teken(); },
