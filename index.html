@@ -332,6 +332,7 @@ nav .plus .ic{width:28px;height:28px}
 .stand td small.op,.stand td small.neer{display:block;font-size:.66rem;line-height:1;margin-top:1px;font-weight:700;letter-spacing:-.02em}
 small.op{color:var(--omhoog)!important}small.neer{color:var(--rood)!important}.mijnkop strong small.op,.mijnkop strong small.neer{font-size:.8rem;font-weight:700;margin-right:8px;vertical-align:middle}
 .opv.goed svg{color:var(--omhoog)}.opv.min svg{color:var(--rood)}.opvkop{display:flex;align-items:center;gap:10px;padding:12px 0 6px}
+.voorlopig{margin:0 0 10px;padding:11px 16px;border-radius:16px;background:var(--tipvlak);font-size:.9rem;line-height:1.35}
 .weeksom{text-align:center;font-size:.9rem;padding:0 14px 4px}
 .teamrij.ordenrij{margin-left:0;gap:12px;min-height:58px}.ordenrij:last-child{border-bottom:0}.ordenrij>span{flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.2}
 .ordenrij .rond{color:var(--groen)}.ordenrij .rond+.rond{margin-left:-8px}.ordenrij .rond:disabled{opacity:.25}
@@ -740,6 +741,24 @@ function eigenPlaatsen(r){
     if (!rijen.length || rijen.some(x => x.op === null)) continue;
     rijen.sort((a, b) => a.op - b.op || opSaldo(a, b)).forEach((x, i) => { x.p = i + 1; });
   }
+  return metVoorlopig(r);
+}
+/* Voorlopige stand: uitslagen die de bond nog niet in de stand verwerkte, en matchen die bezig zijn, tellen al mee.
+   Voor elke ploeg moeten onze oudere uitslagen exact de officiële cijfers geven. Klopt er iets niet, dan blijft de officiële stand staan. */
+function metVoorlopig(r){
+  const alg = r.stand && r.standen.find(s => s.soort === "generalRanking"); if (r.voorlopig || !alg?.rijen.length) return r;
+  const extra = new Map(), per = new Map();
+  for (const x of alg.rijen) {
+    if ([x.op, x.pt, x.m, x.w, x.g, x.v, x.vo, x.te].some(v => v === null)) return r;
+    const l = r.l.filter(m => m.hg !== null && (m.h.id === x.id || m.a.id === x.id)).sort(opMoment), af = l.filter(m => !m.live), nieuw = [...af.slice(x.m), ...l.filter(m => m.live)];
+    const b = balans(af.slice(0, x.m), x.id); if (["m","w","g","v","vo","te","pt"].some(k => b[k] !== x[k])) return r;
+    if (nieuw.length) per.set(x.id, nieuw); nieuw.forEach(m => extra.set(m.id, m));
+  }
+  if (!extra.size || [...extra.values()].some(m => [m.h.id, m.a.id].some(id => !per.get(id)?.includes(m)))) return r;
+  const rijen = alg.rijen.map(x => { const b = balans((per.get(x.id) || []).map(m => ({...m, live:false})), x.id), y = {...x}; for (const k of ["m","w","g","v","vo","te","pt"]) y[k] += b[k]; y.ds = y.vo - y.te; return y; });
+  rijen.sort((a, b) => b.pt - a.pt || b.w - a.w || opSaldo(a, b)).forEach((x, i) => { x.p = i + 1; x.op = 1 + rijen.filter(y => y.pt > x.pt || y.pt === x.pt && y.w > x.w).length; });
+  r.voorlopig = {n:extra.size, live:[...extra.values()].filter(m => m.live).length};
+  r.standen = [{...alg, rijen}, ...r.standen.filter(s => s !== alg), {soort:"officieel", rijen:alg.rijen}];
   return r;
 }
 async function laadReeks(id, dwing){
@@ -780,7 +799,7 @@ const PERIODE = {firstPeriodRanking:"Periode 1", secondPeriodRanking:"Periode 2"
    We trekken de laatste speelweek af van de officiële stand en rangschikken opnieuw, met dezelfde regel bij gelijke stand. Klopt onze telling van vandaag niet met die van de bond, dan tonen we niets. */
 function beweging(r){
   const alg = r?.stand && r.standen.find(s => s.soort === "generalRanking"), g = alg ? r.l.filter(m => m.hg !== null && !m.live) : [];
-  if (!g.length || alg.rijen.some(x => x.op === null || x.pt === null || x.w === null)) return null;
+  if (!g.length || r.voorlopig?.live || alg.rijen.some(x => x.op === null || x.pt === null || x.w === null)) return null;
   const plaats = l => new Map(l.map(x => [x.id, 1 + l.filter(y => y.pt > x.pt || y.pt === x.pt && y.w > x.w).length]));
   const nu = plaats(alg.rijen), gespeeld = id => g.filter(m => m.h.id === id || m.a.id === id).length;
   if (alg.rijen.some(x => nu.get(x.id) !== x.op || gespeeld(x.id) > x.m)) return null;
@@ -798,6 +817,7 @@ function tabel(koppen, rijen, cat, bew){
 function standDeel(r){
   const alg = r.standen.find(s => s.soort === "generalRanking") || r.standen[0], keuzes = [];
   if (r.stand && alg) keuzes.push(["stand","Stand"], ["doel","Doelpunten"], ["thuis","Thuis"], ["uit","Uit"], ["vorm","Vorm"], ...r.standen.filter(s => PERIODE[s.soort]).map(s => [s.soort, PERIODE[s.soort]]));
+  if (r.stand && r.voorlopig) { keuzes[0][1] = r.voorlopig.live ? "Live stand" : "Voorlopig"; keuzes.splice(1, 0, ["officieel","Officieel"]); }
   if (r.fair && alg) keuzes.push(["fair","Fairplay"]);
   if (!keuzes.length) return `<p class="stil bron">${r.toonStand ? "De stand verschijnt hier zodra de eerste matchen gespeeld zijn." : "Voor deze leeftijd maakt de bond bewust geen stand."}</p>
     <main><div class="kaart">${r.ploegen.map(t => `<button class="rijknop" data-act="ploegvan" data-id="${esc(t.id)}" data-club="${esc(t.c)}" data-naam="${esc(r.cat)}">${embleem(t.c)}<span>${isFavTeam(t.id) || isFavClub(t.c) ? `<b>${esc(t.n)}</b>` : esc(t.n)}</span>${ic("rechts")}</button>`).join("")}</div></main>`;
@@ -814,10 +834,14 @@ function standDeel(r){
   }
   else if (k === "thuis" || k === "uit") { t = tabel(STAND, alg.rijen.map(x => ({...balans(r.l, x.id, k === "thuis" ? "h" : "a"), id:x.id, c:x.c, n:x.n})).sort((a, b) => b.pt - a.pt || b.w - a.w || b.ds - a.ds || b.vo - a.vo).map(rijStand), r.cat); uitleg += " Berekend door de app uit de officiële uitslagen."; }
   else {
-    const bew = PERIODE[k] ? null : beweging(r), dm = s => datum(s, {day:"numeric", month:"long"});
-    t = tabel(STAND, (PERIODE[k] ? r.standen.find(s => s.soort === k) : alg).rijen.map(rijStand), r.cat, bew);
-    uitleg += gelijk(PERIODE[k] ? r.standen.find(s => s.soort === k) : alg);
+    const eigen = k === "officieel" || PERIODE[k], bew = eigen ? null : beweging(r), dm = s => datum(s, {day:"numeric", month:"long"});
+    t = tabel(STAND, (eigen ? r.standen.find(s => s.soort === k) : alg).rijen.map(rijStand), r.cat, bew);
+    uitleg += gelijk(eigen ? r.standen.find(s => s.soort === k) : alg);
     if (bew && [...bew.per.values()].some(Boolean)) uitleg += ` De pijltjes tonen hoeveel plaatsen een ploeg steeg of daalde door de matchen van ${bew.van === bew.tot ? dm(bew.van) : `${dm(bew.van)} tot ${dm(bew.tot)}`}, berekend door de app.`;
+  }
+  if (k === "stand" && r.voorlopig) {
+    const {n, live} = r.voorlopig, af = n - live;
+    t = `<p class="voorlopig"><b>${live ? "Live stand" : "Voorlopige stand"}</b> ${[live && `${live} ${live === 1 ? "match is" : "matchen zijn"} bezig en ${live === 1 ? "telt" : "tellen"} al mee.`, af && `${af} ${af === 1 ? "uitslag telt" : "uitslagen tellen"} al mee die de bond nog niet verwerkte.`].filter(Boolean).join(" ")}</p>` + t;
   }
   const af = r.l.filter(m => m.hg !== null && !m.live), goals = af.reduce((s, m) => s + m.hg + m.ag, 0), groot = [...af].sort((a, b) => Math.abs(b.hg - b.ag) - Math.abs(a.hg - a.ag))[0];
   const c = (i, a, b) => `<div class="info">${ic(i)}<span>${a}</span><b>${b}</b></div>`;
