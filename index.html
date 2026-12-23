@@ -339,6 +339,10 @@ small.op{color:var(--omhoog)!important}small.neer{color:var(--rood)!important}.m
 .kortrij i{width:24px;height:24px;flex:none;border-radius:7px;display:grid;place-items:center;font-style:normal;font-size:.78rem;font-weight:700;color:#fff}.kortrij .plusn{color:var(--zacht);font-size:.82rem}
 .kaart>.kortrij:last-child{border-bottom:0}.teamrij:has(+.kortrij){border-bottom-color:transparent}
 .vormkeuze>div{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}.vormkeuze>div:last-child{margin-bottom:12px}.vormkeuze .chip[aria-pressed=true]{background:var(--fel);color:var(--opfel);border-color:var(--fel);font-weight:600}
+.zelfdekop{display:flex;justify-content:space-between;gap:20px;padding:12px 0 10px}.zelfdekop span{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:6px;font-size:.88rem;line-height:1.2;overflow-wrap:anywhere}.zelfdekop span:last-child{align-items:flex-end;text-align:right}
+.zelfderij{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;gap:10px;min-height:50px;border-top:1px solid var(--rand)}.zelfderij em{font-style:normal;text-align:center;font-size:.88rem;line-height:1.2;padding:6px 0;overflow-wrap:anywhere}.zelfderij em small{display:block;margin-top:2px;font-size:.78rem}
+.zelfderij button{display:grid;place-items:center;width:44px;height:44px}.zelfderij i{min-width:42px;height:28px;border-radius:8px;display:grid;place-items:center;font-style:normal;font-size:.86rem;font-weight:700;color:#fff}
+.som2>b{font-size:1.1rem;color:var(--zacht);text-align:center}.som2>b.top{color:var(--inkt)}.som2 em{color:var(--zacht)}
 .weeksom{text-align:center;font-size:.9rem;padding:0 14px 4px}
 .teamrij.ordenrij{margin-left:0;gap:12px;min-height:58px}.ordenrij:last-child{border-bottom:0}.ordenrij>span{flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.2}
 .ordenrij .rond{color:var(--groen)}.ordenrij .rond+.rond{margin-left:-8px}.ordenrij .rond:disabled{opacity:.25}
@@ -1139,6 +1143,18 @@ function vergelijk(m){
     <p class="stil bron" style="padding-top:0">De gekleurde balk is de sterkste van de twee. Berekend uit de officiële stand en uitslagen van deze reeks. Tik op een vormblokje om die wedstrijd te openen.</p>
     ${(o => o.some(x => x[1].length) ? `<h2>Opvallend op dit moment</h2>${o.filter(x => x[1].length).map(([t, x]) => `<div class="kaart"><div class="opvkop">${embleem(t.c)}<b>${esc(t.n)}</b></div>${opvallendRijen(x)}</div>`).join("")}` : "")([m.h, m.a].map(t => [t, opvallend(r.l, t.id)]))}`;
 }
+/* Hoe deden beide ploegen het in deze reeks tegen dezelfde tegenstanders? De bond geeft geen vorige seizoenen, dus zo valt er toch iets te vergelijken. */
+function zelfdeTegen(m){
+  const r = reeksen[m.ri], alg = r?.stand && r.standen.find(s => s.soort === "generalRanking"); if (!alg) return "";
+  const af = r.l.filter(x => x.hg !== null && !x.live && x.id !== m.id).sort(opMoment), tussen = (a, b) => af.filter(x => x.h.id === a && x.a.id === b || x.h.id === b && x.a.id === a);
+  const rijen = alg.rijen.filter(x => x.id !== m.h.id && x.id !== m.a.id).map(x => ({x, l:[tussen(m.h.id, x.id), tussen(m.a.id, x.id)]})).filter(y => y.l[0].length && y.l[1].length); if (!rijen.length) return "";
+  const vak = (l, id, naam) => `<span>${l.map(x => { const u = uitslagVan(x, id), [wij, zij] = x.h.id === id ? [x.hg, x.ag] : [x.ag, x.hg]; return `<button data-act="wed" data-id="${esc(x.id)}" aria-label="${esc(`${naam}, ${x.h.id === id ? "thuis" : "uit"} ${VORM[u]}: ${x.h.n} ${x.hg} - ${x.ag} ${x.a.n}`)}"><i class="v${u}">${wij}-${zij}</i></button>`; }).join("")}</span>`;
+  const per = i => { const b = balans(rijen.flatMap(y => y.l[i]), [m.h, m.a][i].id); return b.pt / b.m; }, [ph, pa] = [per(0), per(1)], kort = v => v.toFixed(1).replace(".", ","), alles = scherm.alles.has("zelfde"), toon = alles ? rijen : rijen.slice(0, 6);
+  return `<h2>Tegen dezelfde tegenstanders</h2><main style="padding-bottom:0"><div class="kaart zelfde"><div class="zelfdekop"><span>${embleem(m.h.c)}<b>${esc(m.h.n)}</b></span><span>${embleem(m.a.c)}<b>${esc(m.a.n)}</b></span></div>
+    <div class="zelfderij som2"><b class="${ph > pa ? "top" : ""}">${kort(ph)}</b><em>punten per match</em><b class="${pa > ph ? "top" : ""}">${kort(pa)}</b></div>
+    ${toon.map(({x, l}) => `<div class="zelfderij">${vak(l[0], m.h.id, m.h.n)}<em>${esc(x.n)}<small class="stil">${x.p}e in de stand</small></em>${vak(l[1], m.a.id, m.a.n)}</div>`).join("")}</div></main>
+    ${rijen.length > toon.length ? `<button class="link meer" data-act="allesvan" data-w="zelfde">Toon alle ${rijen.length}</button>` : ""}<p class="stil bron" style="padding-top:0">De eigen doelpunten staan altijd eerst. Tik op een score om die wedstrijd te openen.</p>`;
+}
 function wedScherm(m){
   const alle = [...alleMatchen().values()].filter(x => x.id !== m.id).sort(opMoment), onderling = alle.filter(x => [x.h.id, x.a.id].includes(m.h.id) && [x.h.id, x.a.id].includes(m.a.id));
   const blok = (t, l) => l.length ? `<h2>${esc(t)}</h2><div class="lijst">${l.map(x => matchRij(x, true)).join("")}</div>` : "";
@@ -1154,7 +1170,7 @@ function wedScherm(m){
     <div class="keuze${vgl ? " vier" : stand ? "" : " twee"}" role="group" aria-label="Wat tonen">${[["info","Info"], vgl && ["vgl","Vergelijk"],["onderling","Onderling"], stand && ["stand","Stand"]].filter(Boolean).map(([w, x]) => `<button data-act="blad" data-w="${w}" aria-pressed="${blad === w}">${x}</button>`).join("")}</div>
     ${blad !== "info" ? "" : `<div class="kaart"><div class="info">${ic("klok")}<span>Start</span><b>${esc(m.u)}</b></div>${plekken[m.id] ? routeRij(plekken[m.id], plekken["t" + m.id]) : ""}${rij("wedics","kalender","Zet in agenda")}${rij("deel","deel","Delen")}</div>
     ${m.ri ? `<h2>Reeks</h2><div class="kaart">${reeksRij(m.ri, m.r, "Reeks bekijken")}${[m.h, m.a].map(t => { const p = plaatsTekst(m.ri, t.id), v = reeksen[m.ri]?.stand ? balans(reeksen[m.ri].l, t.id).vorm : []; return p ? `<div class="info">${embleem(t.c)}<span>${esc(t.n)}<small class="stil" style="display:block">${p}</small></span>${vormRij(v)}</div>` : ""; }).join("")}</div>` : ""}`}</main>
-    ${blad === "vgl" ? `<main>${vgl}</main>` : ""}${blad === "stand" ? standDeel(reeksen[m.ri]) : ""}${blad === "onderling" ? kantRij([["","Alle matchen"],["1","Thuisploeg thuis, bezoekers uit"]]) + blok("Tegen elkaar", onderling) + laatste(m.h, "h") + laatste(m.a, "a") : ""}${blad === "stand" || blad === "vgl" ? "" : geenScore([m])}`;
+    ${blad === "vgl" ? `<main>${vgl}</main>` : ""}${blad === "stand" ? standDeel(reeksen[m.ri]) : ""}${blad === "onderling" ? kantRij([["","Alle matchen"],["1","Thuisploeg thuis, bezoekers uit"]]) + blok("Tegen elkaar", onderling) + zelfdeTegen(m) + laatste(m.h, "h") + laatste(m.a, "a") : ""}${blad === "stand" || blad === "vgl" ? "" : geenScore([m])}`;
 }
 /* Onthoudt per scherm het tabblad en de plaats op het scherm, zodat "terug" je brengt waar je was */
 const PLEK = ["tab","blad","kant","alles","reeksdeel","week","ronde","soort","clubdeel"];
