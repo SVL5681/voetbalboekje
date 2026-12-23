@@ -20,7 +20,7 @@
   --blauw:#1769aa; --blauwvlak:#ebf6fe; --rood:#b3261e;
 }
 *{box-sizing:border-box}
-body{margin:0;background:var(--grond);color:var(--inkt);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:calc(110px + env(safe-area-inset-bottom))}
+body{margin:0;background:var(--grond);color:var(--inkt);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 #app{max-width:620px;margin:0 auto}
 main{padding:0 14px}
 h1,h2,p{margin:0}
@@ -268,13 +268,19 @@ button.reeks .ic{width:16px;height:16px}
 .dagblok{content-visibility:auto;contain-intrinsic-size:auto 150px}
 .vol .dagblok{content-visibility:visible}
 /* Zwevend menu */
-nav{position:fixed;inset:auto 0 0;max-width:620px;margin:auto;padding:0 16px calc(14px + env(safe-area-inset-bottom));display:flex;justify-content:space-between;gap:12px;z-index:2;pointer-events:none}
+nav{position:fixed;inset:auto 0 0;max-width:620px;margin:auto;padding:0 10px calc(14px + env(safe-area-inset-bottom));display:flex;z-index:2;pointer-events:none}
 nav>*{pointer-events:auto;background:#fffffff5;box-shadow:0 4px 22px #1d212626}
-nav .tabs{flex:1;max-width:340px;display:flex;border-radius:33px;padding:4px}
-nav .tabs button{flex:1;min-width:0;height:58px;border-radius:29px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:.7rem;font-weight:600}
+nav .tabs{flex:1;display:flex;border-radius:33px;padding:4px}
+nav .tabs button{flex:1;min-width:0;height:58px;border-radius:29px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:.68rem;letter-spacing:-.01em;font-weight:600}
 nav [aria-current=page]{background:var(--vak);color:var(--groen)}
-nav .plus{flex:none;width:66px;height:66px;border-radius:50%;display:grid;place-items:center}
-nav .plus .ic{width:30px;height:30px}
+nav .plus{position:absolute;right:14px;bottom:calc(90px + env(safe-area-inset-bottom));width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:var(--fel);color:var(--opfel)}
+nav .plus .ic{width:28px;height:28px}
+/* Competities */
+.vlag{flex:none;width:42px;height:32px;border-radius:8px;display:grid;place-items:center;background:linear-gradient(100deg,var(--van),var(--tot));color:var(--op);font-size:.78rem;font-weight:700}
+.compdeel{padding-left:12px;border-left:3px solid var(--rand);margin:0 0 8px 4px}
+.compdeel h3{margin:0;padding:12px 0 2px;font-size:.82rem;font-weight:600;color:var(--zacht)}
+.compdeel .teamrij:last-child{border-bottom:0}
+.compknop b{font-weight:600}
 
 /* Formulieren op volledig scherm */
 dialog{border:0;padding:0;color:var(--inkt);background:var(--grond)}
@@ -311,6 +317,7 @@ fieldset input:focus-visible+span{outline:3px solid #1a73d9;outline-offset:2px}
   <div class="tabs">
     <button data-act="tab" data-tab="agenda"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10.5h16M8.5 3.5v4M15.5 3.5v4"/></svg>Agenda</button>
     <button data-act="tab" data-tab="favorieten"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.500l2.600 5.400 5.900.8-4.300 4.100 1 5.900-5.200-2.800-5.200 2.800 1-5.900-4.300-4.100 5.900-.8z"/></svg>Favorieten</button>
+    <button data-act="tab" data-tab="competities"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v5.500a4 4 0 0 1-8 0zM8 6H4.500c0 3 1.300 4.700 3.700 5M16 6h3.500c0 3-1.300 4.700-3.700 5M12 13.500V17M8.500 20h7M9.500 20c0-2 1-3 2.500-3s2.500 1 2.500 3"/></svg>Competities</button>
     <button data-act="tab" data-tab="stand"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 13h4v7h-4zM10 9h4v11h-4zM16.500 4h4v16h-4z"/></svg>Stand</button>
     <button data-act="tab" data-tab="meer"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.200"/><circle cx="9" cy="17" r="2.200"/></svg>Meer</button>
   </div>
@@ -1094,7 +1101,7 @@ function weekNr(s){                          // ISO-week: de donderdag bepaalt h
 }
 const seizoenVan = s => dag(s).getFullYear() - (dag(s).getMonth() < 6 ? 1 : 0);   // seizoen start op 1 juli
 
-let scherm = {tab:"agenda", id:null, wed:null, ploeg:null, club:null, reeks:null, zoek:null, eigen:null, blad:"", kant:"", alles:new Set(), fav:"tijdlijn", dicht:new Set(), deel:"komend", wie:"alles", dag:vandaag(), maand:false}, tekenNr = 0;
+let scherm = {tab:"agenda", id:null, wed:null, ploeg:null, club:null, reeks:null, zoek:null, eigen:null, blad:"", kant:"", alles:new Set(), comp:new Set(), fav:"tijdlijn", dicht:new Set(), deel:"komend", wie:"alles", dag:vandaag(), maand:false}, tekenNr = 0;
 const huidig = () => events.find(e => e.id === scherm.id);
 const gespeeld = g => g.wij !== null;
 const titel = e => e.type === "tornooi" ? e.titel : (e.thuis ? "Thuis tegen " : "Uit bij ") + e.titel;
@@ -1189,6 +1196,38 @@ async function detail(e){
     ${rij("fotoplus","foto","Foto's toevoegen")}</div>
     <div class="kaart">${e.off ? rij("wijzig","potlood","Aanwezigheid en notitie") : rij("wijzig","potlood","Gegevens wijzigen") + rij("verwijder","bak","Verwijderen","gevaar")}</div></main>`;
 }
+/* ---------- Competities: eerst je eigen, dan alle andere per leeftijd en provincie ----------
+   De lijst zit in competities.js en wordt pas geladen als je dit scherm opent. */
+let compLijst = null, compBezig = false, compFout = false;
+function laadCompetities(){
+  if (compLijst || compBezig) return; compBezig = true; compFout = false;
+  const s = document.createElement("script"); s.src = "competities.js";
+  s.onload = () => { compBezig = false; compLijst = new Map(window.COMPETITIES?.groepen || []); compFout = !compLijst.size; if (compFout) compLijst = null; hertekenen(); };
+  s.onerror = () => { compBezig = false; compFout = true; s.remove(); hertekenen(); };
+  document.head.append(s);
+}
+const VLAG = {Nationaal:"BE", Vlaanderen:"VL", Antwerpen:"ANT", Limburg:"LIM", "Oost-Vlaanderen":"OVL", "Vlaams-Brabant":"VBR", "West-Vlaanderen":"WVL", "Wallonië en Brussel (FFA)":"FFA", "Waals-Brabant en Brussel":"WBR", Henegouwen:"HEN", Luik:"LUI", Luxemburg:"LUX", Namen:"NAM"};
+const compRijen = l => l.split("\n").map(x => { const i = x.indexOf(" "), id = x.slice(0, i); return reeksStrook(/^\d/.test(id) ? "CHP_" + id : id, x.slice(i + 1)); }).join("");
+const compKnop = (w, beeld, naam, n) => { const op = scherm.comp.has(w); return `<button class="rijknop compknop" data-act="comp" data-w="${esc(w)}" aria-expanded="${op}">${beeld}<span><b>${esc(naam)}</b></span><span class="stil aantal">${n}</span>${ic(op ? "omhoog" : "omlaag")}</button>`; };
+/* Kleine groepen tonen alles met tussentitels, grote klappen nog eens open per leeftijd of niveau */
+function compGroep(w, beeld, naam, delen){
+  const tel = l => l.split("\n").length, n = delen.reduce((s, d) => s + tel(d[1]), 0), kop = compKnop(w, beeld, naam, n);
+  if (!scherm.comp.has(w)) return kop;
+  return kop + `<div class="compdeel">${delen.map(([d, l]) => n <= 60 ? (delen.length > 1 ? `<h3>${esc(d)}</h3>` : "") + compRijen(l) : compKnop(w + "|" + d, "", d, tel(l)) + (scherm.comp.has(w + "|" + d) ? `<div class="compdeel">${compRijen(l)}</div>` : "")).join("")}</div>`;
+}
+function competities(){
+  laadCompetities();
+  const vlag = x => `<i class="vlag" style="font-style:normal" aria-hidden="true">${esc(x)}</i>`, kaart = (t, h) => h ? `<h2>${t}</h2><div class="kaart">${h}</div>` : "";
+  const club = standGroepen().filter(x => x.c).map(x => { const cats = [...new Set(x.l.map(y => y.cat))]; return compGroep("f" + x.w, embleem(x.c), x.naam + (x.sub ? ", " + x.sub : ""), cats.map(c => [c, x.l.filter(y => y.cat === c).map(y => y.id + " " + y.naam).join("\n")])); }).join("");
+  const nu = new Date(), voorjaar = nu.getMonth() < 6 || nu.getMonth() === 11 && nu.getDate() > 20;      // na de herfstronde komen er nieuwe reeksen
+  const jeugd = compLijst?.get("Jeugd") || [], perLft = [...new Set(jeugd.map(x => x[0]))].map(u => compGroep("j" + u, vlag(u), "Jeugd " + u, jeugd.filter(x => x[0] === u).sort((a, b) => (/januari/.test(b[1]) - /januari/.test(a[1])) * (voorjaar ? 1 : -1)).map(x => [x[1], x[2]]))).join("");
+  const andere = [...compLijst || []].filter(x => x[0] !== "Jeugd"), groep = l => l.map(([g, d]) => compGroep("g" + g, vlag(VLAG[g] || ""), g, d.map(x => [x[0], x[2]]))).join(""), wal = andere.findIndex(x => /^Wallon/.test(x[0]));
+  return lichteKop("Competities") + `<main>${zoekKnop}
+    <h2 style="padding-top:6px">Mijn competities</h2><div class="kaart">${favs.reeksen.map(r => reeksStrook(r.id, reeksen[r.id]?.naam || r.naam, reeksen[r.id]?.cat)).join("") || `<p class="stil" style="padding:14px 0;font-size:.92rem">Tik op het sterretje bij een competitie, dan staat ze hier altijd bovenaan.</p>`}</div>
+    ${kaart("Van mijn favorieten", club)}
+    ${compLijst ? kaart("Jeugd Vlaanderen", perLft) + `<p class="stil uitleg" style="margin-top:-6px">Weet je niet in welke reeks je ploeg speelt? Zoek dan op de naam van je club.</p>` + kaart("Nationaal en per provincie", groep(andere.slice(0, wal))) + kaart("Wallonië en Brussel", groep(andere.slice(wal))) + `<p class="stil bron">Bron: Voetbal Vlaanderen / KBVB, lijst van ${esc(window.COMPETITIES.datum)}. Nieuwere competities vind je via Zoeken.</p>`
+      : `<p class="leeg">${compFout ? "De lijst laden is niet gelukt" : "Even geduld, de competities komen binnen"}</p>${compFout ? `<button class="link meer" data-act="complaad">Opnieuw proberen</button>` : ""}`}</main>`;
+}
 /* ---------- Stand: de reeksen van je favorieten ---------- */
 const geenFavs = () => !favs.reeksen.length && !favs.clubs.length && !favs.teams.length && !favs.los.length && !favs.eigen.length;
 const welkom = () => `<div class="kaart" style="padding:26px 18px;text-align:center"><p style="margin-bottom:16px">Kies je favoriete club, ploeg of reeks. De wedstrijden, uitslagen en standen komen dan vanzelf in de app.</p><button class="groot" data-act="favplus">Favoriet kiezen</button></div>`;
@@ -1256,7 +1295,7 @@ async function teken(naarBoven){
   zorgClub(); kleuren(); zetIcoon();
   const nr = ++tekenNr, act = {...document.activeElement?.dataset}, e = huidig();
   const w = scherm.wed && alleMatchen().get(scherm.wed);
-  const html = e ? await detail(e) : w ? wedScherm(w) : scherm.ploeg ? ploegScherm(scherm.ploeg) : scherm.club ? clubScherm(scherm.club) : scherm.reeks ? reeksScherm(scherm.reeks) : scherm.zoek ? zoekScherm() : favs.eigen.some(x => x.id === scherm.eigen) ? eigenScherm(favs.eigen.find(x => x.id === scherm.eigen)) : scherm.tab === "favorieten" ? favorieten() : scherm.tab === "stand" ? standScherm() : scherm.tab === "meer" ? meer() : agenda();
+  const html = e ? await detail(e) : w ? wedScherm(w) : scherm.ploeg ? ploegScherm(scherm.ploeg) : scherm.club ? clubScherm(scherm.club) : scherm.reeks ? reeksScherm(scherm.reeks) : scherm.zoek ? zoekScherm() : favs.eigen.some(x => x.id === scherm.eigen) ? eigenScherm(favs.eigen.find(x => x.id === scherm.eigen)) : scherm.tab === "favorieten" ? favorieten() : scherm.tab === "competities" ? competities() : scherm.tab === "stand" ? standScherm() : scherm.tab === "meer" ? meer() : agenda();
   if (nr !== tekenNr) return;               // er is intussen een nieuwer scherm
   const knopRijen = () => [...document.querySelectorAll("#app .filters")].map(x => ({x, k:x.getAttribute("aria-label"), aan:x.querySelector("[aria-pressed=true]")})), was = new Map(knopRijen().map(({x, k, aan}) => [k, [x.scrollLeft, aan?.dataset.w]]));
   document.documentElement.classList.toggle("vol", straks ? straks.y > 0 : scrollY > 300);   // echte hoogtes, zodat de lijst niet verspringt
@@ -1266,6 +1305,7 @@ async function teken(naarBoven){
     if (aan && o?.[1] !== aan.dataset.w) { const a = aan.getBoundingClientRect(), b = x.getBoundingClientRect(); if (a.left < b.left || a.right > b.right) x.scrollLeft += a.left - b.left - 60; }
   }
   document.querySelectorAll("nav [data-tab]").forEach(b => b.dataset.tab === scherm.tab ? b.setAttribute("aria-current","page") : b.removeAttribute("aria-current"));
+  $("nav .plus").hidden = !["agenda","favorieten"].includes(scherm.tab);
   const nieuwTel = nieuwsLijst().length, tab = $("nav [data-tab=agenda]"); tab.classList.toggle("bol", nieuwTel > 0); nieuwTel ? tab.setAttribute("aria-description", "Er is nieuws") : tab.removeAttribute("aria-description");
   if (straks) { naarPlek(straks); straks = null; }
   else if (act.act) $("#app").querySelector(Object.entries(act).map(([k, v]) => `[data-${k}="${CSS.escape(v)}"]`).join(""))?.focus({preventScroll:true});
@@ -1685,6 +1725,8 @@ const acties = {
     f.samen.value = `${String(Math.floor(t / 60)).padStart(2,"0")}:${String(t % 60).padStart(2,"0")}`;
   },
   terug(){ history.state ? history.back() : (Object.assign(scherm, {id:null, wed:null, ploeg:null, club:null, reeks:null, zoek:null, eigen:null}), teken(true)); },
+  comp(b){ const w = b.dataset.w; scherm.comp.has(w) ? scherm.comp.delete(w) : scherm.comp.add(w); return teken(); },
+  complaad(){ laadCompetities(); return teken(); },
   periode(b){ scherm.deel = b.dataset.w; teken(); },
   wie(b){ scherm.wie = b.dataset.w; teken(); },
   ververs(){
@@ -1721,7 +1763,10 @@ const acties = {
     const id = b.dataset.id, aan = !isFavReeks(id);
     if (aan && favs.reeksen.length >= MAX_REEKSEN) return meld(`Je kunt ${MAX_REEKSEN} reeksen volgen`);
     favs.reeksen = favs.reeksen.filter(r => r.id !== id).concat(aan ? {id, naam:reeksen[id]?.naam || b.dataset.naam} : []);
-    await bewaarFavs(); meld(aan ? "Reeks toegevoegd aan favorieten" : "Reeks uit favorieten gehaald"); laadZicht(); return teken();
+    await bewaarFavs(); meld(aan ? "Reeks toegevoegd aan favorieten" : "Reeks uit favorieten gehaald"); laadZicht();
+    if (scherm.tab !== "competities" || scherm.reeks || scherm.zoek) return teken();
+    const top = b.getBoundingClientRect().top; await teken();                  // bovenaan komt er een rij bij of af: hou de lijst op haar plaats
+    const x = gelijke({act:"sterreeks", id}).at(-1); if (x && scrollY > 0) scrollBy(0, x.getBoundingClientRect().top - top);
   },
   reeksdeel(b){ scherm.reeksdeel = b.dataset.w; teken(); },
   standfav(b){ const f = standGroepen().find(x => x.w === b.dataset.w); if (f) return kiesStand(f.w, (f.l.find(x => x.id === standBij[f.w]) || f.l.find(x => x.id === inst.stand) || f.l[0]).id); },
