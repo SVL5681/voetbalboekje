@@ -660,9 +660,13 @@ async function zoekBond(erbij){
   if (vlak(w).length < 2) { Object.assign(zoek, {teams:[], reeksen:[], totaal:0, bezig:false, fout:false}); return zoekTonen(); }
   Object.assign(zoek, {bezig:true, fout:false}, erbij ? {} : {teams:[], reeksen:[], totaal:0}); zoekTonen();
   const Q = "query($f:SearchFilter!,$n:PaginationAmount,$o:Int){search(first:$n,offset:$o,filter:$f,language:nl,channel:voetbalvlaanderen,location:\"\"){results{... on SeriesSearchResult{id seriesName} ... on TeamSearchResult{id clubId teamName clubName}} pageInfo{total}}}";
-  const haal = async (type, n, o) => (await bond(Q, {f:{query:w, type}, n, o})).search || {};
+  const haal = async (type, n, o, q = w) => (await bond(Q, {f:{query:q, type}, n, o})).search || {};
   try {
-    const r = await haal("competition", 30, zoek.gehaald && erbij ? zoek.gehaald : 0), t = erbij ? null : await haal("team", 40, 0);
+    const r = await haal("competition", 30, zoek.gehaald && erbij ? zoek.gehaald : 0);
+    let t = erbij ? null : await haal("team", 40, 0);
+    // De bond kent geen afkortingen of typfouten: zoek dan met de officiële naam van de best passende club
+    const beste = t && !t.results?.length && nr === zoek.nr && zoekClubs(w)[0];
+    if (beste) t = await haal("team", 40, 0, [beste.naam, ...woorden(w).filter(isLeeftijd)].join(" "));
     if (nr !== zoek.nr) return;               // er is intussen verder getypt
     const nieuw = (r.results || []).filter(x => isReeks(x.id) && /^Voetbal : /.test(x.seriesName)).map(x => { const [bondNaam, ...n] = x.seriesName.slice(10).split(" - "); return {id:x.id, naam:n.join(" - ") || bondNaam, sub:bondNaam}; });
     zoek.gehaald = (erbij ? zoek.gehaald : 0) + (r.results || []).length;
@@ -682,14 +686,14 @@ function zoekUit(){
     return (mijn.size ? `<h2>Reeksen van je ploegen</h2><div class="kaart">${[...mijn].map(([id, n]) => reeksStrook(id, n)).join("")}</div>` : "") +
       `<h2>Reeksen per leeftijd</h2><div class="chips midden">${["U6","U7","U8","U9","U10","U11","U12","U13","U14","U15","U16","U17","U21","Provinciaal","Nationaal"].map(w => `<button class="chip" data-act="zoekop" data-w="${w}">${w}</button>`).join("")}</div>`;
   }
-  const c = clubs.filter(x => x.zoek.includes(z)).slice(0, 8);
+  const c = zoekClubs(zoek.woord).slice(0, 8);
   return (c.length ? `<h2>Clubs</h2><div class="kaart">${c.map(x => sterRij(ster(isFavClub(x.id), "sterclub", x.id, x.naam), "club", `data-id="${esc(x.id)}"`, x.naam, x.plaats, embleem(x.id))).join("")}</div>` : "") +
     (zoek.teams.length ? `<h2>Ploegen</h2><div class="kaart">${zoek.teams.map(t => sterRij(ster(isFavTeam(t.id), "sterteam", t.id, t.naam), "ploegvan", `data-id="${esc(t.id)}" data-club="${esc(t.club)}" data-naam="${esc(t.naam)}"`, t.naam, t.clubNaam, embleem(t.club))).join("")}</div>` : "") +
     (zoek.reeksen.length ? `<h2>Reeksen</h2><div class="kaart">${zoek.reeksen.map(r => reeksStrook(r.id, r.naam, r.sub)).join("")}</div>` : "") +
     (zoek.bezig ? `<p class="leeg">Aan het zoeken</p>` : zoek.fout ? `<p class="stil bron">${foutTekst()}</p>` : zoek.gehaald < zoek.totaal ? `<button class="link meer" data-act="zoekmeer">Meer reeksen tonen</button>` : !c.length && !zoek.teams.length && !zoek.reeksen.length ? `<p class="leeg">Niets gevonden</p>` : "");
 }
 const zoekScherm = () => lichteKop("Zoeken", "", `<button class="rond" data-act="terug" aria-label="Terug">${ic("links")}</button>`) + `<main><input id="zoekveld" type="search" enterkeyhint="search" autocomplete="off" aria-label="Zoek club, ploeg of reeks" placeholder="Zoek club, ploeg of reeks" value="${esc(zoek.woord)}"><div id="zoekuit" aria-live="polite">${zoekUit()}</div></main>`;
-addEventListener("input", ev => { if (ev.target.id !== "zoekveld") return; zoek.woord = ev.target.value; zoekTonen(); clearTimeout(zoekTimer); zoekTimer = setTimeout(zoekBond, 450); });
+addEventListener("input", ev => { if (ev.target.id !== "zoekveld") return; zoek.woord = ev.target.value; zoek.nr++; Object.assign(zoek, {teams:[], reeksen:[], totaal:0, gehaald:0, fout:false, bezig:vlak(zoek.woord).length > 1}); zoekTonen(); clearTimeout(zoekTimer); zoekTimer = setTimeout(zoekBond, 450); });
 
 /* ---------- Clubkleuren ----------
    De layout neemt de kleuren van je club over. Elke combinatie wordt bijgesteld tot de tekst goed leesbaar is. */
@@ -921,8 +925,49 @@ addEventListener("touchend", ev => {
 /* ---------- Ploeg kiezen: provincie, dan regio, dan de clubs van A tot Z ---------- */
 const LOGO = "https://belgianfootball.s3.eu-central-1.amazonaws.com/s3fs-public/rbfa/img/logos/clubs/";
 const vlak = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+/* Slim zoeken: per woord, beste eerst. "K.F.C." telt als één woord, "sport" vindt ook "SP.", en een typfout mag. */
+const woorden = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\.(?=[A-Za-z]{3})/g, " ").replace(/\./g, "").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+const GELIJK = [["sp","sport","sporting","sportief"], ["st","sint","saint","sainte"], ["eendr","eendracht"], ["exc","excelsior"], ["verbr","verbroedering"], ["utd","united"], ["luik","liege"], ["gent","gand"], ["brugge","bruges"], ["brussel","brussels","bruxelles"], ["antwerpen","anvers"], ["mechelen","malines"], ["bergen","mons"], ["namen","namur"], ["doornik","tournai"], ["kortrijk","courtrai"], ["leuven","louvain"], ["aalst","alost"]];
+const CLUBWOORD = /^(k?[frsv]c|k?s[kv]|k?v[kv]|[krfcsv]|kfc|k?rc|sp|sport|sporting|club|voetbalclub|voetbal|football)$/;
+const isLeeftijd = w => /^u\d{1,2}$/.test(w);
+function typfout(a, b, max){                     // aantal verschillen tussen a en het begin van b
+  let twee, vorig = Array.from({length:b.length + 1}, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const rij = [i];
+    for (let j = 1; j <= b.length; j++) {
+      rij[j] = Math.min(vorig[j] + 1, rij[j-1] + 1, vorig[j-1] + (a[i-1] !== b[j-1]));
+      if (i > 1 && j > 1 && a[i-1] === b[j-2] && a[i-2] === b[j-1]) rij[j] = Math.min(rij[j], twee[j-2] + 1);
+    }
+    if (Math.min(...rij) > max) return 9;
+    twee = vorig; vorig = rij;
+  }
+  return Math.min(...vorig.slice(Math.max(0, a.length - max)));
+}
+function woordScore(w, c, fout){                 // lager is beter, 99 is niet gevonden
+  if (c.wn.includes(w)) return 0;
+  const zelfde = GELIJK.find(g => g.includes(w));
+  if (zelfde && c.wn.some(x => zelfde.includes(x))) return .5;
+  if (c.wn.some(x => x.startsWith(w))) return 1;
+  if (c.wp.includes(w) || zelfde && c.wp.some(x => zelfde.includes(x))) return 2;
+  if (c.wp.some(x => x.startsWith(w))) return 3;
+  if (w.length > 2 && c.zoek.includes(w)) return 6;
+  const max = w.length > 7 ? 2 : w.length > 4 ? 1 : 0;
+  if (fout && max && [...c.wn, ...c.wp].some(x => x[0] === w[0] && x.length > 3 && typfout(w, x, max) <= max)) return 8;
+  return CLUBWOORD.test(w) ? 4 : 99;
+}
+function zoekClubs(tekst, lijst = clubs){
+  const w = woorden(tekst).filter(x => !isLeeftijd(x)), heel = vlak(tekst); if (!w.length) return [];
+  const echt = w.some(x => !CLUBWOORD.test(x)), van = new Set([inst.club, ...favs.clubs, ...favs.teams.map(t => t.club)]);
+  const ronde = fout => lijst.map(c => {
+    const p = w.map(x => woordScore(x, c, fout));
+    let n = p.reduce((a, b) => a + b, 0) / w.length;
+    if ((p.includes(99) || !echt && p.includes(4))) n = heel.length > 2 && c.zoek.includes(heel) ? 5 : 99;
+    return {c, n:n + c.wn.filter(x => !CLUBWOORD.test(x)).length * .05 - (van.has(c.id) ? .6 : 0)};
+  }).filter(x => x.n < 90).sort((a, b) => a.n - b.n).map(x => x.c);      // bij gelijke score eerst de kortste naam
+  const goed = ronde(false); return goed.length || !echt ? goed : ronde(true);
+}
 const REGIOS = window.CLUBS?.regios || [];
-const clubs = (window.CLUBS?.clubs || []).map(([id, naam, logo, plaats, r, k = ""]) => ({id, naam, logo, plaats, r, kleuren:k.match(/[0-9a-f]{6}/g) || [], zoek:vlak(naam + plaats)}))
+const clubs = (window.CLUBS?.clubs || []).map(([id, naam, logo, plaats, r, k = ""]) => ({id, naam, logo, plaats, r, kleuren:k.match(/[0-9a-f]{6}/g) || [], zoek:vlak(naam + plaats), wn:woorden(naam), wp:woorden(plaats)}))
   .sort((a, b) => a.naam.localeCompare(b.naam, "nl", {numeric:true}));
 const clubMet = new Map(clubs.map(c => [c.id, c]));
 const schild = `<svg class="ic embleem" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7.500 2.500v6c0 4.500-3 7.500-7.500 9.500-4.500-2-7.500-5-7.500-9.500v-6z"/></svg>`;
@@ -987,13 +1032,17 @@ function kiesLijst(){
   const keuze = (act, w, t, n) => `<button class="rijknop" data-act="${act}" data-w="${esc(w)}"><span>${esc(t)}</span><span class="stil aantal">${n}</span>${ic("rechts")}</button>`;
   let h;
   if (typ || regio !== null) {
-    const l = z ? bereik.filter(c => c.zoek.includes(z)) : typ ? [] : bereik, toon = typ ? l.slice(0, 100) : l;
+    let l = z ? zoekClubs(typ, bereik) : typ ? [] : bereik, elders = false;
+    if (z && bereik.length < clubs.length) {      // niets of enkel een zwakke treffer in deze regio: kijk in heel België
+      const alle = zoekClubs(typ); if (!l.length || !l.includes(alle[0])) { elders = alle.some(c => !l.includes(c)); l = [...new Set([...alle.slice(0, 1), ...l, ...alle])]; }
+    }
+    const toon = typ ? l.slice(0, 100) : l;
     let letter = "";
     h = toon.map(c => {
       const k = c.naam[0].toUpperCase(), kop = !typ && k !== letter ? `<h2>${esc(letter = k)}</h2>` : "";
       return `${kop}<button class="club" data-act="kiesclub" data-id="${esc(c.id)}">${embleem(c.id)}<span><b>${esc(c.naam)}</b><span class="stil">${esc(c.plaats)}</span></span></button>`;
     }).join("");
-    h = `<div class="lijst clubs">${h || `<p class="leeg">Geen ploeg gevonden</p>`}</div>`;
+    h = `${elders ? `<p class="stil bron">Ook ploegen buiten je gekozen regio</p>` : ""}<div class="lijst clubs">${h || `<p class="leeg">Geen ploeg gevonden</p>`}</div>`;
     if (l.length > toon.length) h += `<p class="stil bron">Eerste 100 van ${l.length} ploegen. Typ verder om te verfijnen.</p>`;
     if (typ && kies.metTeam !== true) h += `<div class="kaart" style="margin-top:16px"><button class="rijknop" data-act="kieszelf">${ic("potlood")}<span>"${esc(typ)}" zelf gebruiken</span></button></div>`;
   } else if (!prov) {
