@@ -170,6 +170,28 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .meer{display:block;margin:8px auto 0}
 select{display:block;width:100%;min-height:46px;margin-top:6px;border:0;border-radius:11px;padding:10px 12px;background:#eff1f4;font:inherit;color:inherit}
 
+/* Volgende wedstrijd */
+.volgende{display:block;width:calc(100% - 28px);margin:18px 14px 4px;padding:0 0 13px;border-radius:22px;background:var(--kaart);box-shadow:0 3px 16px #1d21261f;overflow:hidden;text-align:center}
+.vkop{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px 10px 16px;background:var(--blauwvlak);font-size:.88rem;font-weight:600;text-align:left}
+.aftel{flex:none;padding:3px 12px;border-radius:14px;background:var(--fel);color:var(--opfel);font-variant-numeric:tabular-nums}
+.vduel{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:start;padding:16px 12px 8px}
+.vkant{display:grid;justify-items:center;gap:8px;min-width:0;font-size:.88rem;line-height:1.25;overflow-wrap:anywhere}
+.vkant b{font-weight:600}
+.vemb{width:68px;height:68px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px var(--lijn);display:grid;place-items:center}
+.vemb .embleem{width:46px;height:46px}
+.vuur{line-height:68px;font-size:1.55rem;font-variant-numeric:tabular-nums}
+.vtor{display:flex;align-items:center;justify-content:center;gap:10px;padding:18px 16px 8px;font-size:1.15rem;overflow-wrap:anywhere}
+.vtor .ic{color:var(--groen);width:30px;height:30px;flex:none}
+.vvoet{display:block;padding:0 16px;font-size:.88rem;color:var(--zacht)}
+/* Nieuw voor jou */
+.nieuwskop{display:flex;align-items:center;justify-content:space-between;padding-right:16px}
+.nieuwskop h2{text-align:left;padding-left:16px}
+.telbol{display:inline-block;min-width:22px;padding:0 7px;border-radius:11px;background:var(--fel);color:var(--opfel);text-align:center;line-height:22px;letter-spacing:0}
+.nieuwsrij+.nieuwsrij{border-top:1px solid var(--rand)}
+.nieuwsrij .wat{display:block;padding:9px 16px 0 48px;font-size:.8rem;font-weight:600;color:var(--zacht)}
+.nieuwsrij .letop{color:var(--rood)}
+nav .bol{position:relative}
+nav .bol::after{content:"";position:absolute;top:9px;left:calc(50% + 9px);width:10px;height:10px;border-radius:50%;background:var(--rood);box-shadow:0 0 0 2px #fff}
 /* Embleem als icoon */
 .icoonrij{display:flex;align-items:center;gap:14px;padding:12px 0}
 .icoonvb{width:60px;height:60px;border-radius:14px;background:#fff;box-shadow:0 0 0 1px var(--rand),0 2px 8px #1d212622;display:grid;place-items:center;overflow:hidden;flex:none}
@@ -394,13 +416,71 @@ const nuBezig = () => [...alleMatchen().values()].some(m => isNu(m) && isFavMatc
 const versNa = () => nuBezig() ? 24e4 : 18e5;       // tijdens een match om de 4 minuten, anders om het half uur
 const KALV = 4;
 const nodig = () => [...new Set([...favs.clubs, scherm.club].filter(isNr).map(c => "c" + c)), ...new Set([inst.team, ...favs.teams.map(t => t.id), ...favs.los.map(l => l.team), scherm.ploeg?.id].filter(isNr))];
+/* Wat is er nieuw sinds je laatste bezoek? De app vergelijkt elke verse kalender met wat ze al kende:
+   nieuwe uitslagen, verplaatste matchen en afgelastingen van je eigen ploeg en je favorieten. */
+let nieuws = [], nieuwsAlles = false;
+const vanMij = m => m.h.id === inst.team || m.a.id === inst.team || isFavMatch(m);
+async function merkNieuws(voor, vers){
+  const n = new Map(nieuws.map(x => [x.id, x])), grens = plusDagen(vandaag(), -14);
+  for (const m of vers) {
+    const o = voor.get(m.id); if (!o || m.d < grens || !vanMij(m)) continue;
+    const x = {...n.get(m.id), id:m.id};
+    if (m.hg !== null && !m.live && (o.hg === null || o.live || o.hg !== m.hg || o.ag !== m.ag)) x.uitslag = true;
+    if (m.st !== o.st) x.st = true;
+    if ((m.d !== o.d || m.u !== o.u) && m.d >= vandaag()) x.was ||= {d:o.d, u:o.u};
+    if (x.was && x.was.d === m.d && x.was.u === m.u) delete x.was;       // toch weer het oude moment
+    x.uitslag || x.st || x.was ? n.set(m.id, x) : n.delete(m.id);
+  }
+  const l = [...n.values()]; if (JSON.stringify(l) === JSON.stringify(nieuws)) return;
+  nieuws = l.slice(-150); await metaPut("nieuws", nieuws);
+}
+function nieuwsLijst(){
+  const alle = alleMatchen(), grens = plusDagen(vandaag(), -14);
+  return nieuws.map(x => ({...x, m:alle.get(x.id)})).filter(x => x.m && x.m.d >= grens && vanMij(x.m));
+}
+function nieuwsBlok(){
+  const l = nieuwsLijst(); if (!l.length) return "";
+  const kort = d => datum(d, {weekday:"short", day:"numeric", month:"short"});
+  const wijzig = l.filter(x => x.was || x.st && x.m.hg === null).sort((a, b) => opMoment(a.m, b.m)), uit = l.filter(x => !wijzig.includes(x) && x.uitslag).sort((a, b) => opMoment(b.m, a.m));
+  const rijen = [...wijzig.map(x => [x.m, x.was ? `Verplaatst, was ${kort(x.was.d)} om ${x.was.u}` : x.m.st || "Gaat toch door", true]), ...uit.map(x => [x.m, "Uitslag", false])], max = nieuwsAlles ? 150 : Math.min(wijzig.length, 8) + 3;
+  if (!rijen.length) return "";
+  return `<div class="nieuwskop"><h2>Nieuw voor jou <span class="telbol">${rijen.length}</span></h2><button class="link" data-act="gezien">Gezien</button></div>
+    <div class="lijst nieuws">${rijen.slice(0, max).map(([m, t, let_op]) => `<div class="nieuwsrij"><span class="wat${let_op ? " letop" : ""}">${esc(t)}</span>${matchRij(m, true)}</div>`).join("")}</div>${rijen.length > max ? `<button class="link meer" data-act="nieuwsalles">Toon alle ${rijen.length}</button>` : ""}`;
+}
+
+/* ---------- Volgende wedstrijd, met aftelling ---------- */
+function aftel(d, u){
+  const dagenTot = Math.round((dag(d) - dag(vandaag())) / 864e5);
+  if (dagenTot > 1) return `Over ${dagenTot} dagen`;
+  if (dagenTot === 1) return "Morgen";
+  if (!u) return "Vandaag";
+  const min = Math.ceil((new Date(`${d}T${u}`) - Date.now()) / 6e4);
+  return min <= 0 ? "Bezig" : min < 60 ? `Over ${min} min` : `Over ${Math.floor(min / 60)} u${min % 60 ? ` ${min % 60} min` : ""}`;
+}
+setInterval(() => document.querySelectorAll(".aftel").forEach(x => { const t = aftel(x.dataset.d, x.dataset.u); if (x.textContent !== t) x.textContent = t; }), 2e4);
+function volgendeKaart(){
+  const nu = vandaag(), voorbij = (d, u) => d === nu && u && Date.now() - new Date(`${d}T${u}`) > 72e5;
+  const e = events.filter(e => e.datum >= nu && !e.status && (e.type !== "wedstrijd" || !voorbij(e.datum, e.uur) && !(e.datum === nu && e.games.some(gespeeld)))).sort(opTijd)[0];
+  const m = !e && [...alleMatchen().values()].filter(m => m.d >= nu && !m.st && m.hg === null && isFavMatch(m) && !voorbij(m.d, m.u)).sort(opMoment)[0];
+  if (!e && !m) return "";
+  const d = e ? e.datum : m.d, u = e ? e.uur || "" : m.u, tornooi = e && e.type !== "wedstrijd";
+  const ik = {c:inst.club, n:inst.ploeg || "Wij"}, zij = e && {c:e.club, n:e.titel}, [h, a] = m ? [m.h, m.a] : e.thuis ? [ik, zij] : [zij, ik];
+  const zijde = t => `<span class="vkant"><span class="vemb">${embleem(t.c)}</span><b>${esc(t.n)}</b></span>`;
+  return `<button class="volgende" ${e ? `data-act="open" data-id="${esc(e.id)}"` : `data-act="wed" data-id="${esc(m.id)}"`}>
+    <span class="vkop"><span>${e ? (inst.naam ? `Volgende van ${esc(inst.naam)}` : "Volgende wedstrijd") : "Volgende bij je favorieten"}</span><span class="aftel" data-d="${esc(d)}" data-u="${esc(u)}">${aftel(d, u)}</span></span>
+    ${tornooi ? `<span class="vtor">${ic("beker")}<b>${esc(e.titel)}</b></span>` : `<span class="vduel">${zijde(h)}<span class="vuur">${u ? `<b>${esc(u)}</b>` : "<b>-</b>"}</span>${zijde(a)}</span>`}
+    <span class="vvoet">${esc(datum(d, {weekday:"long", day:"numeric", month:"long"}))}${tornooi && u ? ` om ${esc(u)}` : ""}${m ? `, ${esc(m.r || m.cat)}` : e.plaats ? `<br>${esc(e.plaats)}` : ""}</span></button>`;
+}
 async function ververs(dwing){
   if (bezig) return;
   const na = versNa(), oud = nodig().filter(t => dwing || !kalenders[t] || kalenders[t].v !== KALV || Date.now() - kalenders[t].t > na);
   if (!oud.length) return laadZicht(dwing);
   bezig = true; mislukt = false;
   for (const t of oud) {                      // mislukt er één, dan gaan de andere gewoon door
-    try { kalenders[t] = {v:KALV, ...await haalKalender(t, kalenders[t]), t:Date.now()}; await metaPut("kal:" + t, kalenders[t]); }
+    try {
+      const vers = await haalKalender(t, kalenders[t]), voor = alleMatchen();
+      kalenders[t] = {v:KALV, ...vers, t:Date.now()}; await metaPut("kal:" + t, kalenders[t]); await merkNieuws(voor, vers.l);
+    }
     catch (x) { console.warn(x); mislukt = true; }
   }
   bezig = false; mengen();
@@ -455,7 +535,7 @@ async function laadReeks(id, dwing){
   if (!reeksen[id]) { const k = await vraag(lees("meta").get("reeks:" + id)); if (k) { reeksen[id] = k; hertekenen(); } }
   if (reeksBezig.has(id) || (!dwing && reeksen[id]?.v === KALV && Date.now() - reeksen[id].t < versNa())) return;
   reeksBezig.add(id); reeksFout.delete(id);
-  try { reeksen[id] = await haalReeks(id, reeksen[id]); await metaPut("reeks:" + id, reeksen[id]); } catch (x) { console.warn(x); reeksFout.add(id); }
+  try { const vers = await haalReeks(id, reeksen[id]), voor = alleMatchen(); reeksen[id] = vers; await metaPut("reeks:" + id, vers); await merkNieuws(voor, vers.l); } catch (x) { console.warn(x); reeksFout.add(id); }
   reeksBezig.delete(id); hertekenen();
 }
 function hertekenen(){ if (!["INPUT","TEXTAREA","SELECT"].includes(document.activeElement?.tagName) || $("dialog[open]")) teken(); }
@@ -894,7 +974,7 @@ function agenda(){
       <button class="rond" data-act="maand" aria-label="${scherm.maand ? "Toon week" : "Toon maand"}">${ic("kalender")}</button></div>
     <div class="week${scherm.maand ? " maand" : ""}">${["MA","DI","WO","DO","VR","ZA","ZO"].map(d => `<span aria-hidden="true">${d}</span>`).join("")}${knoppen}</div>
     <button class="greep" data-act="maand" tabindex="-1" aria-hidden="true"></button></header>
-    ${tip()}<h2>${langeDatum(s)}</h2>
+    ${tip()}${s === nu && !scherm.maand ? volgendeKaart() + nieuwsBlok() : ""}<h2>${langeDatum(s)}</h2>
     <div class="lijst">${dagInhoud(vanDag, msDag, volgend) || `<p class="leeg">Geen voetbal op deze dag</p>`}</div>
     ${inst.team && kalenders[inst.team] && !kalenders[inst.team].l.length ? `<p class="stil bron">Geen officiële wedstrijden gevonden voor ${esc(inst.teamNaam)}. Is er een nieuw seizoen gestart? Kies je ploeg dan opnieuw bij Speler.</p>` : ""}
     ${nieuwePloeg ? `<main style="padding:16px 14px 0"><div class="kaart" style="margin:0"><button class="rijknop" data-act="kieseigen">${embleem(inst.club)}<span><b>De ${esc(inst.cat)} staat nu bij de bond</b><small class="stil" style="display:block">Tik om de officiële wedstrijden te tonen</small></span>${ic("rechts")}</button></div></main>` : inst.club && !inst.team && inst.cat ? `<p class="stil bron" style="padding-bottom:0">Van ${clubNaam} staat er nu geen ${esc(inst.cat)} bij de bond. Voeg wedstrijden en tornooien zelf toe met de plus. De app kijkt elke dag of de ploeg er intussen bij staat.</p>` : ""}
@@ -978,6 +1058,7 @@ async function teken(naarBoven){
   if (nr !== tekenNr) return;               // er is intussen een nieuwer scherm
   $("#app").innerHTML = html;
   document.querySelectorAll("nav [data-tab]").forEach(b => b.dataset.tab === scherm.tab ? b.setAttribute("aria-current","page") : b.removeAttribute("aria-current"));
+  const nieuwTel = nieuwsLijst().length, tab = $("nav [data-tab=agenda]"); tab.classList.toggle("bol", nieuwTel > 0); nieuwTel ? tab.setAttribute("aria-description", "Er is nieuws") : tab.removeAttribute("aria-description");
   if (naarBoven) scrollTo(0, 0);
   else if (act.act) $("#app").querySelector(Object.entries(act).map(([k, v]) => `[data-${k}="${CSS.escape(v)}"]`).join(""))?.focus({preventScroll:true});
 }
@@ -1047,7 +1128,7 @@ const clubs = (window.CLUBS?.clubs || []).map(([id, naam, logo, plaats, r, k = "
   .sort((a, b) => a.naam.localeCompare(b.naam, "nl", {numeric:true}));
 const clubMet = new Map(clubs.map(c => [c.id, c]));
 const schild = `<svg class="ic embleem" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7.500 2.500v6c0 4.500-3 7.500-7.500 9.500-4.500-2-7.500-5-7.500-9.500v-6z"/></svg>`;
-const embleem = id => { const c = clubMet.get(id); return c ? `<img class="embleem" src="${LOGO}${esc(c.logo)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">` : schild; };
+const embleem = id => { const c = clubMet.get(id); return c ? `<img class="embleem" src="${LOGO}${esc(c.logo)}" alt="" loading="lazy" decoding="sync" referrerpolicy="no-referrer">` : schild; };
 /* Geen internet of geen embleem: toon een leeg schildje */
 addEventListener("error", ev => { if (ev.target.matches?.("img.embleem")) ev.target.outerHTML = schild; }, true);
 
@@ -1333,6 +1414,8 @@ const acties = {
   vouw(b){ const w = b.dataset.w; scherm.dicht.has(w) ? scherm.dicht.delete(w) : scherm.dicht.add(w); teken(); },
   zoek(){ return stap({zoek:true}).then(() => $("#zoekveld")?.focus()); },
   zoekop(b){ zoek.woord = b.dataset.w; $("#zoekveld").value = zoek.woord; return zoekBond(); },
+  async gezien(){ nieuws = []; nieuwsAlles = false; await metaPut("nieuws", nieuws); meld("Alles gezien"); return teken(); },
+  nieuwsalles(){ nieuwsAlles = true; return teken(); },
   clubreeksen(b){ return clubReeksen(b.dataset.id); },
   zoekmeer(){ return zoekBond(true); },
   wedinfo(){ return stap({wed:huidig().off}); },
@@ -1466,6 +1549,7 @@ async function laad(){
   inst = {...inst, ...await vraag(lees("meta").get("inst"))};
   favs = {...favs, ...await vraag(lees("meta").get("favs"))};
   plekken = await vraag(lees("meta").get("plekken")) || {};
+  nieuws = await vraag(lees("meta").get("nieuws")) || [];
   for (const t of nodig()) { const k = await vraag(lees("meta").get("kal:" + t)); if (k) kalenders[t] = k; }
   mengen();
 }
