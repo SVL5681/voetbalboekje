@@ -828,7 +828,7 @@ function tabel(koppen, rijen, cat, bew){
 }
 function standDeel(r){
   const alg = r.standen.find(s => s.soort === "generalRanking") || r.standen[0], keuzes = [];
-  if (r.stand && alg) keuzes.push(["stand","Stand"], ["doel","Doelpunten"], ["thuis","Thuis"], ["uit","Uit"], ["vorm","Vorm"], ...r.standen.filter(s => PERIODE[s.soort]).map(s => [s.soort, PERIODE[s.soort]]));
+  if (r.stand && alg) keuzes.push(["stand","Stand"], ["doel","Doelpunten"], ["meer","Meer of minder"], ["thuis","Thuis"], ["uit","Uit"], ["vorm","Vorm"], ...r.standen.filter(s => PERIODE[s.soort]).map(s => [s.soort, PERIODE[s.soort]]));
   if (r.stand && r.voorlopig) { keuzes[0][1] = r.voorlopig.live ? "Live stand" : "Voorlopig"; keuzes.splice(1, 0, ["officieel","Officieel"]); }
   if (r.fair && alg) keuzes.push(["fair","Fairplay"]);
   if (!keuzes.length) return `<p class="stil bron">${r.toonStand ? "De stand verschijnt hier zodra de eerste matchen gespeeld zijn." : "Voor deze leeftijd maakt de bond bewust geen stand."}</p>
@@ -839,6 +839,13 @@ function standDeel(r){
   const gelijk = s => s.rijen.some((x, i) => i && x.op !== null && x.op === s.rijen[i - 1].op) ? " Bij evenveel punten en zeges beslist het doelpuntensaldo." : "";
   if (k === "doel") { t = tabel([["M","Matchen gespeeld"],["Voor","Doelpunten voor"],["Tegen","Doelpunten tegen"],["+/-","Doelpuntensaldo"]], [...alg.rijen].sort((a, b) => b.vo - a.vo).map(x => [{...x, p:null}, [n(x.m), n(x.vo), n(x.te), plus(x.ds)]]), r.cat); uitleg = "Gerangschikt op het aantal gemaakte doelpunten."; }
   else if (k === "fair") { t = tabel([["Fairplay","Fairplay in procent"]], [...alg.rijen].sort((a, b) => (b.fp ?? -1) - (a.fp ?? -1)).map(x => [{...x, p:null}, [x.fp === null ? "-" : x.fp + "%"]]), r.cat); uitleg = `Hoe hoger, hoe sportiever.${r.stand ? "" : " Voor deze leeftijd toont de bond bewust geen punten of scores."}`; }
+  else if (k === "meer") {                       // bij welke ploegen vallen er veel doelpunten? Telt de goals van beide ploegen samen
+    const g = scherm.meerN || 3, af = r.l.filter(m => m.hg !== null && !m.live);
+    const rijen = alg.rijen.map(x => { const l = af.filter(m => m.h.id === x.id || m.a.id === x.id), som = l.reduce((s, m) => s + m.hg + m.ag, 0), veel = l.filter(m => m.hg + m.ag >= g).length; return {id:x.id, c:x.c, n:x.n, m:l.length, veel, deel:l.length ? veel / l.length : -1, gem:l.length ? som / l.length : -1}; }).sort((a, b) => b.deel - a.deel || b.gem - a.gem || a.n.localeCompare(b.n));
+    t = `<div class="vormkeuze"><div role="group" aria-label="Aantal doelpunten">${[2, 3, 4, 5, 6].map(x => `<button class="chip" data-act="meern" data-w="${x}" aria-pressed="${x === g}" aria-label="${x} of meer doelpunten">${x}+</button>`).join("")}</div></div>` +
+      tabel([["M","Matchen gespeeld"],[`${g}+`,`Matchen met ${g} of meer doelpunten`],["Minder",`Matchen met minder dan ${g} doelpunten`],["Gem.","Gemiddeld aantal doelpunten per match"]], rijen.map(x => [x, [x.m, x.veel, x.m - x.veel, x.m ? x.gem.toFixed(1).replace(".", ",") : "-"]]), r.cat);
+    uitleg = `In hoeveel matchen van elke ploeg vielen er ${g} of meer doelpunten? De goals van beide ploegen samen tellen. Bovenaan staat de ploeg waar dat het vaakst gebeurt. Gem. is het gemiddelde aantal doelpunten per match. Berekend door de app uit de officiële uitslagen.`;
+  }
   else if (k === "vorm") {                       // wie haalde de meeste punten in zijn laatste 5, 10 of 15 matchen, eventueel enkel thuis of uit?
     const n = scherm.vormN || 5, kant = scherm.vormKant || "", af = r.l.filter(m => m.hg !== null && !m.live).sort(opMoment);
     const van = id => balans(af.filter(m => kant ? m[kant].id === id : m.h.id === id || m.a.id === id).slice(-n), id);
@@ -862,9 +869,9 @@ function standDeel(r){
   }
   const af = r.l.filter(m => m.hg !== null && !m.live), goals = af.reduce((s, m) => s + m.hg + m.ag, 0), groot = [...af].sort((a, b) => Math.abs(b.hg - b.ag) - Math.abs(a.hg - a.ag))[0];
   const c = (i, a, b) => `<div class="info">${ic(i)}<span>${a}</span><b>${b}</b></div>`;
-  const wat = k === "vorm" ? `Vorm, laatste ${scherm.vormN || 5}${scherm.vormKant ? scherm.vormKant === "h" ? " thuis" : " uit" : ""}` : {stand:!r.voorlopig ? "Stand" : r.voorlopig.live ? "Live stand" : "Voorlopige stand", officieel:"Officiële stand", thuis:"Stand thuismatchen", uit:"Stand uitmatchen"}[k] || keuzes.find(x => x[0] === k)[1];
-  standBeeld = {...tabelNu, kern:k === "doel" ? 1 : -1, wat, naam:r.naam, cat:r.cat, t:r.t};
-  return `<div class="filters" role="group" aria-label="Soort stand">${keuzes.map(([w, x]) => `<button class="chip" data-act="soort" data-w="${w}" aria-pressed="${w === k}">${x}</button>`).join("")}</div><main style="padding-bottom:0">${t}<p class="stil uitleg">${uitleg}</p><div class="kaart">${rij("deelstand","deel",`${wat.split(",")[0]} delen`)}</div>
+  const wat = k === "vorm" ? `Vorm, laatste ${scherm.vormN || 5}${scherm.vormKant ? scherm.vormKant === "h" ? " thuis" : " uit" : ""}` : {stand:!r.voorlopig ? "Stand" : r.voorlopig.live ? "Live stand" : "Voorlopige stand", officieel:"Officiële stand", meer:`Matchen met ${scherm.meerN || 3} of meer doelpunten`, thuis:"Stand thuismatchen", uit:"Stand uitmatchen"}[k] || keuzes.find(x => x[0] === k)[1];
+  standBeeld = {...tabelNu, kern:k === "doel" || k === "meer" ? 1 : -1, wat, naam:r.naam, cat:r.cat, t:r.t};
+  return `<div class="filters" role="group" aria-label="Soort stand">${keuzes.map(([w, x]) => `<button class="chip" data-act="soort" data-w="${w}" aria-pressed="${w === k}">${x}</button>`).join("")}</div><main style="padding-bottom:0">${t}<p class="stil uitleg">${uitleg}</p><div class="kaart">${rij("deelstand","deel",k === "meer" ? "Tabel delen" : `${wat.split(",")[0]} delen`)}</div>
     ${r.stand && af.length ? `<h2>Cijfers van de reeks</h2><div class="kaart">${c("kalender","Matchen gespeeld",`${af.length} van ${r.l.length}`)}${c("bal","Doelpunten",goals)}${c("grafiek","Gemiddeld per match",(goals / af.length).toFixed(1).replace(".", ","))}${groot.hg !== groot.ag ? `<button class="rijknop" data-act="wed" data-id="${esc(groot.id)}">${ic("beker")}<span>Grootste verschil: ${groot.hg}-${groot.ag}<small class="stil" style="display:block">${esc(groot.h.n)} tegen ${esc(groot.a.n)}</small></span>${ic("rechts")}</button>` : ""}</div>` : ""}</main>`;
 }
 function reeksScherm(id){
@@ -2056,7 +2063,7 @@ function standAlsBeeld(x){
   zet(x.naam, B / 2, 88, 60, op, 750, "center", B - 100); zet([x.wat, x.cat].filter(Boolean).join(", "), B / 2, 164, 38, op, 500, "center", B - 100);
   p.fillStyle = "#fff"; vak(40, TOP, B - 80, 78 + n * RIJ + 16, 40); p.fill();
   /* Kolommen van rechts naar links: de laatste is altijd het belangrijkste cijfer */
-  const vorm = x.koppen[0] === "Laatste vijf", breed = x.koppen.map(q => q === "Laatste vijf" ? 300 : q === "Fairplay" ? 170 : q === "+/-" || q === "Voor" || q === "Tegen" ? 96 : q === "Ptn" ? 88 : 66), rechts = []; let r0 = B - 76;
+  const vorm = x.koppen[0] === "Laatste vijf", breed = x.koppen.map(q => q === "Laatste vijf" ? 300 : q === "Fairplay" ? 170 : q === "Minder" ? 128 : q === "Gem." ? 100 : q.endsWith("+") ? 80 : q === "+/-" || q === "Voor" || q === "Tegen" ? 96 : q === "Ptn" ? 88 : 66), rechts = []; let r0 = B - 76;
   for (let i = breed.length - 1; i >= 0; i--) { rechts[i] = r0; r0 -= breed[i]; }
   zet("Ploeg", 178, TOP + 46, 28, zacht, 600, "left", 300); x.koppen.forEach((q, i) => zet(q, rechts[i], TOP + 46, 28, zacht, 600, "right", breed[i] - 8));
   x.rijen.forEach(([t, cijfers], i) => {
@@ -2230,6 +2237,7 @@ const acties = {
   standfav(b){ const f = standGroepen().find(x => x.w === b.dataset.w); if (f) return kiesStand(f.w, (f.l.find(x => x.id === standBij[f.w]) || f.l.find(x => x.id === inst.stand) || f.l[0]).id); },
   standcat(b){ const {fav} = standNu(), x = fav?.l.find(y => y.cat === b.dataset.w); if (x) return kiesStand(fav.w, x.id); },
   standreeks(b){ return kiesStand(standNu().fav.w, b.dataset.w); },
+  meern(b){ scherm.meerN = +b.dataset.w; return tekenRijen(); },
   vormn(b){ scherm.vormN = +b.dataset.w; return tekenRijen(); },
   vormkant(b){ scherm.vormKant = b.dataset.w; return tekenRijen(); },
   soort(b){ scherm.soort = b.dataset.w; return tekenRijen(); },
