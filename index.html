@@ -310,6 +310,21 @@ nav .plus .ic{width:28px;height:28px}
 .compknop b{font-weight:600}
 .opuur>small{display:block;padding:9px 16px 0 48px;color:var(--zacht);font-size:.8rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.opuur+.opuur,.regel+.opuur,.opuur+.regel{border-top:1px solid var(--rand)}.opuur .wed>button:last-child{padding-top:4px}
 .sorteerrij{text-align:right;padding:0 16px}
+.schema{--w:226px;overflow-x:auto;padding:0 14px 6px;-webkit-overflow-scrolling:touch}
+.schemakop{display:flex;width:calc(var(--n)*var(--w))}.schemakop h2{width:var(--w);padding:10px 24px 8px 0;flex:none}
+.boom{width:max-content;padding:8px 0;border-top:1px solid var(--rand)}
+.tak{display:flex;align-items:center;justify-content:flex-end;width:calc(var(--n)*var(--w))}
+.kinderen{flex:1;min-width:0}.kind{display:flex;align-items:center;position:relative}
+.kind>i{flex:1;height:2px;background:var(--punt)}
+.kind:not(:only-child)::after{content:"";position:absolute;right:0;width:2px;background:var(--punt)}
+.kind:first-child::after{top:50%;bottom:0}.kind:last-child::after{top:0;bottom:50%}
+.partij{position:relative;flex:none;width:202px;margin:5px 12px 5px 12px;padding:7px 10px 8px;border:1px solid var(--rand);border-radius:12px;background:var(--kaart);text-align:left;font-size:.84rem}
+.kind .partij::after{content:"";position:absolute;right:-13px;width:12px;top:calc(50% - 1px);height:2px;background:var(--punt)}
+.partij.na::before{content:"";position:absolute;left:-13px;width:12px;top:calc(50% - 1px);height:2px;background:var(--punt)}
+.partij>small{display:block;color:var(--zacht);font-size:.74rem;margin-bottom:3px}
+.partij>span{display:flex;align-items:center;gap:7px;min-height:25px}.partij>span>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.partij .embleem{width:19px;height:19px;flex:none}.partij b{font-weight:500;white-space:nowrap}.partij .wint,.partij .wint b{font-weight:700}
+.partij .mijn>span{color:var(--groen);font-weight:700}
 .weeksom{text-align:center;font-size:.9rem;padding:0 14px 4px}
 .teamrij.ordenrij{margin-left:0;gap:12px;min-height:58px}.ordenrij:last-child{border-bottom:0}.ordenrij>span{flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.2}
 .ordenrij .rond{color:var(--groen)}.ordenrij .rond+.rond{margin-left:-8px}.ordenrij .rond:disabled{opacity:.25}
@@ -767,6 +782,54 @@ function reeksScherm(id){
   return lichteKop(naam, r?.cat, `<button class="rond" data-act="terug" aria-label="Terug">${ic("links")}</button>`, reeksSter(id, naam)) +
     reeksInhoud(id);
 }
+/* Bekerschema. De bond geeft geen rondes door: we leiden ze af uit wie na een wedstrijd nog verder speelt.
+   Klopt dat ergens niet (groepen, heen en terug), dan geeft dit null en toont de app geen schema. */
+function bekerSchema(l){
+  const w = [...l].filter(m => isNr(m.h.id) && isNr(m.a.id) && m.st !== "Afgelast").sort(opMoment).map(m => ({m, van:[], naar:null, r:0})), laatste = new Map();
+  const wint = m => { if (m.hg === null || m.live) return null; const [x, y] = m.hg !== m.ag ? [m.hg, m.ag] : m.pen ? m.pen.split("-").map(Number) : [0, 0]; return x > y ? m.h.id : x < y ? m.a.id : null; };
+  for (const k of w) for (const t of [k.m.h.id, k.m.a.id]) {
+    const v = laatste.get(t); laatste.set(t, k); if (!v) continue;
+    const win = wint(v.m); if (v.naar || win && win !== t) return null;             // verliezer speelt toch verder, of allebei: dit is geen knock-out
+    v.naar = k; v.win = t; k.van.push(v);
+  }
+  if (w.length < 2 || !w.some(k => k.naar)) return null;
+  for (const k of w) k.win ||= wint(k.m);
+  /* Van achter naar voren nummeren: zo komen ploegen die een ronde vrij waren vanzelf juist te staan */
+  const TOP = 100, per = new Map(), midden = r => { const d = per.get(r); return d && +dag([...d].sort()[d.length >> 1]); };
+  const zet = (k, r) => { k.r = r; per.set(r, [...(per.get(r) || []), k.m.d]); k.van.forEach(v => zet(v, r - 1)); };
+  for (const k of w.filter(k => !k.naar).reverse()) {
+    let r = TOP; const d = +dag(k.m.d);
+    while (per.size && midden(r - 1) && Math.abs(d - midden(r - 1)) < Math.abs(d - midden(r))) r--;
+    zet(k, r);
+  }
+  const min = Math.min(...w.map(k => k.r)), ploegen = new Set(w.flatMap(k => [k.m.h.id, k.m.a.id])), rondes = [];
+  for (let r = min; r <= TOP; r++) {
+    const x = w.filter(k => k.r === r); x.forEach(k => k.r = r - min);
+    const naam = ploegen.size === 2 * x.length && {1:"Finale", 2:"Halve finales", 4:"Kwartfinales", 8:"Achtste finales", 16:"1/16 finales"}[x.length];
+    rondes.push({naam:naam || `Ronde ${r - min + 1}`, l:x});
+    for (const k of x) for (const t of [k.m.h.id, k.m.a.id]) if (k.win ? k.win !== t : k.m.hg !== null || k.m.st === "Forfait") ploegen.delete(t);
+  }
+  return rondes;
+}
+const schemas = new Map();                    // per beker één keer berekend, tot er nieuwe gegevens zijn
+function schemaVan(id){
+  const r = reeksen[id]; if (!r || !String(id).startsWith("CUP_")) return null;
+  if (schemas.get(id)?.t !== r.t) schemas.set(id, {t:r.t, x:bekerSchema(r.l)});
+  return schemas.get(id).x;
+}
+let schemaPlek = {};                           // hoe ver je opzij geschoven was
+addEventListener("scroll", ev => { if (ev.target.classList?.contains("schema")) schemaPlek = {k:`${scherm.reeks}|${scherm.ronde}`, x:ev.target.scrollLeft}; }, {capture:true, passive:true});
+function schemaDeel(id){
+  const R = schemaVan(id), start = Math.min(R.length - 1, scherm.ronde ?? Math.max(0, R.length - 3)), mijn = t => favs.clubs.includes(t.c) || isFavTeam(t.id);
+  const ploeg = (k, t, i) => { const s = k.m.hg !== null ? [k.m.hg, k.m.ag] : null, pen = k.m.pen ? k.m.pen.split("-")[i] : "";      // geen score gepubliceerd: dan duiden we ook geen winnaar aan
+    return `<span class="${s && k.win === t.id ? "wint" : ""}${mijn(t) ? " mijn" : ""}">${embleem(t.c)}<span>${esc(t.n)}</span><b>${s ? s[i] : ""}${pen ? `<small> (${pen})</small>` : ""}</b></span>`; };
+  const tak = k => { const van = k.van.filter(v => v.r >= start).sort((a, b) => [k.m.h.id, k.m.a.id].indexOf(a.win) - [k.m.h.id, k.m.a.id].indexOf(b.win));
+    return `<div class="tak" style="--n:${k.r - start + 1}">${van.length ? `<div class="kinderen">${van.map(v => `<div class="kind">${tak(v)}<i></i></div>`).join("")}</div>` : ""}<button class="partij${van.length ? " na" : ""}" data-act="wed" data-id="${esc(k.m.id)}"><small>${esc(datum(k.m.d, {weekday:"short", day:"numeric", month:"short"}))}, ${esc(k.m.u)}${k.m.st ? ` · ${esc(k.m.st)}` : ""}</small>${ploeg(k, k.m.h, 0)}${ploeg(k, k.m.a, 1)}</button></div>`; };
+  const heeft = k => mijn(k.m.h) || mijn(k.m.a) || k.van.some(heeft), top = R.flatMap(x => x.l).filter(k => !k.naar && k.r >= start).sort((a, b) => heeft(b) - heeft(a) || b.r - a.r || opMoment(a.m, b.m));
+  return `<div class="filters" role="group" aria-label="Vanaf ronde">${R.map((x, i) => `<button class="chip" data-act="ronde" data-w="${i}" aria-pressed="${i === start}">${x.naam}</button>`).join("")}</div>
+    <div class="schema" role="region" aria-label="Bekerschema" tabindex="0"><div class="schemakop" style="--n:${R.length - start}">${R.slice(start).map(x => `<h2>${x.naam}</h2>`).join("")}</div>${top.map(k => `<div class="boom">${tak(k)}</div>`).join("")}</div>
+    <p class="stil bron">Schuif opzij voor de volgende ronde. De bond geeft geen rondes door: dit schema is afgeleid uit de kalender. Nieuwe wedstrijden verschijnen zodra de bond ze publiceert.</p>`;
+}
 /* Wedstrijden van een reeks per speelweek (maandag tot zondag). De bond geeft geen nummer van de speeldag, dus tonen we de echte datums. */
 function perWeek(l, leeg){
   if (!l.length) return `<p class="leeg">${leeg}</p>`;
@@ -782,14 +845,14 @@ function weekSom(l){
   return g.length ? `<p class="stil weeksom">${g.length} ${g.length === 1 ? "uitslag" : "uitslagen"}, ${n} ${n === 1 ? "goal" : "goals"}${g.length > 1 ? `, gemiddeld ${c(n / g.length)} per match` : ""}</p>` : "";
 }
 function reeksInhoud(id, fav){
-  const r = reeksen[id], oefen = isOefen(id), d = oefen && scherm.reeksdeel === "stand" ? "programma" : scherm.reeksdeel || "stand", laden = reeksBezig.has(id), fout = reeksFout.has(id);
+  const r = reeksen[id], oefen = isOefen(id), schema = schemaVan(id), basis = scherm.reeksdeel || "stand", d = oefen && basis === "stand" ? "programma" : schema && basis === "stand" ? "schema" : !schema && basis === "ploegen" ? "stand" : basis, laden = reeksBezig.has(id), fout = reeksFout.has(id);
   const uur = r ? new Intl.DateTimeFormat("nl-BE", {day:"numeric", month:"short", hour:"2-digit", minute:"2-digit"}).format(r.t) : "";
   const nu = vandaag(), straks = r?.l.filter(m => m.d >= nu) || [], voorbij = (r?.l.filter(m => m.d < nu) || []).sort((a, b) => b.d.localeCompare(a.d) || a.u.localeCompare(b.u));
   const knop = (w, t) => `<button data-act="reeksdeel" data-w="${w}" aria-pressed="${d === w}">${t}</button>`;
-  return `<main style="padding-bottom:0"><div class="keuze${oefen ? " twee" : ""}" role="group" aria-label="Wat tonen">${oefen ? "" : knop("stand", r && !r.toonStand && !r.fair ? "Ploegen" : "Stand")}${knop("uitslagen", "Uitslagen")}${knop("programma", "Programma")}</div></main>` +
+  return `<main style="padding-bottom:0"><div class="keuze${oefen ? " twee" : schema ? " vier" : ""}" role="group" aria-label="Wat tonen">${schema ? knop("schema", "Schema") : oefen ? "" : knop("stand", r && !r.toonStand && !r.fair ? "Ploegen" : "Stand")}${knop("uitslagen", "Uitslagen")}${knop("programma", "Programma")}${schema ? knop("ploegen", "Ploegen") : ""}</div></main>` +
     (oefen ? `<p class="stil bron" style="padding-top:0">Alle vriendschappelijke matchen van deze leeftijd in heel het land.</p>` : "") +
     (!r ? `<p class="leeg">${laden ? "Even geduld, de reeks komt binnen" : fout ? "De reeks ophalen is niet gelukt" : ""}</p>`
-      : d === "stand" ? (mijnIn(r, fav).length > 1 ? standDeel(r) + standVan(r, fav) : standVan(r, fav) + standDeel(r)) : d === "uitslagen" ? perWeek(voorbij, "Nog niets gespeeld") : perWeek(straks, "Geen wedstrijden meer gepland")) + (r && d !== "stand" ? geenScore(r.l) : "") +
+      : d === "schema" ? schemaDeel(id) : d === "stand" || d === "ploegen" ? (mijnIn(r, fav).length > 1 ? standDeel(r) + standVan(r, fav) : standVan(r, fav) + standDeel(r)) : d === "uitslagen" ? perWeek(voorbij, "Nog niets gespeeld") : perWeek(straks, "Geen wedstrijden meer gepland")) + (r && d !== "stand" && d !== "ploegen" ? geenScore(r.l) : "") +
     `<p class="stil bron">${laden ? "Gegevens worden opgehaald…" : fout ? `Ophalen is niet gelukt. ${uur ? `Je ziet de gegevens van ${uur}.` : foutTekst()}` : uur ? `Bron: Voetbal Vlaanderen / KBVB, opgehaald ${uur}.` : ""} <button class="link" data-act="ververs">Vernieuwen</button></p>`;
 }
 /* Reeksen en seizoenscijfers van één ploeg */
@@ -961,7 +1024,7 @@ function wedScherm(m){
     ${blad === "vgl" ? `<main>${vgl}</main>` : ""}${blad === "stand" ? standDeel(reeksen[m.ri]) : ""}${blad === "onderling" ? kantRij([["","Alle matchen"],["1","Thuisploeg thuis, bezoekers uit"]]) + blok("Tegen elkaar", onderling) + laatste(m.h, "h") + laatste(m.a, "a") : ""}${blad === "stand" || blad === "vgl" ? "" : geenScore([m])}`;
 }
 /* Onthoudt per scherm het tabblad en de plaats op het scherm, zodat "terug" je brengt waar je was */
-const PLEK = ["tab","blad","kant","alles","reeksdeel","week","soort","clubdeel"];
+const PLEK = ["tab","blad","kant","alles","reeksdeel","week","ronde","soort","clubdeel"];
 let laatsteKnop = null;
 history.scrollRestoration = "manual";
 const gelijke = d => [...document.querySelectorAll("#app [data-act]")].filter(x => x.dataset.act === d.act && x.dataset.id === d.id);
@@ -978,7 +1041,7 @@ function naarPlek(p){
 function stap(naar, extra){                   // nieuw scherm, met werkende terugknop
   bewaarPlek();
   Object.assign(scherm, {id:null, wed:null, ploeg:null, club:null, reeks:null, zoek:null, eigen:null}, naar);
-  Object.assign(scherm, {blad:"", kant:"", week:"", alles:new Set()}, extra);
+  Object.assign(scherm, {blad:"", kant:"", week:"", ronde:null, alles:new Set()}, extra);
   history.pushState(naar, "");
   const id = scherm.wed || huidig()?.off;
   if (id) haalPlek(id).then(hertekenen).catch(console.warn);
@@ -1188,7 +1251,7 @@ function weekNr(s){                          // ISO-week: de donderdag bepaalt h
 }
 const seizoenVan = s => dag(s).getFullYear() - (dag(s).getMonth() < 6 ? 1 : 0);   // seizoen start op 1 juli
 
-let scherm = {tab:"agenda", id:null, wed:null, ploeg:null, club:null, reeks:null, zoek:null, eigen:null, blad:"", kant:"", week:"", alles:new Set(), comp:new Set(), fav:"tijdlijn", dicht:new Set(), deel:"komend", wie:"alles", dag:vandaag(), maand:false}, tekenNr = 0;
+let scherm = {tab:"agenda", id:null, wed:null, ploeg:null, club:null, reeks:null, zoek:null, eigen:null, blad:"", kant:"", week:"", ronde:null, alles:new Set(), comp:new Set(), fav:"tijdlijn", dicht:new Set(), deel:"komend", wie:"alles", dag:vandaag(), maand:false}, tekenNr = 0;
 const huidig = () => events.find(e => e.id === scherm.id);
 const gespeeld = g => g.wij !== null;
 const titel = e => e.type === "tornooi" ? e.titel : (e.thuis ? "Thuis tegen " : "Uit bij ") + e.titel;
@@ -1395,6 +1458,7 @@ async function teken(naarBoven){
     if (aan && o?.[1] !== aan.dataset.w) { const a = aan.getBoundingClientRect(), b = x.getBoundingClientRect(); if (a.left < b.left || a.right > b.right) x.scrollLeft += a.left - b.left - 60; }
   }
   meetKop();
+  if ($(".schema") && schemaPlek.k === `${scherm.reeks}|${scherm.ronde}`) $(".schema").scrollLeft = schemaPlek.x;
   document.querySelectorAll("nav [data-tab]").forEach(b => b.dataset.tab === scherm.tab ? b.setAttribute("aria-current","page") : b.removeAttribute("aria-current"));
   $("nav .plus").hidden = !["agenda","favorieten"].includes(scherm.tab);
   const nieuwTel = nieuwsLijst().length, tab = $("nav [data-tab=agenda]"); tab.classList.toggle("bol", nieuwTel > 0); nieuwTel ? tab.setAttribute("aria-description", "Er is nieuws") : tab.removeAttribute("aria-description");
@@ -1451,7 +1515,7 @@ async function veegNaar(n, y){
 let zijveeg = null;
 addEventListener("touchstart", ev => {
   const t = ev.touches[0], kan = ev.touches.length === 1 && db && !$("dialog[open]") && t.clientX > 28 && t.clientX < innerWidth - 28      // de rand is voor het terugvegen van de iPhone zelf
-    && ev.target.closest?.("#app") && !ev.target.closest(".kop,.filters,.fotos,input,textarea,select");
+    && ev.target.closest?.("#app") && !ev.target.closest(".kop,.filters,.fotos,.schema,input,textarea,select");
   zijveeg = kan ? {x:t.clientX, y:t.clientY, t:Date.now()} : null;
 }, {passive:true});
 addEventListener("touchend", ev => {
@@ -1885,7 +1949,7 @@ const acties = {
   wed(b){ const e = events.find(x => x.off === b.dataset.id); return e ? open(e.id) : stap({wed:b.dataset.id}); },
   club(b){ return stap({club:b.dataset.id}, {clubdeel:"wedstrijden"}); },
   clubdeel(b){ scherm.clubdeel = b.dataset.w; if (b.dataset.w === "info") laadInfo(scherm.club); teken(); },
-  reeks(b){ return stap({reeks:b.dataset.id}, {reeksdeel:"stand", week:"", soort:""}); },
+  reeks(b){ return stap({reeks:b.dataset.id}, {reeksdeel:"stand", week:"", ronde:null, soort:""}); },
   async icoonlink(b){
     const url = new URL(b.dataset.id === "1797" ? "icoon/1797/" : "?icoon=" + b.dataset.id, location.origin + location.pathname).href;
     try { await navigator.clipboard.writeText(url); meld("Link gekopieerd, plak hem in Safari"); } catch { prompt("Kopieer deze link", url); }
@@ -1925,6 +1989,7 @@ const acties = {
   },
   reeksdeel(b){ scherm.reeksdeel = b.dataset.w; scherm.week = ""; teken(); },
   async sorteer(){ inst = {...inst, sorteer:opUurAan() ? "" : "uur"}; await metaPut("inst", inst); await teken(); meld(opUurAan() ? "Wedstrijden staan op uur" : "Wedstrijden staan per reeks"); },
+  ronde(b){ scherm.ronde = +b.dataset.w; return teken(); },
   week(b){ scherm.week = b.dataset.w; return teken(); },
   standfav(b){ const f = standGroepen().find(x => x.w === b.dataset.w); if (f) return kiesStand(f.w, (f.l.find(x => x.id === standBij[f.w]) || f.l.find(x => x.id === inst.stand) || f.l[0]).id); },
   standcat(b){ const {fav} = standNu(), x = fav?.l.find(y => y.cat === b.dataset.w); if (x) return kiesStand(fav.w, x.id); },
