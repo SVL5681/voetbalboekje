@@ -1,8 +1,8 @@
 // Haalt de nieuwste versie op als er internet is, en anders de bewaarde versie.
-const CACHE = "voetbalboekje-v19";
+const CACHE = "voetbalboekje-v20";
 const BESTANDEN = ["./", "clubs.js", "competities.js", "manifest.webmanifest", "icoon-180.png", "icoon-192.png", "icoon-512.png"];
 self.addEventListener("install", e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(BESTANDEN)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(BESTANDEN.map(b => new Request(b, {cache:"reload"})))).then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", e => {
   e.waitUntil(caches.keys()

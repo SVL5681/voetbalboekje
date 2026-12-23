@@ -326,6 +326,8 @@ fieldset input:focus-visible+span{outline:3px solid var(--focus);outline-offset:
 #fotodlg .chips{justify-content:space-between;padding:14px 0 0}
 #melding{position:fixed;left:50%;translate:-50% 0;bottom:calc(96px + env(safe-area-inset-bottom));background:var(--inkt);color:var(--kaart);border-radius:22px;padding:11px 20px;z-index:5;width:max-content;max-width:90vw}
 #melding:empty{display:none}
+#nieuweversie{position:fixed;left:14px;bottom:calc(100px + env(safe-area-inset-bottom));z-index:4;min-height:46px;padding:0 18px;border:0;border-radius:23px;background:var(--inkt);color:var(--kaart);box-shadow:0 3px 14px #0004}
+#nieuweversie[hidden]{display:none}#nieuweversie b{margin-left:8px;text-decoration:underline;text-underline-offset:3px}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -342,6 +344,7 @@ fieldset input:focus-visible+span{outline:3px solid var(--focus);outline-offset:
   <button class="plus" data-act="nieuw" aria-label="Wedstrijd of tornooi toevoegen"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.500v15M4.500 12h15"/></svg></button>
 </nav>
 <div id="trek" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.500-5.800"/><path d="M20 3v4.500h-4.500"/></svg></div>
+<button id="nieuweversie" data-act="bijwerken" hidden>Nieuwe versie klaar <b>Bijwerken</b></button>
 <div id="melding" role="status"></div>
 <dialog id="formdlg" aria-labelledby="formtitel"></dialog>
 <dialog id="kiesdlg" aria-label="Ploeg kiezen"></dialog>
@@ -1213,7 +1216,7 @@ function agenda(){
     ${tip()}${gevondenKaart()}${leeftijdRij()}${s >= nu ? volgendeKaart(s) : ""}${s === nu && !scherm.maand ? nieuwsBlok() : ""}<h2>${langeDatum(s)}</h2>
     <div class="lijst">${dagInhoud(vanDag, msDag, volgend) || `<p class="leeg">Geen voetbal op deze dag</p>`}</div>
     ${geenFavs() && !events.length ? `<main style="padding:16px 14px 0">${welkom()}</main>` : ""}
-    <h2>Alle wedstrijden</h2><main style="padding-bottom:0">${zoekKnop}<div class="keuze twee" role="group" aria-label="Wanneer"><button data-act="periode" data-w="komend" aria-pressed="${!terug}">Komend (${alleN - voorbijN})</button><button data-act="periode" data-w="voorbij" aria-pressed="${terug}">Voorbij (${voorbijN})</button></div></main>
+    <h2 id="allewed">Alle wedstrijden</h2><main style="padding-bottom:0">${zoekKnop}<div class="keuze twee" role="group" aria-label="Wanneer"><button data-act="periode" data-w="komend" aria-pressed="${!terug}">Komend (${alleN - voorbijN})</button><button data-act="periode" data-w="voorbij" aria-pressed="${terug}">Voorbij (${voorbijN})</button></div></main>
     ${metFav ? `<div class="filters" role="group" aria-label="Van wie"><button class="chip" data-act="wie" data-w="alles" aria-pressed="${scherm.wie !== "eigen"}">Alles</button><button class="chip" data-act="wie" data-w="eigen" aria-pressed="${scherm.wie === "eigen"}">Zelf toegevoegd</button></div>` : ""}
     ${lijst || `<p class="leeg">${bezig ? "Even geduld, de kalender komt binnen" : terug ? "Nog niets gespeeld" : "Niets gepland"}</p>`}${geenScore(ms)}${nodig().length || favs.reeksen.length ? bijgewerkt() : ""}`;
 }
@@ -1376,6 +1379,36 @@ addEventListener("touchend", ev => {
   const t = ev.changedTouches[0], dx = t.clientX - veeg[0], dy = t.clientY - veeg[1]; veeg = null;
   if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) blader(dx < 0 ? 1 : -1);
 }, {passive:true});
+
+/* Opzij vegen over de inhoud = volgende dag in de agenda, of het volgende tabblad. Tikken blijft altijd ook werken. */
+function veegDoel(y){
+  if (!scherm.id && !scherm.wed && !scherm.ploeg && !scherm.club && !scherm.reeks && !scherm.zoek && !scherm.eigen && scherm.tab === "agenda") {
+    const k = $("#allewed"); if (!k || y < k.getBoundingClientRect().top) return "dag";      // eronder staat de lange lijst: daar wissel je Komend en Voorbij
+  }
+  return [...document.querySelectorAll("#app .keuze")].find(x => ["Wat tonen","Wanneer"].includes(x.getAttribute("aria-label"))) || null;
+}
+async function veegNaar(n, y){
+  const doel = veegDoel(y); if (!doel) return;
+  if (doel === "dag") { scherm.dag = plusDagen(scherm.dag, n); await teken(); }
+  else { const l = [...doel.children], b = l[l.findIndex(x => x.getAttribute("aria-pressed") === "true") + n]; if (!b) return; b.click(); await new Promise(k => setTimeout(k)); }
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  for (const x of $("#app").children) {
+    if (doel === "dag" && x.id === "allewed") break;
+    if (!x.matches("header,.filters") && !x.querySelector(".keuze") && x.getBoundingClientRect().top < innerHeight) x.animate?.([{transform:`translateX(${n * 40}px)`, opacity:.2}, {transform:"none", opacity:1}], {duration:180, easing:"ease-out"});
+  }
+}
+let zijveeg = null;
+addEventListener("touchstart", ev => {
+  const t = ev.touches[0], kan = ev.touches.length === 1 && db && !$("dialog[open]") && t.clientX > 28 && t.clientX < innerWidth - 28      // de rand is voor het terugvegen van de iPhone zelf
+    && ev.target.closest?.("#app") && !ev.target.closest(".kop,.filters,.fotos,input,textarea,select");
+  zijveeg = kan ? {x:t.clientX, y:t.clientY, t:Date.now()} : null;
+}, {passive:true});
+addEventListener("touchend", ev => {
+  const s = zijveeg; zijveeg = null; if (!s || ev.touches.length) return;
+  const t = ev.changedTouches[0], dx = t.clientX - s.x, dy = t.clientY - s.y;
+  if (Math.abs(dx) > 60 && Math.abs(dx) > 2 * Math.abs(dy) && Date.now() - s.t < 700) veegNaar(dx < 0 ? 1 : -1, s.y);
+}, {passive:true});
+addEventListener("touchcancel", () => zijveeg = null, {passive:true});
 
 /* Naar beneden trekken = vernieuwen. Enkel als app op het beginscherm: in een gewone browser zit dat al ingebouwd. */
 const TREK = 70; let trek = null, laatsteTrek = 0;
@@ -1764,7 +1797,11 @@ $("#backupkies").addEventListener("change", async ev => {
 const acties = {
   tab(b){ Object.assign(scherm, {orden:false, tab:b.dataset.tab, id:null, wed:null, ploeg:null, club:null, reeks:null, zoek:null, eigen:null}); history.replaceState(null, ""); laadZicht(); teken(true); },
   open(b){ open(b.dataset.id); },
-  dag(b){ scherm.dag = b.dataset.dag; teken(); },
+  dag(b){
+    scherm.dag = b.dataset.dag; teken();
+    if (!inst.veegtip && matchMedia("(pointer:coarse)").matches) { inst = {...inst, veegtip:true}; metaPut("inst", inst).catch(console.warn); meld("Tip: veeg opzij voor de volgende dag"); }
+  },
+  bijwerken(){ location.reload(); },
   blader(b){ return blader(+b.dataset.d); },
   vandaag(){ scherm.dag = vandaag(); teken(); },
   maand(){ scherm.maand = !scherm.maand; teken(); },
@@ -1968,7 +2005,14 @@ addEventListener("click", async ev => {
 });
 
 /* ---------- Start ---------- */
-if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(console.error);
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+  /* Een nieuwe versie meldt zich zelf, je hoeft de app niet meer af te sluiten. Herladen doen we nooit ongevraagd. */
+  const had = !!navigator.serviceWorker.controller; let gekeken = Date.now();
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (had) $("#nieuweversie").hidden = false; });
+  navigator.serviceWorker.register("sw.js").then(reg => document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && Date.now() - gekeken > 6e5) { gekeken = Date.now(); reg.update().catch(() => {}); }
+  })).catch(console.error);
+}
 async function laad(){
   ruw = await vraag(lees("events").getAll());
   inst = {...inst, ...await vraag(lees("meta").get("inst"))};
