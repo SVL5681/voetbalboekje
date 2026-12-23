@@ -283,7 +283,14 @@ button.reeks .ic{width:16px;height:16px}
 .dagblok{content-visibility:auto;contain-intrinsic-size:auto 150px}
 .vol .dagblok{content-visibility:visible}
 /* De datum blijft bovenaan staan zolang je door die dag scrolt */
-.dagblok>h2{position:sticky;top:calc(env(safe-area-inset-top) - 13px);z-index:2;background:var(--grond)}
+html{scroll-padding-top:var(--kop,0px)}
+/* De bovenkant staat vast. Niet in de maandweergave of met de iPhone gekanteld: dan zou ze te veel van het scherm innemen. */
+#app>header{position:sticky;top:0;z-index:3}
+#app>header.licht{background:var(--grond)}
+.gescrold #app>header.licht{box-shadow:0 1px 0 var(--rand),0 4px 10px #0000000d}
+#app>header:has(.maand){position:relative}
+@media (max-height:480px){#app>header.kop{position:relative}}
+.dagblok>h2{position:sticky;top:calc(var(--kop,env(safe-area-inset-top)) - 13px);z-index:2;background:var(--grond)}
 .dagblok>h2::before{content:"";position:absolute;inset:auto 0 100%;height:env(safe-area-inset-top);background:inherit}
 #boven{position:fixed;left:14px;bottom:calc(98px + env(safe-area-inset-bottom));z-index:3;width:48px;height:48px;border-radius:50%;border:1px solid var(--rand);background:var(--kaart);color:var(--groen);display:grid;place-items:center;box-shadow:0 3px 14px #0003}
 #boven[hidden],#nieuweversie:not([hidden])~#boven{display:none}
@@ -1387,6 +1394,7 @@ async function teken(naarBoven){
     const o = was.get(k); if (o) x.scrollLeft = o[0];
     if (aan && o?.[1] !== aan.dataset.w) { const a = aan.getBoundingClientRect(), b = x.getBoundingClientRect(); if (a.left < b.left || a.right > b.right) x.scrollLeft += a.left - b.left - 60; }
   }
+  meetKop();
   document.querySelectorAll("nav [data-tab]").forEach(b => b.dataset.tab === scherm.tab ? b.setAttribute("aria-current","page") : b.removeAttribute("aria-current"));
   $("nav .plus").hidden = !["agenda","favorieten"].includes(scherm.tab);
   const nieuwTel = nieuwsLijst().length, tab = $("nav [data-tab=agenda]"); tab.classList.toggle("bol", nieuwTel > 0); nieuwTel ? tab.setAttribute("aria-description", "Er is nieuws") : tab.removeAttribute("aria-description");
@@ -1399,7 +1407,7 @@ function blader(n){
   const s = scherm.dag;
   if (scherm.maand) { const d = dag(s.slice(0, 7) + "-01"); d.setMonth(d.getMonth() + n); scherm.dag = iso(d); }
   else scherm.dag = plusDagen(s, 7 * n);
-  return teken();
+  return tekenDag();
 }
 /* Vegen over de groene kop = vorige of volgende week */
 let veeg = null;
@@ -1410,9 +1418,18 @@ addEventListener("touchend", ev => {
   if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) blader(dx < 0 ? 1 : -1);
 }, {passive:true});
 
+/* De datums plakken net onder de vaste bovenkant, dus we meten hoe hoog die is */
+function meetKop(){
+  const k = $("#app>header"), vast = k && getComputedStyle(k).position === "sticky", st = document.documentElement.style;
+  vast ? st.setProperty("--kop", k.offsetHeight + (k.classList.contains("kop") ? 5 : 0) + "px") : st.removeProperty("--kop");
+}
+addEventListener("resize", meetKop);
+/* Een andere dag kiezen terwijl je naar beneden gescrold bent: naar boven, want daar staat die dag */
+const tekenDag = () => teken(scrollY > 5);
+
 /* Knop om terug naar boven te gaan, enkel als je ver naar beneden zit */
 let bovenTik = 0;
-addEventListener("scroll", () => { bovenTik ||= requestAnimationFrame(() => { bovenTik = 0; const weg = scrollY < 900; if ($("#boven").hidden !== weg) $("#boven").hidden = weg; }); }, {passive:true});
+addEventListener("scroll", () => { bovenTik ||= requestAnimationFrame(() => { bovenTik = 0; document.documentElement.classList.toggle("gescrold", scrollY > 4); const weg = scrollY < 900; if ($("#boven").hidden !== weg) $("#boven").hidden = weg; }); }, {passive:true});
 
 /* Opzij vegen over de inhoud = volgende dag in de agenda, of het volgende tabblad. Tikken blijft altijd ook werken. */
 function veegDoel(y){
@@ -1835,13 +1852,13 @@ const acties = {
     Object.assign(scherm, {orden:false, tab:b.dataset.tab, id:null, wed:null, ploeg:null, club:null, reeks:null, zoek:null, eigen:null}); history.replaceState(null, ""); laadZicht(); teken(true); },
   open(b){ open(b.dataset.id); },
   dag(b){
-    scherm.dag = b.dataset.dag; teken();
+    scherm.dag = b.dataset.dag; tekenDag();
     if (!inst.veegtip && matchMedia("(pointer:coarse)").matches) { inst = {...inst, veegtip:true}; metaPut("inst", inst).catch(console.warn); meld("Tip: veeg opzij voor de volgende dag"); }
   },
   bijwerken(){ location.reload(); },
   blader(b){ return blader(+b.dataset.d); },
-  vandaag(){ scherm.dag = vandaag(); teken(); },
-  maand(){ scherm.maand = !scherm.maand; teken(); },
+  vandaag(){ scherm.dag = vandaag(); tekenDag(); },
+  maand(){ scherm.maand = !scherm.maand; tekenDag(); },
   vooraf(b){
     const f = b.closest("form").elements;
     if (!f.uur.value) return f.uur.focus();
