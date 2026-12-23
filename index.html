@@ -727,12 +727,23 @@ async function haalReeks(id, oud){
 }
 /* "FRN_" bundelt alle vriendschappelijke matchen van één leeftijd in heel het land */
 const isOefen = id => String(id).startsWith("FRN_"), reeksNaam = (id, n) => isOefen(id) && !/vriend/i.test(n) ? n + " vriendschappelijk" : String(n);
+/* De bond laat ploegen met evenveel punten en zeges een plaats delen. Wij geven elke ploeg een eigen plaats:
+   daarna telt het doelpuntensaldo, dan de gemaakte doelpunten, dan het alfabet. "op" bewaart de plaats van de bond. */
+const opSaldo = (a, b) => (b.ds ?? 0) - (a.ds ?? 0) || (b.vo ?? 0) - (a.vo ?? 0) || a.n.localeCompare(b.n, "nl");
+function eigenPlaatsen(r){
+  for (const {rijen} of r.standen || []) {
+    for (const x of rijen) if (x.op === undefined) x.op = x.p;
+    if (!rijen.length || rijen.some(x => x.op === null)) continue;
+    rijen.sort((a, b) => a.op - b.op || opSaldo(a, b)).forEach((x, i) => { x.p = i + 1; });
+  }
+  return r;
+}
 async function laadReeks(id, dwing){
   if (!isReeks(id) || reeksBezig.has(id)) return;
-  if (!reeksen[id]) { const k = await vraag(lees("meta").get("reeks:" + id)); if (k) { reeksen[id] = k; hertekenen(); } }
+  if (!reeksen[id]) { const k = await vraag(lees("meta").get("reeks:" + id)); if (k) { reeksen[id] = eigenPlaatsen(k); hertekenen(); } }
   if (reeksBezig.has(id) || (!dwing && reeksen[id]?.v === KALV && Date.now() - reeksen[id].t < versNa())) return;
   reeksBezig.add(id); reeksFout.delete(id);
-  try { const vers = await haalReeks(id, reeksen[id]), voor = alleMatchen(); reeksen[id] = vers; await metaPut("reeks:" + id, vers); await merkNieuws(voor, vers.l); } catch (x) { console.warn(x); reeksFout.add(id); }
+  try { const vers = eigenPlaatsen(await haalReeks(id, reeksen[id])), voor = alleMatchen(); reeksen[id] = vers; await metaPut("reeks:" + id, vers); await merkNieuws(voor, vers.l); } catch (x) { console.warn(x); reeksFout.add(id); }
   reeksBezig.delete(id); hertekenen();
 }
 function hertekenen(){ if (!["INPUT","TEXTAREA","SELECT"].includes(document.activeElement?.tagName) || $("dialog[open]")) { if (!straks && scrollY > 300) straks = plekNu([...document.querySelectorAll("#app [data-act=wed]")].find(x => x.getBoundingClientRect().top >= 0)); teken(); } }
@@ -756,21 +767,21 @@ function balans(l, team, kant){
 const VORM = {W:"gewonnen", G:"gelijk", V:"verloren"}, plus = n => n > 0 ? "+" + n : String(n ?? "-");
 const vormRij = v => v.length ? `<span class="vorm" role="img" aria-label="Laatste matchen: ${v.map(x => VORM[x]).join(", ")}">${v.map(x => `<i class="v${x}">${x}</i>`).join("")}</span>` : `<span class="stil">-</span>`;
 const plaatsIn = (reeks, team) => { const r = reeksen[reeks]; return r?.stand ? r.standen.find(s => s.soort === "generalRanking")?.rijen.find(x => x.id === team) : null; };
-const plaatsTekst = (reeks, team) => { const x = plaatsIn(reeks, team); return x?.p ? `${x.p}e van ${reeksen[reeks].standen[0].rijen.length}, ${x.pt} ${x.pt === 1 ? "punt" : "punten"}` : ""; };
+const plaatsTekst = (reeks, team) => { const x = plaatsIn(reeks, team); return x?.p && x.m ? `${x.p}e van ${reeksen[reeks].standen[0].rijen.length}, ${x.pt} ${x.pt === 1 ? "punt" : "punten"}` : ""; };
 const reeksRij = (id, naam, sub) => `<button class="rijknop" data-act="reeks" data-id="${esc(id)}">${ic("beker")}<span>${esc(naam)}<small class="stil" style="display:block">${esc(sub)}</small></span>${ic("rechts")}</button>`;
 const reeksSub = (id, team) => plaatsTekst(id, team) || (reeksen[id] && !reeksen[id].toonStand ? "Ploegen en wedstrijden" : "Stand en wedstrijden");
 const PERIODE = {firstPeriodRanking:"Periode 1", secondPeriodRanking:"Periode 2", thirdPeriodRanking:"Periode 3", fourthPeriodRanking:"Periode 4"};
 /* Wie steeg of daalde sinds de vorige speelweek? De bond rangschikt op punten en dan op zeges; wie daarin gelijk is, deelt de plaats.
-   We trekken de laatste speelweek af van de officiële stand. Klopt onze telling van vandaag niet met die van de bond, dan tonen we niets. */
+   We trekken de laatste speelweek af van de officiële stand en rangschikken opnieuw, met dezelfde regel bij gelijke stand. Klopt onze telling van vandaag niet met die van de bond, dan tonen we niets. */
 function beweging(r){
   const alg = r?.stand && r.standen.find(s => s.soort === "generalRanking"), g = alg ? r.l.filter(m => m.hg !== null && !m.live) : [];
-  if (!g.length || alg.rijen.some(x => x.p === null || x.pt === null || x.w === null)) return null;
+  if (!g.length || alg.rijen.some(x => x.op === null || x.pt === null || x.w === null)) return null;
   const plaats = l => new Map(l.map(x => [x.id, 1 + l.filter(y => y.pt > x.pt || y.pt === x.pt && y.w > x.w).length]));
   const nu = plaats(alg.rijen), gespeeld = id => g.filter(m => m.h.id === id || m.a.id === id).length;
-  if (alg.rijen.some(x => nu.get(x.id) !== x.p || gespeeld(x.id) > x.m)) return null;
+  if (alg.rijen.some(x => nu.get(x.id) !== x.op || gespeeld(x.id) > x.m)) return null;
   const week = maandag(g.map(m => m.d).sort().at(-1)), laatste = g.filter(m => maandag(m.d) === week);
   if (laatste.length === g.length || r.l.some(m => m.st === "Forfait" && m.hg === null && maandag(m.d) === week)) return null;
-  const oud = alg.rijen.map(x => { const b = balans(laatste, x.id); return {id:x.id, pt:x.pt - b.pt, w:x.w - b.w}; }), toen = plaats(oud), d = laatste.map(m => m.d).sort();
+  const oud = alg.rijen.map(x => { const b = balans(laatste, x.id); return {id:x.id, n:x.n, pt:x.pt - b.pt, w:x.w - b.w, ds:x.ds - b.ds, vo:x.vo - b.vo}; }).sort((a, b) => b.pt - a.pt || b.w - a.w || opSaldo(a, b)), toen = new Map(oud.map((x, i) => [x.id, i + 1])), d = laatste.map(m => m.d).sort();
   return {van:d[0], tot:d.at(-1), per:new Map(alg.rijen.map(x => [x.id, toen.get(x.id) - x.p]))};
 }
 const pijl = n => n ? `<small class="${n > 0 ? "op" : "neer"}" role="img" aria-label="${Math.abs(n)} ${Math.abs(n) === 1 ? "plaats" : "plaatsen"} ${n > 0 ? "gestegen" : "gedaald"}">${n > 0 ? "\u25B2" : "\u25BC"}${Math.abs(n)}</small>` : "";
@@ -788,13 +799,19 @@ function standDeel(r){
   const k = keuzes.some(x => x[0] === scherm.soort) ? scherm.soort : keuzes[0][0], n = v => v ?? "-";
   const STAND = [["M","Matchen gespeeld"],["W","Gewonnen"],["G","Gelijk"],["V","Verloren"],["+/-","Doelpuntensaldo"],["Ptn","Punten"]], rijStand = x => [x, [n(x.m), n(x.w), n(x.g), n(x.v), plus(x.ds), n(x.pt)]];
   let t, uitleg = "M: gespeeld, W: gewonnen, G: gelijk, V: verloren, +/-: doelpuntensaldo.";
+  const gelijk = s => s.rijen.some((x, i) => i && x.op !== null && x.op === s.rijen[i - 1].op) ? " Bij evenveel punten en zeges beslist het doelpuntensaldo." : "";
   if (k === "doel") { t = tabel([["M","Matchen gespeeld"],["Voor","Doelpunten voor"],["Tegen","Doelpunten tegen"],["+/-","Doelpuntensaldo"]], [...alg.rijen].sort((a, b) => b.vo - a.vo).map(x => [{...x, p:null}, [n(x.m), n(x.vo), n(x.te), plus(x.ds)]]), r.cat); uitleg = "Gerangschikt op het aantal gemaakte doelpunten."; }
   else if (k === "fair") { t = tabel([["Fairplay","Fairplay in procent"]], [...alg.rijen].sort((a, b) => (b.fp ?? -1) - (a.fp ?? -1)).map(x => [{...x, p:null}, [x.fp === null ? "-" : x.fp + "%"]]), r.cat); uitleg = `Hoe hoger, hoe sportiever.${r.stand ? "" : " Voor deze leeftijd toont de bond bewust geen punten of scores."}`; }
-  else if (k === "vorm") { t = tabel([["Laatste vijf","Laatste vijf matchen, de recentste rechts"]], alg.rijen.map(x => [x, [vormRij(balans(r.l, x.id).vorm)]]), r.cat); uitleg = "W: gewonnen, G: gelijk, V: verloren. De recentste match staat rechts."; }
+  else if (k === "vorm") {                       // wie haalde de meeste punten in zijn laatste vijf matchen?
+    const vijf = id => balans(r.l.filter(m => m.hg !== null && !m.live && (m.h.id === id || m.a.id === id)).sort(opMoment).slice(-5), id);
+    t = tabel([["Laatste vijf","Laatste vijf matchen, de recentste rechts"],["Ptn","Punten in de laatste vijf matchen"]], alg.rijen.map(x => ({...vijf(x.id), id:x.id, c:x.c, n:x.n})).sort((a, b) => b.pt - a.pt || b.w - a.w || opSaldo(a, b)).map(x => [x, [vormRij(x.vorm), x.pt]]), r.cat);
+    uitleg = "Wie is nu het best in vorm? Gerangschikt op de punten uit de laatste vijf matchen, berekend door de app. W: gewonnen, G: gelijk, V: verloren. De recentste match staat rechts.";
+  }
   else if (k === "thuis" || k === "uit") { t = tabel(STAND, alg.rijen.map(x => ({...balans(r.l, x.id, k === "thuis" ? "h" : "a"), id:x.id, c:x.c, n:x.n})).sort((a, b) => b.pt - a.pt || b.w - a.w || b.ds - a.ds || b.vo - a.vo).map(rijStand), r.cat); uitleg += " Berekend door de app uit de officiële uitslagen."; }
   else {
     const bew = PERIODE[k] ? null : beweging(r), dm = s => datum(s, {day:"numeric", month:"long"});
     t = tabel(STAND, (PERIODE[k] ? r.standen.find(s => s.soort === k) : alg).rijen.map(rijStand), r.cat, bew);
+    uitleg += gelijk(PERIODE[k] ? r.standen.find(s => s.soort === k) : alg);
     if (bew && [...bew.per.values()].some(Boolean)) uitleg += ` De pijltjes tonen hoeveel plaatsen een ploeg steeg of daalde door de matchen van ${bew.van === bew.tot ? dm(bew.van) : `${dm(bew.van)} tot ${dm(bew.tot)}`}, berekend door de app.`;
   }
   const af = r.l.filter(m => m.hg !== null && !m.live), goals = af.reduce((s, m) => s + m.hg + m.ag, 0), groot = [...af].sort((a, b) => Math.abs(b.hg - b.ag) - Math.abs(a.hg - a.ag))[0];
