@@ -15,7 +15,7 @@
 <style>
 :root{
   color-scheme:light;
-  --van:#17806f; --tot:#0f8a43; --fel:#1ed760; --groen:#0c7a45; --lijn:#12a150;
+  --van:#17806f; --tot:#0f8a43; --fel:#1ed760; --groen:#0c7a45; --lijn:#12a150; --op:#fff; --opfel:#1d2126; --boord:transparent;
   --inkt:#1d2126; --zacht:#626873; --grond:#f5f6fa; --kaart:#fff; --rand:#e6e8ed; --vak:#e6e9ed;
   --blauw:#1769aa; --blauwvlak:#ebf6fe; --rood:#b3261e;
 }
@@ -32,11 +32,11 @@ button,.rijknop{cursor:pointer;border:0;background:none;padding:0;text-decoratio
 svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .stil{color:var(--zacht)}
 .gevaar,.gevaar .ic{color:var(--rood)!important}
-.groot{min-height:50px;padding:12px 22px;border-radius:14px;background:var(--fel);font-weight:650}
+.groot{min-height:50px;padding:12px 22px;border-radius:14px;background:var(--fel);color:var(--opfel);font-weight:650}
 .rond{width:44px;height:44px;display:grid;place-items:center;border-radius:50%;flex:none}
 
 /* Groene kop met weekstrook */
-.kop{background:linear-gradient(100deg,var(--van),var(--tot));color:#fff;border-radius:0 0 30px 30px;padding:calc(10px + env(safe-area-inset-top)) 10px 0;box-shadow:0 3px 10px #0b3d2a2e;touch-action:pan-y}
+.kop{background:linear-gradient(100deg,var(--van),var(--tot));color:var(--op);border-radius:0 0 30px 30px;padding:calc(10px + env(safe-area-inset-top)) 10px 0;box-shadow:0 5px 0 var(--boord),0 6px 14px #1d212630;margin-bottom:5px;touch-action:pan-y}
 .koprij{display:grid;grid-template-columns:36px 44px 1fr 44px 36px;align-items:center;text-align:center}
 .koprij>div{grid-column:3}
 .koprij>:first-child{grid-column:2}
@@ -47,14 +47,14 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .week>span{font-size:.75rem}
 .week button{min-height:66px;display:flex;flex-direction:column;align-items:center;font-size:1.3rem;font-variant-numeric:tabular-nums}
 .week button b{font-weight:400;width:42px;height:42px;display:grid;place-items:center;border-radius:50%}
-.week .vandaag b{box-shadow:inset 0 0 0 1.5px #ffffffb0}
+.week .vandaag b{box-shadow:inset 0 0 0 1.5px currentColor}
 .week [aria-pressed=true] b{background:#fff;color:var(--groen);font-weight:600}
 .week i{font-style:normal;font-size:.75rem;line-height:18px;min-width:28px;padding:0 7px;border-radius:9px;background:#fff;color:var(--groen);font-weight:650;margin-top:2px}
 .maand button{min-height:58px}
 .maand .buiten{opacity:.75}
-.kop :focus-visible{outline-color:#fff}
+.kop :focus-visible{outline-color:var(--op)}
 .greep{display:block;width:100%;height:28px}
-.greep::before{content:"";display:block;width:46px;height:5px;border-radius:3px;background:#ffffff99;margin:auto}
+.greep::before{content:"";display:block;width:46px;height:5px;border-radius:3px;background:currentColor;opacity:.6;margin:auto}
 
 /* Regels van de dag */
 .lijst{background:var(--kaart);border-block:1px solid var(--rand)}
@@ -145,7 +145,7 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .keuze.twee{grid-template-columns:1fr 1fr}
 .filters{display:flex;gap:8px;padding:0 14px 12px;overflow-x:auto;scrollbar-width:none}
 .filters .chip{flex:none}
-.filters [aria-pressed=true]{background:var(--fel);border-color:var(--fel);font-weight:600}
+.filters [aria-pressed=true]{background:var(--fel);border-color:var(--fel);color:var(--opfel);font-weight:600}
 .reeks{background:#fafbfc;border-bottom:1px solid var(--rand);padding:7px 16px;font-size:.85rem;color:var(--zacht)}
 .wed+.reeks,.regel+.reeks{border-top:1px solid var(--rand)}
 .wed{display:flex;align-items:center}
@@ -170,6 +170,12 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .meer{display:block;margin:8px auto 0}
 select{display:block;width:100%;min-height:46px;margin-top:6px;border:0;border-radius:11px;padding:10px 12px;background:#eff1f4;font:inherit;color:inherit}
 
+/* Kleurkeuze */
+.rijknop .staal{display:flex;flex:none;width:34px;height:34px;border-radius:50%;overflow:hidden;box-shadow:inset 0 0 0 1px #1d212626}
+.staal i{flex:1}
+.rijknop[aria-pressed] .ic{visibility:hidden}.rijknop[aria-pressed=true] .ic{visibility:visible}
+.kleurveld{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:58px}
+.kleurveld input{width:52px;height:40px;min-height:40px;padding:3px;margin:0;border:1px solid #8b929d;border-radius:11px;background:#fff}
 /* Zoeken en reekskoppen */
 .zoekknop,#zoekveld{display:flex;align-items:center;gap:10px;width:100%;min-height:46px;border:1px solid var(--rand);border-radius:23px;background:#fff;padding:0 16px;margin:0 0 14px;color:var(--zacht);text-align:left;font:inherit}
 #zoekveld{color:inherit;-webkit-appearance:none;appearance:none}
@@ -231,7 +237,7 @@ fieldset{border:0;padding:0;margin:0 0 16px;display:flex;justify-content:center;
 fieldset label{position:relative;padding:0}
 fieldset input{position:absolute;opacity:0;inset:0;height:100%;margin:0;cursor:pointer}
 fieldset span{display:grid;place-items:center;min-height:44px;padding:0 20px;border:1px solid #8b929d;border-radius:11px;background:#fff}
-fieldset input:checked+span{background:var(--fel);border-color:var(--fel);font-weight:600}
+fieldset input:checked+span{background:var(--fel);border-color:var(--fel);color:var(--opfel);font-weight:600}
 fieldset input:focus-visible+span{outline:3px solid #1a73d9;outline-offset:2px}
 #fotodlg{border-radius:22px;padding:14px;width:min(560px,calc(100vw - 24px))}
 #fotodlg img{width:100%;max-height:70dvh;object-fit:contain;display:block;border-radius:12px}
@@ -276,7 +282,7 @@ let meldTimer;
 function meld(t){ $("#melding").textContent = t; clearTimeout(meldTimer); meldTimer = setTimeout(() => $("#melding").textContent = "", 3500); }
 
 /* ---------- Opslag: alles blijft in deze browser ---------- */
-let db, events = [], inst = {naam:"", ploeg:"", club:"", team:"", teamNaam:"", cat:""};
+let db, events = [], inst = {naam:"", ploeg:"", club:"", team:"", teamNaam:"", cat:"", kleur:"", wissel:false};
 function openDb(){
   return new Promise((ok, fout) => {
     const r = indexedDB.open("voetbalboekje", 1);
@@ -685,10 +691,50 @@ function zoekUit(){
 const zoekScherm = () => lichteKop("Zoeken", "", `<button class="rond" data-act="terug" aria-label="Terug">${ic("links")}</button>`) + `<main><input id="zoekveld" type="search" enterkeyhint="search" autocomplete="off" aria-label="Zoek club, ploeg of reeks" placeholder="Zoek club, ploeg of reeks" value="${esc(zoek.woord)}"><div id="zoekuit" aria-live="polite">${zoekUit()}</div></main>`;
 addEventListener("input", ev => { if (ev.target.id !== "zoekveld") return; zoek.woord = ev.target.value; zoekTonen(); clearTimeout(zoekTimer); zoekTimer = setTimeout(zoekBond, 450); });
 
+/* ---------- Clubkleuren ----------
+   De layout neemt de kleuren van je club over. Elke combinatie wordt bijgesteld tot de tekst goed leesbaar is. */
+const INKT = "1d2126", STANDAARD = ["17806f", "1ed760"];
+const rgb = h => [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)), hex = a => a.map(v => Math.round(v).toString(16).padStart(2, "0")).join("");
+const meng = (a, b, d) => { const x = rgb(a), y = rgb(b); return hex(x.map((v, i) => v + (y[i] - v) * d)); };
+const licht = h => rgb(h).map(v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((t, v, i) => t + v * [.2126, .7152, .0722][i], 0);
+const contrast = (a, b) => { const [x, y] = [licht(a), licht(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
+const donkerder = (h, tegen, min) => { let k = h; for (let d = 0; contrast(k, tegen) < min && d < 1; ) k = meng(h, "000000", d += .03); return k; };
+const kleurClubs = () => [...new Set([inst.club, ...favs.clubs, ...favs.teams.map(t => t.club)])].filter(id => clubMet.get(id)?.kleuren.length);
+function gekozenKleur(){
+  if (/^#[0-9a-f]{6}$/.test(inst.kleur)) return {wat:inst.kleur, k:[inst.kleur.slice(1)]};
+  const id = inst.kleur === "standaard" ? "" : clubMet.get(inst.kleur)?.kleuren.length ? inst.kleur : kleurClubs()[0];
+  if (!id) return {wat:"standaard", k:null};
+  const k = clubMet.get(id).kleuren;
+  return {wat:id, k:inst.wissel && k[1] ? [k[1], k[0]] : k};
+}
+function thema([a, b]){
+  const wit = contrast(a, "ffffff") >= 2.9;           // donkere of volle kleur: witte tekst, anders donkere tekst
+  const van = wit ? donkerder(a, "ffffff", 4.6) : a, tot = wit ? (licht(van) < .02 ? meng(van, "ffffff", .14) : meng(van, "000000", .2)) : meng(a, "ffffff", .28);
+  const accent = !wit && b && contrast(b, "e6e9ed") >= 4.5 ? b : donkerder(a, "e6e9ed", 4.6), vlak = meng(a, "ffffff", .88);
+  return {van, tot, op:wit ? "ffffff" : INKT, fel:wit ? van : a, opfel:wit ? "ffffff" : INKT, groen:accent, lijn:donkerder(a, "ffffff", 3.1), blauw:donkerder(accent, vlak, 4.6), blauwvlak:vlak, boord:b && contrast(b, van) > 1.25 ? b : ""};
+}
+let themaNu = "";
+function kleuren(){
+  const {k} = gekozenKleur(), sleutel = String(k); if (sleutel === themaNu) return;
+  themaNu = sleutel;
+  const t = k ? thema(k) : {}, st = document.documentElement.style;
+  for (const n of ["van","tot","op","fel","opfel","groen","lijn","blauw","blauwvlak","boord"]) t[n] ? st.setProperty("--" + n, "#" + t[n]) : st.removeProperty("--" + n);
+  $("meta[name=theme-color]").content = "#" + (t.van || STANDAARD[0]);
+}
+const staal = k => `<span class="staal" aria-hidden="true">${k.map(x => `<i style="background:#${x}"></i>`).join("")}</span>`;
+function kleurKeuze(){
+  const nu = gekozenKleur().wat, knop = (w, k, t) => `<button class="rijknop" data-act="kleur" data-w="${esc(w)}" aria-pressed="${nu === w}">${staal(k)}<span>${esc(t)}</span>${ic("vink")}</button>`;
+  return `<h2>Kleuren</h2><div class="kaart">${kleurClubs().slice(0, 10).map(id => knop(id, clubMet.get(id).kleuren, clubMet.get(id).naam)).join("")}${knop("standaard", STANDAARD, "Standaard groen")}
+    <label class="kleurveld"><span>Eigen kleur${nu[0] === "#" ? " (gekozen)" : ""}</span><input type="color" id="eigenkleur" value="${nu[0] === "#" ? nu : "#" + (gekozenKleur().k || STANDAARD)[0]}"></label>
+    ${clubMet.get(nu)?.kleuren[1] ? `<button class="rijknop" data-act="wissel"><span>Hoofdkleur en tweede kleur omwisselen</span></button>` : ""}</div>`;
+}
+async function zetKleur(x){ inst = {...inst, ...x}; await metaPut("inst", inst); return teken(); }
+
 /* ---------- Schermen ---------- */
 const vormen = {
   grafiek:'<path d="M5 20v-7M12 20V5M19 20v-10"/>',
   omlaag:'<path d="M6 9l6 6 6-6"/>', omhoog:'<path d="M6 15l6-6 6 6"/>',
+  vink:'<path d="M5 12.500l4.500 4.500L19 7.500"/>',
   links:'<path d="M15 5l-7 7 7 7"/>', rechts:'<path d="M9 5l7 7-7 7"/>',
   kalender:'<path d="M4 6h16v14H4zM4 10.500h16M8.500 3.500v4M15.500 3.500v4"/>',
   klok:'<circle cx="12" cy="12" r="8.500"/><path d="M12 7v5l3.500 2"/>',
@@ -812,10 +858,10 @@ function grafiek(p, wat){
   const pad = p.map((q, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(q.n).toFixed(1)}`).join("");
   const stap = Math.ceil(p.length / 6), br = p.length === 1 ? 60 : (R - L - 16) / (p.length - 1);
   return `<svg class="grafiek" viewBox="0 0 340 168" role="img" aria-label="${esc(wat)} per maand">
-    <defs><linearGradient id="vul" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#1ed760" stop-opacity=".32"/><stop offset="1" stop-color="#1ed760" stop-opacity=".03"/></linearGradient></defs>
+    <defs><linearGradient id="vul" x1="0" y1="0" x2="0" y2="1"><stop style="stop-color:var(--lijn)" stop-opacity=".32"/><stop offset="1" style="stop-color:var(--lijn)" stop-opacity=".03"/></linearGradient></defs>
     ${[0, top/2, top].map(n => `<path d="M${L} ${y(n)}H${R}" stroke="#e6e8ed"/><text x="${L-8}" y="${y(n)+4}" text-anchor="end">${n}</text>`).join("")}
-    ${p.length > 1 ? `<path d="${pad}L${x(p.length-1)} ${B}L${x(0)} ${B}Z" fill="url(#vul)"/><path d="${pad}" fill="none" stroke="#12a150" stroke-width="2" stroke-linejoin="round"/>` : ""}
-    ${p.map((q, i) => `<g class="${i === p.length-1 ? "laatste" : ""}"><rect x="${x(i)-br/2}" y="0" width="${br}" height="168" fill="transparent"/><circle cx="${x(i)}" cy="${y(q.n)}" r="4.500" fill="#12a150" stroke="#fff" stroke-width="2"/><text class="waarde" x="${x(i)}" y="${y(q.n)-10}" text-anchor="middle">${q.n}</text>${(p.length-1-i) % stap === 0 ? `<text x="${x(i)}" y="162" text-anchor="middle">${datum(q.m+"-01",{month:"short"})}</text>` : ""}</g>`).join("")}</svg>`;
+    ${p.length > 1 ? `<path d="${pad}L${x(p.length-1)} ${B}L${x(0)} ${B}Z" fill="url(#vul)"/><path d="${pad}" fill="none" style="stroke:var(--lijn)" stroke-width="2" stroke-linejoin="round"/>` : ""}
+    ${p.map((q, i) => `<g class="${i === p.length-1 ? "laatste" : ""}"><rect x="${x(i)-br/2}" y="0" width="${br}" height="168" fill="transparent"/><circle cx="${x(i)}" cy="${y(q.n)}" r="4.500" style="fill:var(--lijn)" stroke="#fff" stroke-width="2"/><text class="waarde" x="${x(i)}" y="${y(q.n)-10}" text-anchor="middle">${q.n}</text>${(p.length-1-i) % stap === 0 ? `<text x="${x(i)}" y="162" text-anchor="middle">${datum(q.m+"-01",{month:"short"})}</text>` : ""}</g>`).join("")}</svg>`;
 }
 function seizoen(){
   const j = scherm.jaar, ev = events.filter(e => seizoenVan(e.datum) === j), matchen = l => l.flatMap(e => e.games).filter(gespeeld);
@@ -840,10 +886,12 @@ function speler(){
     <div class="chips"><button class="groot">Opslaan</button></div></div></form>
     <h2>Ploeg</h2><div class="kaart"><button class="rijknop" data-act="kieseigen">${embleem(inst.club)}<span>${esc(inst.ploeg) || "Kies je ploeg"}<small class="stil" style="display:block">${inst.team ? esc(inst.teamNaam) + ", tik om te wijzigen" : inst.cat ? esc(inst.cat) + ", zonder officiële kalender" : inst.club ? "Kies nu je leeftijdscategorie" : "Per provincie, regio en leeftijd"}</small></span>${ic("rechts")}</button>
     ${inst.ploeg && !inst.team ? `<label>Leeftijdscategorie<select id="catkies"><option value="">Niet ingevuld</option>${Array.from({length:17}, (_, i) => "U" + (i + 5)).map(c => `<option${c === inst.cat ? " selected" : ""}>${c}</option>`).join("")}</select></label>` : ""}</div>
+    ${kleurKeuze()}
     <h2>Reservekopie</h2><div class="kaart">${rij("export","neer","Kopie bewaren")}${rij("import","op","Kopie terugzetten")}</div>
     <p class="stil" style="padding:0 16px;font-size:.92rem">Alles staat alleen op dit toestel. Bewaar af en toe een kopie, zeker voor je browsergegevens wist of van gsm wisselt.</p></main>`;
 }
 async function teken(naarBoven){
+  kleuren();
   const nr = ++tekenNr, act = {...document.activeElement?.dataset}, e = huidig();
   const w = scherm.wed && alleMatchen().get(scherm.wed);
   const html = e ? await detail(e) : w ? wedScherm(w) : scherm.ploeg ? ploegScherm(scherm.ploeg) : scherm.club ? clubScherm(scherm.club) : scherm.reeks ? reeksScherm(scherm.reeks) : scherm.zoek ? zoekScherm() : scherm.tab === "favorieten" ? favorieten() : scherm.tab === "seizoen" ? seizoen() : scherm.tab === "speler" ? speler() : agenda();
@@ -874,7 +922,7 @@ addEventListener("touchend", ev => {
 const LOGO = "https://belgianfootball.s3.eu-central-1.amazonaws.com/s3fs-public/rbfa/img/logos/clubs/";
 const vlak = s => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
 const REGIOS = window.CLUBS?.regios || [];
-const clubs = (window.CLUBS?.clubs || []).map(([id, naam, logo, plaats, r]) => ({id, naam, logo, plaats, r, zoek:vlak(naam + plaats)}))
+const clubs = (window.CLUBS?.clubs || []).map(([id, naam, logo, plaats, r, k = ""]) => ({id, naam, logo, plaats, r, kleuren:k.match(/[0-9a-f]{6}/g) || [], zoek:vlak(naam + plaats)}))
   .sort((a, b) => a.naam.localeCompare(b.naam, "nl", {numeric:true}));
 const clubMet = new Map(clubs.map(c => [c.id, c]));
 const schild = `<svg class="ic embleem" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7.500 2.500v6c0 4.500-3 7.500-7.500 9.500-4.500-2-7.500-5-7.500-9.500v-6z"/></svg>`;
@@ -1003,6 +1051,7 @@ const leegMatch = x => ({id:nieuwId(), tegen:"", uur:"", veld:"", wij:null, zij:
 
 addEventListener("change", ev => {
   if (ev.target.name === "type") soortTonen();
+  if (ev.target.id === "eigenkleur") zetKleur({kleur:ev.target.value.toLowerCase(), wissel:false});
   if (ev.target.id === "catkies") { inst = {...inst, cat:ev.target.value}; metaPut("inst", inst).then(() => { meld("Opgeslagen"); zoekPloeg(); }); }
 });
 /* Typ je zelf een andere naam, dan hoort het gekozen embleem er niet meer bij */
@@ -1107,7 +1156,7 @@ function leesKopie(tekst){
     return {id:e.id, ...(isNr(e.off) && {off:e.off}), type, titel:s(e.titel), club:club(e.club), thuis:!!e.thuis, datum:e.datum, samen:uur(e.samen), uur:uur(e.uur), plaats:s(e.plaats), notitie:s(e.notitie), games};
   });
   const fotos = b.fotos.filter(f => s(f.id) && s(f.eventId) && /^data:image\/jpeg;base64,/.test(f.data)).map(({id,eventId,data}) => ({id,eventId,data}));
-  return {ev, fotos, inst:{naam:s(b.inst?.naam), ploeg:s(b.inst?.ploeg), club:club(b.inst?.club), team:isNr(b.inst?.team) ? b.inst.team : "", teamNaam:s(b.inst?.teamNaam), cat:s(b.inst?.cat)},
+  return {ev, fotos, inst:{naam:s(b.inst?.naam), ploeg:s(b.inst?.ploeg), club:club(b.inst?.club), team:isNr(b.inst?.team) ? b.inst.team : "", teamNaam:s(b.inst?.teamNaam), cat:s(b.inst?.cat), kleur:/^(#[0-9a-f]{6}|\d{1,12}|standaard)$/.test(b.inst?.kleur) ? b.inst.kleur : "", wissel:b.inst?.wissel === true},
     favs:{reeksen:lijst(b.favs?.reeksen).filter(r => isReeks(r?.id)).slice(0, MAX_REEKSEN).map(r => ({id:r.id, naam:s(r.naam)})), clubs:[...new Set(lijst(b.favs?.clubs).filter(c => clubMet.has(c)))].slice(0, MAX_CLUBS), teams:lijst(b.favs?.teams).filter(t => isNr(t?.id)).slice(0, MAX_TEAMS).map(t => ({id:t.id, club:club(t.club), naam:s(t.naam)})), los:lijst(b.favs?.los).filter(l => isNr(l?.id) && isNr(l?.team)).map(({id, team}) => ({id, team})), uit:lijst(b.favs?.uit).filter(isNr)}};
 }
 $("#backupkies").addEventListener("change", async ev => {
@@ -1149,6 +1198,8 @@ const acties = {
   club(b){ scherm.clubdeel = "wedstrijden"; return stap({club:b.dataset.id}); },
   clubdeel(b){ scherm.clubdeel = b.dataset.w; if (b.dataset.w === "info") laadInfo(scherm.club); teken(); },
   reeks(b){ Object.assign(scherm, {reeksdeel:"stand", soort:""}); return stap({reeks:b.dataset.id}); },
+  kleur(b){ return zetKleur({kleur:b.dataset.w, wissel:false}); },
+  wissel(){ return zetKleur({kleur:gekozenKleur().wat, wissel:!inst.wissel}); },
   blad(b){ scherm.blad = b.dataset.w; teken(); },
   vouw(b){ const w = b.dataset.w; scherm.dicht.has(w) ? scherm.dicht.delete(w) : scherm.dicht.add(w); teken(); },
   zoek(){ return stap({zoek:true}).then(() => $("#zoekveld")?.focus()); },
@@ -1188,7 +1239,7 @@ const acties = {
   kieseigen(){
     kiesPloeg(async (naam, club, t, leeftijd) => {
       const oud = inst.team;
-      inst = {...inst, naam:$("#instform")?.elements.naam.value.trim() ?? inst.naam, ploeg:naam, club, team:t?.id || "", teamNaam:t?.naam || "", cat:t ? categorie(t.naam) : leeftijd || (club === inst.club ? inst.cat : "")};
+      inst = {...inst, naam:$("#instform")?.elements.naam.value.trim() ?? inst.naam, ploeg:naam, club, team:t?.id || "", ...(inst.kleur === inst.club && {kleur:"", wissel:false}), teamNaam:t?.naam || "", cat:t ? categorie(t.naam) : leeftijd || (club === inst.club ? inst.cat : "")};
       nieuwePloeg = false; zoekPloeg();
       await metaPut("inst", inst);
       if (oud && oud !== inst.team) await zetTeam({id:oud}, false);
