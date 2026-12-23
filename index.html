@@ -348,6 +348,11 @@ small.op{color:var(--omhoog)!important}small.neer{color:var(--rood)!important}.m
 .vregel.rechts{flex-direction:row-reverse;text-align:right}.vregel.rechts>b{text-align:right}
 .feit{font-style:normal;font-size:.85rem;line-height:1}.win{color:#0c7a45}.wuit{color:#b3261e}.donker .win{color:#4cc38a}.donker .wuit{color:#ff8a80}.kaartje{display:block;width:12px;height:16px;border-radius:2px;box-shadow:0 0 0 1px #0002}.geel{background:#f5c400}.rood{background:#d32f2f}.geelrood{background:linear-gradient(135deg,#f5c400 50%,#d32f2f 50%)}
 .elftal{list-style:none;margin:0;padding:4px 0}.elftal li{display:flex;align-items:center;gap:10px;min-height:42px;font-size:.95rem}.elftal li+li{border-top:1px solid var(--rand)}.elftal b{width:28px;flex:none;text-align:right;font-weight:600;font-variant-numeric:tabular-nums;color:var(--zacht)}.elftal span{flex:1;min-width:0;overflow-wrap:anywhere}.elftal em{font-style:normal;flex:none;display:grid;place-items:center}.elftal .ic{width:18px;height:18px}.bankkop{margin:0;padding:14px 0 4px;font-size:.88rem;font-weight:600;border-top:1px solid var(--rand)}
+.weg{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.spelers{padding-top:2px;padding-bottom:2px}.sprij{display:grid;grid-template-columns:1fr 30px 30px 30px 30px;align-items:center;gap:4px;width:100%;min-height:46px;text-align:left;font-size:.95rem}.sprij+.sprij,.spdetail+.sprij{border-top:1px solid var(--rand)}.sprij>span{min-width:0;overflow-wrap:anywhere;padding:6px 0}.sprij>i{font-style:normal;text-align:center;font-variant-numeric:tabular-nums;display:grid;place-items:center}.sprij .vet{font-weight:750}.spkop{min-height:38px;font-size:.82rem;color:var(--zacht)}.spkop .ic{width:18px;height:18px}.sprij[aria-expanded=true]>span{font-weight:650}
+.spdetail{padding:0 0 10px}.spdetail p{margin:0;padding:4px 0 6px;font-size:.88rem}.spdetail button{display:grid;grid-template-columns:52px 1fr auto;gap:8px;align-items:center;width:100%;min-height:44px;text-align:left;font-size:.88rem;line-height:1.25}.spdetail span{min-width:0;overflow-wrap:anywhere}.spdetail b{font-weight:600;max-width:112px;text-align:right}
+.vb{padding-bottom:10px}.vb+.vb{margin-top:12px}.vb>.stil{margin:0;padding:4px 0 8px;font-size:.92rem}.vbrij{display:flex;gap:12px;padding:10px 0;border-top:1px solid var(--rand)}.vbrij.weet:first-child{border-top:0}.vbrij>span{width:22px;flex:none;display:grid;place-items:start center;padding-top:2px}.vbrij .ic{width:20px;height:20px}.vbrij>div{flex:1;min-width:0}.vbrij b{font-size:.84rem;font-weight:600;color:var(--zacht)}.vbrij p{margin:2px 0 0;font-size:.95rem;line-height:1.35;overflow-wrap:anywhere}.vbrij strong{font-weight:650}.weet{align-items:center}.weet p{margin:0}
+.keuze.vier.smal{grid-template-columns:1.2fr 1.1fr .85fr .95fr}.keuze.vier.smal button{font-size:.84rem;white-space:nowrap}
 .weeksom{text-align:center;font-size:.9rem;padding:0 14px 4px}
 .teamrij.ordenrij{margin-left:0;gap:12px;min-height:58px}.ordenrij:last-child{border-bottom:0}.ordenrij>span{flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.2}
 .ordenrij .rond{color:var(--groen)}.ordenrij .rond+.rond{margin-left:-8px}.ordenrij .rond:disabled{opacity:.25}
@@ -1130,12 +1135,13 @@ function clubScherm(id){
       (voorbij.length ? `<h2 style="padding-top:34px">Al gespeeld</h2>${perDag(voorbij)}` : "") + geenScore(l) + bijgewerkt());
 }
 function ploegScherm(t){
-  const blad = scherm.blad || "programma", laatst = id => (kalenders[t.id]?.l || []).filter(m => m.ri === id && m.d < vandaag()).map(m => m.d).sort().at(-1) || "",      // de reeks waarin de ploeg nu speelt eerst, niet een bekergroep van de zomer
-    rs = reeksenVan(t.id).sort((x, y) => laatst(y[0]).localeCompare(laatst(x[0]))).map(x => reeksen[x[0]]).filter(Boolean), r = rs.find(x => x.stand) || rs.find(x => x.fair) || rs[0];
+  const laatst = id => (kalenders[t.id]?.l || []).filter(m => m.ri === id && m.d < vandaag()).map(m => m.d).sort().at(-1) || "",      // de reeks waarin de ploeg nu speelt eerst, niet een bekergroep van de zomer
+    rs = reeksenVan(t.id).sort((x, y) => laatst(y[0]).localeCompare(laatst(x[0]))).map(x => reeksen[x[0]]).filter(Boolean), r = rs.find(x => x.stand) || rs.find(x => x.fair) || rs[0],
+    sp = magReeks(r) && !/\bU\d/i.test(t.naam) && Object.keys(reeksen).find(x => reeksen[x] === r), blad = scherm.blad === "spelers" && !sp ? "programma" : scherm.blad || "programma";
   const l = kalenders[t.id]?.l || [], straks = l.filter(m => m.d >= vandaag() && (m.hg === null || m.live)), voorbij = l.filter(m => m.d < vandaag() || m.hg !== null && !m.live).reverse(), k = scherm.kant, uit = voorbij.filter(m => !k || m[k].id === t.id), som = somRij(uit, t.id);
   return lichteKop(clubMet.get(t.club)?.naam || "Ploeg", t.naam, `<button class="rond" data-act="terug" aria-label="Terug">${ic("links")}</button>`, ster(isFavTeam(t.id), "sterteam", t.id, t.naam)) +
-    `<main style="padding-bottom:0"><div class="keuze" role="group" aria-label="Wat tonen">${[["programma","Programma"],["uitslagen","Uitslagen"],["stand","Stand"]].map(([w, x]) => `<button data-act="blad" data-w="${w}" aria-pressed="${blad === w}">${x}</button>`).join("")}</div></main>` +
-    (blad === "stand" ? (r ? standDeel(r) : "") + `<main style="padding-bottom:0">${ploegCijfers(t.id)}${clubMet.has(t.club) ? `<div class="kaart"><button class="rijknop" data-act="club" data-id="${esc(t.club)}">${embleem(t.club)}<span>Hele club bekijken</span>${ic("rechts")}</button></div>` : ""}</main>`
+    `<main style="padding-bottom:0"><div class="keuze${sp ? " vier smal" : ""}" role="group" aria-label="Wat tonen">${[["programma","Programma"],["uitslagen","Uitslagen"],["stand","Stand"], sp && ["spelers","Spelers"]].filter(Boolean).map(([w, x]) => `<button data-act="blad" data-w="${w}" aria-pressed="${blad === w}">${x}</button>`).join("")}</div></main>` +
+    (blad === "spelers" ? spelersDeel(sp, t.id) : blad === "stand" ? (r ? standDeel(r) : "") + `<main style="padding-bottom:0">${ploegCijfers(t.id)}${clubMet.has(t.club) ? `<div class="kaart"><button class="rijknop" data-act="club" data-id="${esc(t.club)}">${embleem(t.club)}<span>Hele club bekijken</span>${ic("rechts")}</button></div>` : ""}</main>`
       : blad === "uitslagen" ? (voorbij.length ? kantRij([["","Alles"],["h","Thuis"],["a","Uit"]]) + (som ? `<div class="lijst">${som}</div>` : "") : "") + perDag(uit, null, t.id) || (voorbij.length ? "" : (l.length ? `<p class="leeg">Nog niets gespeeld</p>` : "")) : (perDag(straks) && perDag(straks) + `<main style="padding:18px 14px 0">${agendaKnop(agendaLijst()?.l.length)}</main>`) || (l.length ? `<p class="leeg">Geen wedstrijden meer gepland</p>` : "")) +
     (l.length ? "" : `<p class="leeg">${bezig ? "Even geduld, de kalender komt binnen" : "Geen wedstrijden gevonden"}</p>`) + geenScore(l) + bijgewerkt();
 }
@@ -1170,8 +1176,9 @@ function zelfdeTegen(m){
 }
 /* ---------- Verslag en opstellingen ----------
    Enkel bij een eerste elftal, zoals de bond het zelf publiek toont. Bij jeugd gaat het om kinderen: daar vraagt de app nooit namen op.
-   Is de leeftijd niet zeker, dan ook niet. De namen blijven enkel in het geheugen en worden nergens bewaard. */
-const magSpelers = m => { const c = m.ri && !isOefen(m.ri) ? reeksen[m.ri]?.cat : ""; return (c === "Eerste elftal" || c === "Eerste elftal vrouwen") && !/\bU\d/i.test(`${m.cat} ${m.r} ${m.h.n} ${m.a.n}`); };
+   Is de leeftijd niet zeker, dan ook niet. Voor de seizoenscijfers bewaart de app wedstrijdbladen op dit toestel zelf ("spelers"), enkel van dit seizoen. Ze zitten niet in de kopie die je bewaart of deelt. */
+const magCat = c => c === "Eerste elftal" || c === "Eerste elftal vrouwen";
+const magSpelers = m => { const c = m.ri && !isOefen(m.ri) ? reeksen[m.ri]?.cat : ""; return magCat(c) && !/\bU\d/i.test(`${m.cat} ${m.r} ${m.h.n} ${m.a.n}`); };
 const verslagen = {}, verslagBezig = new Set();
 async function haalVerslag(m){
   const oud = verslagen[m.id]; if (!magSpelers(m) || verslagBezig.has(m.id) || oud && Date.now() - oud.t < (isNu(m) || oud.fout ? 60e3 : 36e5)) return;
@@ -1185,7 +1192,7 @@ async function haalVerslag(m){
   } catch (x) { console.warn(x); verslagen[m.id] = {...oud, t:Date.now(), fout:true}; }
   verslagBezig.delete(m.id); if (scherm.wed === m.id) hertekenen();
 }
-const FEIT = {goal:["bal","Doelpunt"], penalty:["bal","Doelpunt, strafschop"], yellow:["geel","Gele kaart"], yellowred:["geelrood","Tweede gele kaart"], red:["rood","Rode kaart"], in:["in","Ingevallen"], out:["uit","Vervangen"]};
+const FEIT = {goal:["bal","Doelpunt"], penalty:["bal","Doelpunt, strafschop"], owngoal:["bal","Eigen doelpunt"], yellow:["geel","Gele kaart"], yellowred:["geelrood","Tweede gele kaart"], red:["rood","Rode kaart"], in:["in","Ingevallen"], out:["uit","Vervangen"]};
 const feit = k => k === "bal" ? ic("bal") : k === "in" || k === "uit" ? `<i class="feit w${k}">${k === "in" ? "▲" : "▼"}</i>` : `<i class="feit kaartje ${k}"></i>`;
 function verslagBlok(m){
   if (!magSpelers(m) || m.d > vandaag()) return "";
@@ -1194,9 +1201,9 @@ function verslagBlok(m){
   if (!v.ev) return `<p class="stil bron">Het verslag ophalen lukt nu niet. Probeer het straks opnieuw.</p>`;
   if (!v.ev.length && !v.basis.flat().length) return "";
   /* De tussenstand tonen we enkel als alle doelpunten samen precies de officiële uitslag geven */
-  const goal = x => x.k === "goal" || x.k === "penalty", tel = k => v.ev.reduce((n, e) => n + e[k].filter(goal).length, 0), klopt = m.hg !== null && tel("h") === m.hg && tel("a") === m.ag, stand = [0, 0];
+  const eigen = x => x.k === "owngoal", goal = x => x.k === "goal" || x.k === "penalty" || eigen(x), tel = k => v.ev.reduce((n, e) => n + e[k].filter(x => goal(x) && !eigen(x)).length + e[k === "h" ? "a" : "h"].filter(eigen).length, 0), klopt = m.hg !== null && tel("h") === m.hg && tel("a") === m.ag, stand = [0, 0];
   const regels = v.ev.flatMap(e => [["h", 0], ["a", 1]].flatMap(([k, i]) => {
-    const wissel = {in:e[k].filter(x => x.k === "in"), out:e[k].filter(x => x.k === "out")}, uit = e[k].filter(x => FEIT[x.k] && x.k !== "in" && x.k !== "out").map(x => { if (goal(x)) stand[i]++; return {i, icoon:feit(FEIT[x.k][0]), wat:FEIT[x.k][1], n:esc(x.n) + (x.k === "penalty" ? ` <small class="stil">strafschop</small>` : ""), s:goal(x) && klopt ? stand.join(" - ") : "", g:goal(x)}; });
+    const wissel = {in:e[k].filter(x => x.k === "in"), out:e[k].filter(x => x.k === "out")}, uit = e[k].filter(x => FEIT[x.k] && x.k !== "in" && x.k !== "out").map(x => { if (goal(x)) stand[eigen(x) ? 1 - i : i]++; return {i, icoon:feit(FEIT[x.k][0]), wat:FEIT[x.k][1], n:esc(x.n) + (x.k === "penalty" ? ` <small class="stil">strafschop</small>` : eigen(x) ? ` <small class="stil">eigen doelpunt</small>` : ""), s:goal(x) && klopt ? stand.join(" - ") : "", g:goal(x)}; });
     if (wissel.in.length || wissel.out.length) uit.push({i, icoon:feit("in"), wat:"Wissel", n:`${wissel.in.map(x => esc(x.n)).join(", ")}${wissel.out.length ? `<small class="stil">voor ${wissel.out.map(x => esc(x.n)).join(", ")}</small>` : ""}`});
     return uit.map(x => ({...x, min:e.min}));
   }));
@@ -1206,6 +1213,118 @@ function verslagBlok(m){
     (v.basis.flat().length ? `<h2>Opstellingen</h2><div class="keuze twee" role="group" aria-label="Welke ploeg">${[["h", m.h], ["a", m.a]].map(([w, t], i) => `<button data-act="elf" data-w="${w}" aria-pressed="${kant === i}">${esc(t.n)}</button>`).join("")}</div>
       <div class="kaart"><ul class="elftal">${elf.map(speler).join("") || `<li><span class="stil">Nog niet bekend</span></li>`}</ul>${bank.length ? `<p class="stil bankkop">Wisselspelers</p><ul class="elftal">${bank.map(speler).join("")}</ul>` : ""}</div>` : "") +
     `<p class="stil bron" style="padding-top:0">Bron: het wedstrijdblad op voetbalvlaanderen.be. De app toont spelers enkel bij een eerste elftal, nooit bij jeugdploegen.</p>`;
+}
+/* ---------- Spelers van een eerste elftal: cijfers van dit seizoen, enkel uit de competitie ---------- */
+let bladen = null, bladBezig = "", bladFout = 0;       // wedstrijdblad per match: {d, h:[namen], a:[namen], ev:[[minuut, kant, soort, naam]]}
+const magReeks = r => !!r?.stand && magCat(r.cat);
+const gespeeldIn = (r, team) => r.l.filter(m => m.hg !== null && !m.live && !m.st && (m.h.id === team || m.a.id === team)).sort(opMoment);
+/* Een leeg blad vragen we enkel de eerste twee weken na de match nog eens op, hoogstens één keer per dag */
+const bladenNodig = (r, teams) => [...new Map(teams.flatMap(x => gespeeldIn(r, x)).map(m => [m.id, m])).values()].filter(m => isNr(m.id) && (!bladen[m.id] || !bladen[m.id].ev.length && m.d > plusDagen(vandaag(), -14) && Date.now() - (bladen[m.id].t || 0) > 864e5));
+async function haalBladen(rid, teams){
+  const r = reeksen[rid]; if (!magReeks(r) || bladBezig || Date.now() - bladFout < 60e3 || bladen && !bladenNodig(r, teams).length) return;
+  bladBezig = rid;
+  try {
+    if (!bladen) { const k = await vraag(lees("meta").get("spelers")), start = `${seizoenVan(vandaag())}-07-01`; bladen = Object.fromEntries(Object.entries(k || {}).filter(([, b]) => b.d >= start)); hertekenen(); }
+    const nodig = bladenNodig(r, teams);
+    const P = "firstName lastName", K = `events{minute home{kind ${P}} away{kind ${P}}} lineup{home{${P}} away{${P}}} substitutes{home{${P}} away{${P}}}`, naam = x => [x?.firstName, x?.lastName].map(v => typeof v === "string" ? v.trim() : "").filter(Boolean).join(" ");
+    for (let i = 0; i < nodig.length; i += 8) {
+      const deel = nodig.slice(i, i + 8), d = await bond(`{${deel.map((m, j) => `m${j}:matchDetail(matchId:${JSON.stringify(m.id)},language:nl){${K}}`).join(" ")}}`);
+      deel.forEach((m, j) => { const x = d[`m${j}`] || {}, kant = k => [(x.lineup || []).map(y => naam(y[k])).filter(Boolean), (x.substitutes || []).map(y => naam(y[k])).filter(Boolean)];
+        bladen[m.id] = {d:m.d, t:Date.now(), h:kant("home"), a:kant("away"), ev:(x.events || []).filter(e => Number.isInteger(e.minute)).flatMap(e => [["h", "home"], ["a", "away"]].flatMap(([k, z]) => (e[z] || []).map(y => [e.minute, k, String(y.kind), naam(y)]))).sort((a, b) => a[0] - b[0])}; });
+    }
+    if (nodig.length) await metaPut("spelers", bladen);
+  } catch (x) { console.warn(x); bladFout = Date.now(); }
+  bladBezig = ""; hertekenen();
+}
+const bladenKlaar = (r, team) => !!bladen && gespeeldIn(r, team).every(m => bladen[m.id]);
+const isGoal = k => k === "goal" || k === "penalty";
+/* Cijfers per speler. Schorsingen volgens het bondsreglement (B11.180 tot B11.189) voor amateurvoetbal: 3 gele kaarten in de competitie = 1 match,
+   twee keer geel in dezelfde match = 1 match, en die twee tellen dan niet mee voor de reeks van drie. */
+function spelersVan(r, team){
+  const ms = gespeeldIn(r, team), P = new Map(); let zonder = 0;
+  ms.forEach((m, i) => {
+    const b = bladen?.[m.id], k = m.h.id === team ? "h" : "a"; if (!b || !b[k][0].length) { zonder++; return; }
+    const ev = b.ev.filter(e => e[1] === k), op = new Set([...b[k][0], ...b[k][1]]), in_ = new Set(ev.filter(e => e[2] === "in").map(e => e[3]));
+    for (const n of op) if (!P.has(n)) P.set(n, {n, m:0, basis:0, goals:0, pen:0, geel:0, rood:0, l:[], op:[], straf:0, reeks:0, roodOp:-1, fout:false});
+    for (const x of P.values()) {
+      const mee = op.has(x.n);
+      if (x.straf) { x.straf--; if (mee) x.fout = true; }                      // stond toch op het blad: onze telling klopt dan niet
+      if (!mee) continue;
+      const mijn = ev.filter(e => e[3] === x.n), g = mijn.filter(e => isGoal(e[2])), tel = s => mijn.filter(e => e[2] === s).length, uit = tel("yellowred"), rood = tel("red"), geel = uit || rood ? 0 : Math.min(1, tel("yellow"));
+      x.op.push(i); if (b[k][0].includes(x.n)) x.basis++; if (b[k][0].includes(x.n) || in_.has(x.n)) x.m++;
+      x.goals += g.length; x.pen += g.filter(e => e[2] === "penalty").length; x.geel += geel; x.rood += uit || rood ? 1 : 0;
+      if (rood) x.roodOp = i; else if (x.roodOp >= 0 && x.roodOp < i) x.roodOp = -1;
+      if (uit) x.straf++; if (geel && ++x.reeks === 3) { x.reeks = 0; x.straf++; }
+      if (g.length || geel || uit || rood) x.l.push({m, i, g:g.length, pen:g.filter(e => e[2] === "penalty").length, geel, uit, rood});
+    }
+  });
+  return {ms, zonder, l:[...P.values()]};
+}
+const tegenVan = (m, team) => m.h.id === team ? m.a : m.h, aantal = (n, een, veel) => `${n} ${n === 1 ? een : veel}`;
+function spelersDeel(rid, team){
+  const r = reeksen[rid]; haalBladen(rid, [team]);
+  if (!bladenKlaar(r, team)) return `<p class="leeg">${bladFout && !bladBezig ? "De spelerscijfers ophalen lukt nu niet. Probeer het straks opnieuw." : "Even geduld, de wedstrijdbladen komen binnen"}</p>`;
+  const s = spelersVan(r, team), k = scherm.spsort || "goals", orde = {goals:(a, b) => b.goals - a.goals || b.m - a.m, kaart:(a, b) => b.rood - a.rood || b.geel - a.geel, m:(a, b) => b.m - a.m || b.goals - a.goals}[k];
+  const l = s.l.filter(x => x.m).sort((a, b) => orde(a, b) || a.n.localeCompare(b.n, "nl")); if (!l.length) return `<p class="leeg">De bond toont voor deze ploeg geen wedstrijdbladen</p>`;
+  const alles = scherm.alles.has("spelers"), toon = alles ? l : l.slice(0, 12);
+  return `<div class="filters" role="group" aria-label="Sorteren op">${[["goals","Doelpunten"],["kaart","Kaarten"],["m","Matchen"]].map(([w, x]) => `<button class="chip" data-act="spsort" data-w="${w}" aria-pressed="${w === k}">${x}</button>`).join("")}</div>
+    <main style="padding-bottom:0"><div class="kaart spelers"><div class="sprij spkop"><span>Speler</span><i>M</i><i>${ic("bal")}<span class="weg">Doelpunten</span></i><i>${feit("geel")}<span class="weg">Gele kaarten</span></i><i>${feit("rood")}<span class="weg">Uitsluitingen</span></i></div>
+    ${toon.map(x => { const open = scherm.alles.has("sp:" + x.n); return `<button class="sprij" data-act="speler" data-w="${esc(x.n)}" aria-expanded="${open}"><span>${esc(x.n)}</span><i>${x.m}</i><i class="${x.goals ? "vet" : "stil"}">${x.goals}</i><i class="${x.geel ? "" : "stil"}">${x.geel}</i><i class="${x.rood ? "" : "stil"}">${x.rood}</i></button>` +
+      (open ? `<div class="spdetail">${x.l.length ? [...x.l].reverse().map(y => `<button data-act="wed" data-id="${esc(y.m.id)}"><small class="stil">${datum(y.m.d, {day:"numeric", month:"short"})}</small><span>${y.m.h.id === team ? "Thuis tegen" : "Uit bij"} ${esc(tegenVan(y.m, team).n)}</span><b>${[y.g && aantal(y.g, "goal", "goals") + (y.pen ? ` (${y.pen === y.g ? "" : y.pen + " op "}strafschop)` : ""), y.geel && "geel", y.uit && "twee keer geel", y.rood && "rood"].filter(Boolean).join(", ")}</b></button>`).join("") : `<p class="stil">Nog geen doelpunten of kaarten.</p>`}</div>` : ""); }).join("")}</div>
+    ${l.length > toon.length ? `<button class="link meer" data-act="allesvan" data-w="spelers">Toon alle ${l.length}</button>` : ""}<p class="stil bron" style="padding-top:0">Tik op een speler om te zien tegen wie. M: matchen gespeeld. Geteld door de app uit de wedstrijdbladen van de bond, enkel in ${esc(r.naam)}. Twee keer geel in één match telt als uitsluiting.${s.zonder ? ` Van ${aantal(s.zonder, "match", "matchen")} is er geen wedstrijdblad.` : ""}</p></main>`;
+}
+/* Weetjes die iets kunnen zeggen over de komende match. Enkel feiten uit dit seizoen, en enkel als ze echt opvallen. */
+function weetjes(r, t, tegen, s){
+  const uit = [], n = esc(t.n), g = {laat:0, tegenLaat:0, voor:0, teg:0, eerst:0, eerstW:0, achter:0, achterP:0, bank:0};
+  for (const m of s.ms) {
+    const b = bladen[m.id], k = m.h.id === t.id ? "h" : "a", go = (b?.ev || []).filter(e => isGoal(e[2]) || e[2] === "owngoal"), voor = e => (e[1] === k) !== (e[2] === "owngoal"), wij = go.filter(voor), zij = go.filter(e => !voor(e)), [x, y] = k === "h" ? [m.hg, m.ag] : [m.ag, m.hg];
+    if (wij.length !== x || zij.length !== y) continue;                       // enkel als het verslag volledig is
+    g.voor += x; g.teg += y; g.laat += wij.filter(e => e[0] > 75).length; g.tegenLaat += zij.filter(e => e[0] > 75).length; g.bank += wij.filter(e => e[2] !== "owngoal" && b[k][1].includes(e[3])).length;
+    const e0 = Math.min(...wij.map(e => e[0]), 999), e1 = Math.min(...zij.map(e => e[0]), 999); if (e0 < e1) { g.eerst++; if (x > y) g.eerstW++; } else if (e1 < e0) { g.achter++; if (x >= y) g.achterP++; }
+  }
+  const pct = (a, b) => b ? a / b : 0, bij = (kracht, tekst) => uit.push([kracht, tekst]);
+  if (g.voor >= 10 && pct(g.laat, g.voor) >= .3) bij(pct(g.laat, g.voor) * 2, `${n} maakte ${g.laat} van zijn ${g.voor} goals na de 75e minuut. Tot het einde blijven kijken dus.`);
+  if (g.teg >= 10 && pct(g.tegenLaat, g.teg) >= .3) bij(pct(g.tegenLaat, g.teg) * 2, `${n} slikte ${g.tegenLaat} van zijn ${g.teg} tegengoals na de 75e minuut.`);
+  if (g.eerst >= 4 && pct(g.eerstW, g.eerst) >= .75) bij(pct(g.eerstW, g.eerst), `Als ${n} als eerste scoort, wint het ${g.eerstW === g.eerst ? `altijd: al ${g.eerst} keer op ${g.eerst}` : `meestal: ${g.eerstW} van de ${g.eerst} keer`}.`);
+  if (g.eerst >= 4 && pct(g.eerstW, g.eerst) <= .4) bij(1 - pct(g.eerstW, g.eerst), `Als eerste scoren is voor ${n} geen garantie: het won maar ${g.eerstW} van de ${g.eerst} keer.`);
+  if (g.achter >= 4 && pct(g.achterP, g.achter) >= .5) bij(pct(g.achterP, g.achter) + .2, `${n} geeft niet snel op: na een achterstand pakte het nog punten in ${g.achterP} van de ${g.achter} matchen.`);
+  if (g.achter >= 4 && !g.achterP) bij(.9, `Komt ${n} als eerste achter, dan verliest het: al ${g.achter} keer op ${g.achter}.`);
+  if (g.voor >= 10 && pct(g.bank, g.voor) >= .2) bij(pct(g.bank, g.voor) * 2.5, `Invallers zijn belangrijk bij ${n}: zij maakten al ${g.bank} van de ${g.voor} goals.`);
+  const top = [...s.l].sort((a, b) => b.goals - a.goals)[0]; if (top && g.voor >= 10 && pct(top.goals, g.voor) >= .35) bij(pct(top.goals, g.voor) * 1.8, `${n} rekent sterk op ${esc(top.n)}: goed voor ${top.goals} van de ${g.voor} goals.`);
+  return uit.sort((a, b) => b[0] - a[0]).slice(0, 1).map(x => ({kracht:x[0], c:t.c, tekst:x[1]}));
+}
+function voorbeschouwing(m){
+  const r = reeksen[m.ri]; if (!magSpelers(m) || !magReeks(r) || m.hg !== null || m.live || m.st || m.d < vandaag()) return "";
+  const teams = [m.h, m.a], volg = [m.h, m.a].some(t => isFavTeam(t.id) || isFavClub(t.c)) || scherm.alles.has("voor:" + m.id);
+  if (!teams.some(t => gespeeldIn(r, t.id).length)) return "";
+  if (!volg && !teams.every(t => bladenKlaar(r, t.id))) return `<div class="kaart"><button class="rijknop" data-act="allesvan" data-w="voor:${esc(m.id)}">${ic("grafiek")}<span>Voorbeschouwing tonen<small class="stil" style="display:block">Wie is in vorm, wie is geschorst</small></span>${ic("rechts")}</button></div>`;
+  haalBladen(m.ri, teams.map(t => t.id));
+  if (!teams.every(t => bladenKlaar(r, t.id))) return `<h2>Voorbeschouwing</h2><p class="stil bron">${bladFout && !bladBezig ? "De voorbeschouwing ophalen lukt nu niet. Probeer het straks opnieuw." : "De voorbeschouwing wordt opgemaakt"}</p>`;
+  const prof = /pro league|super league/i.test(r.naam); let onzeker = false, ban = false;
+  const blokken = teams.map((t, i) => {
+    const s = spelersVan(r, t.id), N = s.ms.length, tegen = teams[1 - i], rijen = [], bij = (icoon, kop, l) => l.length && rijen.push(`<div class="vbrij"><span>${icoon}</span><div><b>${kop}</b>${l.map(x => `<p>${x}</p>`).join("")}</div></div>`);
+    const volgende = r.l.filter(x => (x.h.id === t.id || x.a.id === t.id) && x.hg === null && !x.st && x.d >= vandaag()).sort(opMoment)[0]?.id === m.id, recent = x => x.op.at(-1) >= N - 3, nm = x => `<strong>${esc(x.n)}</strong>`;
+    onzeker ||= s.zonder > 0;
+    const weg = new Set(volgende && !prof ? s.l.filter(x => x.straf && !x.fout).map(x => x.n) : []);
+    const vorm = s.l.filter(x => !weg.has(x.n) && recent(x)).map(x => { const l5 = x.l.filter(y => y.i >= N - 5), g = l5.reduce((q, y) => q + y.g, 0); let rij = 0; for (let j = N - 1; j >= 0 && x.l.some(y => y.i === j && y.g); j--) rij++; return {x, g, rij}; }).filter(y => y.g >= 3 || y.rij >= 2).sort((a, b) => b.g - a.g || b.rij - a.rij).slice(0, 2);
+    bij(ic("grafiek"), "In vorm", vorm.map(y => `${nm(y.x)}, ${aantal(y.g, "goal", "goals")} in de laatste ${Math.min(5, N)} matchen${y.rij > 1 ? ` en ${y.rij} matchen op rij gescoord` : ""}`));
+    const top = [...s.l].filter(x => !weg.has(x.n) && x.goals >= 3 && recent(x)).sort((a, b) => b.goals - a.goals || a.m - b.m)[0], eerder = s.l.filter(x => !weg.has(x.n) && recent(x)).map(x => ({x, g:x.l.filter(y => tegenVan(y.m, t.id).id === tegen.id).reduce((q, y) => q + y.g, 0)})).filter(y => y.g).sort((a, b) => b.g - a.g).slice(0, 2);
+    bij(ic("oog"), "In het oog te houden", [...(top ? [`${nm(top)}, topschutter met ${top.goals} goals in ${top.m} matchen${eerder.some(y => y.x === top) ? `. Scoorde dit seizoen ook al tegen ${esc(tegen.n)}` : ""}`] : []), ...eerder.filter(y => y.x !== top).map(y => `${nm(y.x)}, scoorde dit seizoen al ${y.g > 1 ? y.g + " keer " : ""}tegen ${esc(tegen.n)}`)]);
+    if (volgende && !prof) {
+      const waarom = x => { const y = x.l.at(-1); return y?.uit ? "twee keer geel in de vorige match" : "derde gele kaart"; }; ban = true;
+      bij(feit("rood"), "Vermoedelijk geschorst", [...weg].map(n => s.l.find(x => x.n === n)).map(x => `${nm(x)}, ${waarom(x)}`));
+      bij(feit("rood"), "Kreeg rood, schorsing onbekend", s.l.filter(x => x.roodOp >= Math.max(0, N - 4)).map(x => `${nm(x)}, rechtstreeks rood op ${datum(s.ms[x.roodOp].d, {day:"numeric", month:"long"})}`));
+      bij(feit("geel"), "Eén gele kaart van een schorsing", s.l.filter(x => x.reeks === 2 && !weg.has(x.n) && recent(x) && !x.fout).sort((a, b) => b.m - a.m).map(nm).reduce((q, x) => [q.length ? q[0] + ", " + x : x], []));
+    }
+    const mist = s.l.filter(x => !weg.has(x.n) && x.roodOp < 0 && N >= 5 && x.op.length && x.op.at(-1) <= N - 3 && x.op.at(-1) >= N - 7 && x.basis >= (x.op.at(-1) + 1) * .6).sort((a, b) => b.basis - a.basis).slice(0, 3);
+    bij(ic("ploeg"), "Laatste matchen niet op het blad", mist.map(x => `${nm(x)}, vaste waarde maar al ${N - 1 - x.op.at(-1)} matchen niet geselecteerd`));
+    return {t, rijen, w:weetjes(r, t, tegen, s)};
+  });
+  const w = blokken.flatMap(b => b.w).sort((a, b) => b.kracht - a.kracht).slice(0, 2);
+  if (!w.length && !blokken.some(b => b.rijen.length)) return "";
+  return `<h2>Voorbeschouwing</h2>${blokken.map(b => `<div class="kaart vb"><div class="opvkop">${embleem(b.t.c)}<b>${esc(b.t.n)}</b></div>${b.rijen.join("") || `<p class="stil">Niets bijzonders op dit moment.</p>`}</div>`).join("")}
+    ${w.length ? `<h2>Weetje${w.length > 1 ? "s" : ""}</h2><div class="kaart vb">${w.map(x => `<div class="vbrij weet">${embleem(x.c)}<p>${x.tekst}</p></div>`).join("")}</div>` : ""}
+    <p class="stil bron" style="padding-top:0">${ban ? "Schorsingen zijn door de app geteld: drie gele kaarten in de competitie of twee in één match is één match schorsing. Dit is niet officieel. " : ""}Blessures maakt de bond niet bekend. Staat iemand niet op het blad, dan weten we dus niet waarom.${onzeker ? " Van sommige matchen ontbreekt het wedstrijdblad." : ""}</p>`;
 }
 function wedScherm(m){
   const alle = [...alleMatchen().values()].filter(x => x.id !== m.id).sort(opMoment), onderling = alle.filter(x => [x.h.id, x.a.id].includes(m.h.id) && [x.h.id, x.a.id].includes(m.a.id));
@@ -1220,7 +1339,7 @@ function wedScherm(m){
   return lichteKop(m.r || "Wedstrijd", langeDatum(m.d), `<button class="rond" data-act="terug" aria-label="Terug">${ic("links")}</button>`, ster(isFavMatch(m), "stermatch", m.id, "deze wedstrijd")) + `<main>
     <div class="kaart duel${netGewijzigd(m) ? " net" : ""}">${kant(m.h)}<div><b>${m.hg !== null ? `${m.hg} - ${m.ag}` : esc(m.u)}</b>${m.pen ? `<span class="stil">Na strafschoppen ${m.pen}</span>` : ""}${isNu(m) ? `<span class="live">${m.live ? "Live" : "Bezig"}</span>` : m.st ? `<span>${esc(m.st)}</span>` : ""}</div>${kant(m.a)}</div>
     <div class="keuze${vgl ? " vier" : stand ? "" : " twee"}" role="group" aria-label="Wat tonen">${[["info","Info"], vgl && ["vgl","Vergelijk"],["onderling","Onderling"], stand && ["stand","Stand"]].filter(Boolean).map(([w, x]) => `<button data-act="blad" data-w="${w}" aria-pressed="${blad === w}">${x}</button>`).join("")}</div>
-    ${blad !== "info" ? "" : `<div class="kaart"><div class="info">${ic("klok")}<span>Start</span><b>${esc(m.u)}</b></div>${plekken[m.id] ? routeRij(plekken[m.id], plekken["t" + m.id]) : ""}${rij("wedics","kalender","Zet in agenda")}${rij("deel","deel","Delen")}</div>${verslagBlok(m)}
+    ${blad !== "info" ? "" : `<div class="kaart"><div class="info">${ic("klok")}<span>Start</span><b>${esc(m.u)}</b></div>${plekken[m.id] ? routeRij(plekken[m.id], plekken["t" + m.id]) : ""}${rij("wedics","kalender","Zet in agenda")}${rij("deel","deel","Delen")}</div>${voorbeschouwing(m)}${verslagBlok(m)}
     ${m.ri ? `<h2>Reeks</h2><div class="kaart">${reeksRij(m.ri, m.r, "Reeks bekijken")}${[m.h, m.a].map(t => { const p = plaatsTekst(m.ri, t.id), v = reeksen[m.ri]?.stand ? balans(reeksen[m.ri].l, t.id).vorm : []; return p ? `<div class="info">${embleem(t.c)}<span>${esc(t.n)}<small class="stil" style="display:block">${p}</small></span>${vormRij(v)}</div>` : ""; }).join("")}</div>` : ""}`}</main>
     ${blad === "vgl" ? `<main>${vgl}</main>` : ""}${blad === "stand" ? standDeel(reeksen[m.ri]) : ""}${blad === "onderling" ? kantRij([["","Alle matchen"],["1","Thuisploeg thuis, bezoekers uit"]]) + blok("Tegen elkaar", onderling) + zelfdeTegen(m) + laatste(m.h, "h") + laatste(m.a, "a") : ""}${blad === "stand" || blad === "vgl" ? "" : geenScore([m])}`;
 }
@@ -1428,6 +1547,7 @@ function icoonKeuze(){
 
 /* ---------- Schermen ---------- */
 const vormen = {
+  oog:'<path d="M2.500 12c2.500-4.500 5.800-6.500 9.500-6.500s7 2 9.500 6.500c-2.500 4.500-5.800 6.500-9.500 6.500s-7-2-9.500-6.500z"/><circle cx="12" cy="12" r="2.800"/>',
   grafiek:'<path d="M5 20v-7M12 20V5M19 20v-10"/>',
   omlaag:'<path d="M6 9l6 6 6-6"/>', omhoog:'<path d="M6 15l6-6 6 6"/>',
   deel:'<path d="M12 15V4M8 7.500L12 3.500l4 4M7 11H5v9.500h14V11h-2"/>',
@@ -2337,6 +2457,8 @@ const acties = {
   },
   agendaploeg(){ return openAgenda(); },
   agendaklaar(){ if (!agendaNu?.klaar) return; download("voetbal-agenda.ics", maakIcs(...agendaNu.l), "text/calendar"); $("#agendadlg").close(); },
+  spsort(b){ scherm.spsort = b.dataset.w; return tekenRijen(); },
+  speler(b){ const k = "sp:" + b.dataset.w; scherm.alles.has(k) ? scherm.alles.delete(k) : scherm.alles.add(k); return teken(); },
   elf(b){ scherm.elf = b.dataset.w; return teken(); },
   wedics(){ const m = alleMatchen().get(scherm.wed), e = {...alsAfspraak(m, m.h.id), titel:`${m.h.n} - ${m.a.n}`, type:"tornooi"}; download(`voetbal-${m.d}.ics`, maakIcs({...e, duur:2}), "text/calendar"); },
   nieuw(){ eventForm(); },
