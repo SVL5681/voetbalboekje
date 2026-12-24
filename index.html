@@ -418,7 +418,8 @@ fieldset input:focus-visible+span{outline:3px solid var(--focus);outline-offset:
 #fotodlg img{width:100%;max-height:70dvh;object-fit:contain;display:block;border-radius:12px}
 #fotodlg .chips{justify-content:space-between;padding:14px 0 0}
 #melding{position:fixed;left:50%;translate:-50% 0;bottom:calc(96px + env(safe-area-inset-bottom));background:var(--inkt);color:var(--kaart);border-radius:22px;padding:11px 20px;z-index:5;width:max-content;max-width:90vw}
-#melding:empty{display:none}
+#melding:empty{display:none}#melding:has(button){display:flex;align-items:center;gap:14px;padding:4px 8px 4px 20px}
+#melding button{border:0;background:none;color:inherit;font-weight:700;min-height:44px;padding:0 12px;white-space:nowrap;text-decoration:underline;text-underline-offset:3px}
 #nieuweversie{position:fixed;left:14px;bottom:calc(100px + env(safe-area-inset-bottom));z-index:4;min-height:46px;padding:0 18px;border:0;border-radius:23px;background:var(--inkt);color:var(--kaart);box-shadow:0 3px 14px #0004}
 #nieuweversie[hidden]{display:none}#nieuweversie b{margin-left:8px;text-decoration:underline;text-underline-offset:3px}
 [hidden]{display:none!important}
@@ -465,7 +466,13 @@ const dag = s => new Date(s + "T12:00:00");
 const datum = (s, o) => new Intl.DateTimeFormat("nl-BE", o).format(dag(s));
 const langeDatum = s => datum(s, {weekday:"long", day:"numeric", month:"long", year:"numeric"});
 let meldTimer;
-function meld(t){ $("#melding").textContent = t; clearTimeout(meldTimer); meldTimer = setTimeout(() => $("#melding").textContent = "", 3500); }
+/* terug = wat er moet gebeuren als je op Ongedaan maken tikt. Dan blijft de melding langer staan. */
+let meldTerug = null;
+function meld(t, terug){
+  const m = $("#melding"); m.textContent = t; meldTerug = terug || null; clearTimeout(meldTimer);
+  if (terug) m.insertAdjacentHTML("beforeend", `<button data-act="ongedaan">Ongedaan maken</button>`);
+  meldTimer = setTimeout(() => { m.textContent = ""; meldTerug = null; }, terug ? 8000 : 3500);
+}
 
 /* ---------- Opslag: alles blijft in deze browser ---------- */
 let db, events = [], inst = {ploeg:"", club:"", kleur:"", wissel:false, stand:"", mijn:""};
@@ -1227,11 +1234,16 @@ const gevolgd = m => isFavReeks(m.ri) || [m.h, m.a].some(t => isFavTeam(t.id) ||
 const isFavMatch = m => favs.los.some(l => l.id === m.id) || (!favs.uit.includes(m.id) && gevolgd(m));
 async function zetClub(id, aan){
   if (aan && favs.clubs.length >= MAX_CLUBS && !isFavClub(id)) return meld(`Je kunt ${MAX_CLUBS} clubs volgen`);
-  favs.clubs = favs.clubs.filter(c => c !== id).concat(aan ? id : []);
-  await bewaarFavs(); meld(aan ? "Club toegevoegd aan favorieten" : "Club uit favorieten gehaald"); ververs();
+  const terug = favsOnthouden("clubs"); favs.clubs = favs.clubs.filter(c => c !== id).concat(aan ? id : []);
+  await bewaarFavs(); meld(aan ? "Club toegevoegd aan favorieten" : "Club uit favorieten gehaald", !aan && terug); ververs();
 }
 const ster = (aan, act, id, wat) => `<button class="ster${aan ? " aan" : ""}" data-act="${act}" data-id="${esc(id)}" aria-pressed="${aan}" aria-label="Favoriet: ${esc(wat)}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.500l2.600 5.400 5.900.8-4.300 4.100 1 5.900-5.200-2.800-5.200 2.800 1-5.900-4.300-4.100 5.900-.8z"/></svg></button>`;
 const bewaarFavs = () => metaPut("favs", favs);
+/* Favorieten zoals ze nu zijn, met de volgorde en de kleurclub erbij. Geeft een functie die ze terugzet. */
+function favsOnthouden(...lijsten){
+  const f = Object.fromEntries(lijsten.map(k => [k, [...favs[k]]])), {club, kleur, ploeg, mijn} = inst;
+  return async () => { Object.assign(favs, f); inst = {...inst, club, kleur, ploeg, mijn}; await bewaarFavs(); await metaPut("inst", inst); ververs(); };
+}
 async function zetTeam(t, aan){
   favs.teams = favs.teams.filter(x => x.id !== t.id);
   if (aan) { if (favs.teams.length >= MAX_TEAMS) return meld(`Je kunt ${MAX_TEAMS} teams volgen`); favs.teams.push(t); }
@@ -2629,12 +2641,12 @@ addEventListener("submit", async ev => {
       const nieuw = l.map(y => ({id:nieuwId(), type:y.type, titel:y.tegen[0].toUpperCase() + y.tegen.slice(1), thuis:y.thuis, datum:y.d, samen:"", uur:y.uur, plaats:"", notitie:"", club:y.type === "tornooi" ? "" : clubVanTegen(y.tegen), ploeg:eigenNaam(x), ploegClub:x.club, games:y.type === "tornooi" ? [] : [leegMatch()]}));
       try { for (const e of nieuw) await bewaar(e); } finally { f.klaar = false; mengen(); }
       $("#formdlg").close(); navigator.storage?.persist?.(); await teken(); adressenBij(nieuw.filter((e, i) => !l[i].gok).map(e => e.id)).catch(console.warn);
-      return meld(`${l.length} ${l.length === 1 ? "afspraak" : "afspraken"} toegevoegd`);
+      return meld(`${l.length} ${l.length === 1 ? "afspraak" : "afspraken"} toegevoegd`, () => evenementenWeg(nieuw.map(e => e.id)));
     }
     if (f.dataset.form === "programma") {
       const e = huidig(), l = leesProgramma(d.lijst, e).filter(x => !x.fout); if (!l.length) return meld("Geen matchen gevonden");
-      e.games.push(...l.map(x => leegMatch({tegen:x.tegen, uur:x.uur, veld:x.veld, club:clubVanTegen(x.tegen)})));
-      await bewaar(e); $("#formdlg").close(); await teken(); return meld(`${l.length} ${l.length === 1 ? "match" : "matchen"} toegevoegd`);
+      const nieuw = l.map(x => leegMatch({tegen:x.tegen, uur:x.uur, veld:x.veld, club:clubVanTegen(x.tegen)})), ids = new Set(nieuw.map(g => g.id)); e.games.push(...nieuw);
+      await bewaar(e); $("#formdlg").close(); await teken(); return meld(`${l.length} ${l.length === 1 ? "match" : "matchen"} toegevoegd`, () => matchenTerug(e.id, g => g.filter(y => !ids.has(y.id))));
     }
     if (f.dataset.form === "match") {
       if (!d.tegen) return meld("Vul een tegenstander in");
@@ -2936,7 +2948,13 @@ $("#backupkies").addEventListener("change", async ev => {
 /* ---------- Knoppen ---------- */
 $("#borddlg").addEventListener("close", schermSlaap);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && $("#borddlg").open) schermWakker(); });
+async function evenementenWeg(ids){
+  const weg = new Set(ids); await schrijf(["events"], s => ids.forEach(id => s("events").delete(id)));
+  ruw = ruw.filter(e => !weg.has(e.id)); events = events.filter(e => !weg.has(e.id));
+}
+async function matchenTerug(id, doe){ const e = events.find(x => x.id === id); if (!e) return; e.games = doe(e.games); await bewaar(e); }
 const acties = {
+  async ongedaan(){ const f = meldTerug; if (!f) return; meldTerug = null; $("#melding").textContent = ""; await f(); mengen(); await teken(); meld("Teruggezet"); },
   boven(){ scrollTo({top:0, behavior:scrollY > 5000 || matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth"}); },
   tab(b){
     if (b.dataset.tab === "agenda" && scherm.tab === "agenda" && scrollY < 5 && !["id","wed","ploeg","club","reeks","zoek","eigen"].some(k => scherm[k])) scherm.dag = vandaag();     // nog eens op Agenda tikken = terug naar vandaag
@@ -2992,8 +3010,8 @@ const acties = {
   zoek(){ zoek.nr++; Object.assign(zoek, LEEG(), {woord:"", bezig:false}); return stap({zoek:true}).then(() => $("#zoekveld")?.focus()); },
   async recentweg(){ recent = []; await metaPut("recent", recent); return teken(); },
   async sterrecent(b){
-    const x = recent.find(y => y.act === "ploegvan" && y.id === b.dataset.id), aan = !isFavTeam(x.id);
-    await zetTeam({id:x.id, club:x.club, naam:x.naam}, aan); if (isFavTeam(x.id) === aan) meld(aan ? "Toegevoegd aan favorieten" : "Uit favorieten gehaald"); ververs(); return teken();
+    const x = recent.find(y => y.act === "ploegvan" && y.id === b.dataset.id), aan = !isFavTeam(x.id), terug = favsOnthouden("teams");
+    await zetTeam({id:x.id, club:x.club, naam:x.naam}, aan); if (isFavTeam(x.id) === aan) meld(aan ? "Toegevoegd aan favorieten" : "Uit favorieten gehaald", !aan && terug); ververs(); return teken();
   },
   zoekop(b){ zoek.woord = b.dataset.w; $("#zoekveld").value = zoek.woord; return zoekBond(); },
   async gezien(){ const weg = new Set(nieuwsLijst().map(x => x.id)); nieuws = nieuws.filter(x => !weg.has(x.id)); nieuwsAlles = false; await metaPut("nieuws", nieuws); meld("Alles gezien"); return teken(); },
@@ -3009,8 +3027,8 @@ const acties = {
   async sterreeks(b){
     const id = b.dataset.id, aan = !isFavReeks(id);
     if (aan && favs.reeksen.length >= MAX_REEKSEN) return meld(`Je kunt ${MAX_REEKSEN} reeksen volgen`);
-    favs.reeksen = favs.reeksen.filter(r => r.id !== id).concat(aan ? {id, naam:reeksen[id]?.naam || b.dataset.naam} : []);
-    await bewaarFavs(); meld(aan ? "Reeks toegevoegd aan favorieten" : "Reeks uit favorieten gehaald"); laadZicht();
+    const terug = favsOnthouden("reeksen"); favs.reeksen = favs.reeksen.filter(r => r.id !== id).concat(aan ? {id, naam:reeksen[id]?.naam || b.dataset.naam} : []);
+    await bewaarFavs(); meld(aan ? "Reeks toegevoegd aan favorieten" : "Reeks uit favorieten gehaald", !aan && terug); laadZicht();
     if (scherm.tab !== "competities" || scherm.reeks || scherm.zoek) return teken();
     const top = b.getBoundingClientRect().top; await teken();                  // bovenaan komt er een rij bij of af: hou de lijst op haar plaats
     const x = gelijke({act:"sterreeks", id}).at(-1); if (x && scrollY > 0) scrollBy(0, x.getBoundingClientRect().top - top);
@@ -3033,15 +3051,15 @@ const acties = {
   },
   ploegvan(b){ if (isNr(b.dataset.id)) return stap({ploeg:favs.teams.find(t => t.id === b.dataset.id) || {id:b.dataset.id, club:b.dataset.club, naam:b.dataset.naam}}); },
   async sterteam(b){
-    const t = scherm.ploeg?.id === b.dataset.id ? scherm.ploeg : favs.teams.find(x => x.id === b.dataset.id) || (scherm.zoek ? (({id, club, naam}) => ({id, club, naam}))(zoek.teams.find(x => x.id === b.dataset.id)) : {...clubTeams[scherm.club].find(x => x.id === b.dataset.id), club:scherm.club}), aan = !isFavTeam(t.id);
-    await zetTeam(t, aan); if (isFavTeam(t.id) === aan) meld(aan ? "Toegevoegd aan favorieten" : "Uit favorieten gehaald"); ververs(); return teken();
+    const t = scherm.ploeg?.id === b.dataset.id ? scherm.ploeg : favs.teams.find(x => x.id === b.dataset.id) || (scherm.zoek ? (({id, club, naam}) => ({id, club, naam}))(zoek.teams.find(x => x.id === b.dataset.id)) : {...clubTeams[scherm.club].find(x => x.id === b.dataset.id), club:scherm.club}), aan = !isFavTeam(t.id), terug = favsOnthouden("teams");
+    await zetTeam(t, aan); if (isFavTeam(t.id) === aan) meld(aan ? "Toegevoegd aan favorieten" : "Uit favorieten gehaald", !aan && terug); ververs(); return teken();
   },
   async stermatch(b){
-    const m = alleMatchen().get(b.dataset.id), team = gevolgd(m), aan = !isFavMatch(m);
+    const m = alleMatchen().get(b.dataset.id), team = gevolgd(m), aan = !isFavMatch(m), terug = favsOnthouden("los", "uit");
     favs.los = favs.los.filter(l => l.id !== m.id); favs.uit = favs.uit.filter(i => i !== m.id);
     if (aan && !team) favs.los.push({id:m.id, team:scherm.ploeg?.id || m.h.id});
     if (!aan && team) favs.uit.push(m.id);
-    await bewaarFavs(); meld(aan ? "Wedstrijd bij favorieten" : "Wedstrijd uit favorieten gehaald"); ververs(); return teken();
+    await bewaarFavs(); meld(aan ? "Wedstrijd bij favorieten" : "Wedstrijd uit favorieten gehaald", !aan && terug); ververs(); return teken();
   },
   favplus(){
     kiesPloeg(async (naam, club, t) => { await zetTeam({id:t.id, club, naam:t.naam}, true); meld("Toegevoegd aan favorieten"); ververs(); return teken(); }, {}, true);
@@ -3101,7 +3119,7 @@ const acties = {
   async stereigen(b){
     const x = favs.eigen.find(y => y.id === b.dataset.id), n = eigenEvents(x).length;
     if (!confirm(`${eigenNaam(x)} uit je favorieten halen?${n ? " De afspraken die je toevoegde, blijven in je agenda." : ""}`)) return;
-    favs.eigen = favs.eigen.filter(y => y !== x); await bewaarFavs(); meld("Uit favorieten gehaald");
+    const terug = favsOnthouden("eigen"); favs.eigen = favs.eigen.filter(y => y !== x); await bewaarFavs(); meld("Uit favorieten gehaald", terug);
     if (scherm.eigen) return acties.terug(); return teken();
   },
   async gevonden(b){
@@ -3144,8 +3162,8 @@ const acties = {
   match(b){ matchForm(huidig().games.find(g => g.id === b.dataset.id)); },
   async matchweg(b){
     if (!confirm("Deze match verwijderen?")) return;
-    const e = huidig(); e.games = e.games.filter(g => g.id !== b.dataset.id);
-    await bewaar(e); $("#formdlg").close(); teken();
+    const e = huidig(), i = e.games.findIndex(g => g.id === b.dataset.id), g = e.games[i]; e.games = e.games.filter(y => y !== g);
+    await bewaar(e); $("#formdlg").close(); teken(); if (g) meld("Match verwijderd", () => matchenTerug(e.id, l => [...l.slice(0, i), g, ...l.slice(i)]));
   },
   async score(b){
     const e = huidig(), g = e.games.find(x => x.id === b.dataset.id), d = +b.dataset.d, v = b.dataset.veld, was = g[v] || 0;
@@ -3181,8 +3199,8 @@ const acties = {
   },
   async wis(b){
     if (!confirm("De score van deze match wissen?")) return;
-    const e = huidig(); Object.assign(e.games.find(x => x.id === b.dataset.id), {wij:null, zij:null, eigen:null, klok:undefined, loop:undefined});
-    await bewaar(e); teken();
+    const e = huidig(), g = e.games.find(x => x.id === b.dataset.id), {wij, zij, eigen, klok, loop} = g; Object.assign(g, {wij:null, zij:null, eigen:null, klok:undefined, loop:undefined});
+    await bewaar(e); teken(); meld("Score gewist", () => matchenTerug(e.id, l => l.map(y => y.id === g.id ? {...y, wij, zij, eigen, klok, loop} : y)));
   },
   fotoplus(){ $("#fotokies").click(); },
   async foto(b){
@@ -3192,7 +3210,8 @@ const acties = {
   },
   async fotoweg(b){
     if (!confirm("Deze foto uit de app verwijderen?")) return;
-    await schrijf(["fotos"], s => s("fotos").delete(b.dataset.id)); $("#fotodlg").close(); teken();
+    const f = await vraag(lees("fotos").get(b.dataset.id)); await schrijf(["fotos"], s => s("fotos").delete(b.dataset.id)); $("#fotodlg").close(); teken();
+    if (f) meld("Foto verwijderd", () => schrijf(["fotos"], s => s("fotos").put(f)));
   },
   ics(){ const e = huidig(); download(`voetbal-${e.datum}.ics`, maakIcs(e), "text/calendar"); },
   async verwijder(){
@@ -3200,6 +3219,7 @@ const acties = {
     if (!confirm(e.off ? `Je eigen score, notitie en ${fotos.length} foto's van deze match wissen? De match zelf blijft staan.` : `"${titel(e)}" verwijderen, samen met de scores en ${fotos.length} foto's?`)) return;
     await schrijf(["events","fotos"], s => { s("events").delete(e.id); fotos.forEach(f => s("fotos").delete(f.id)); });
     ruw = ruw.filter(x => x.id !== e.id); events = events.filter(x => x.id !== e.id); acties.terug();
+    meld(e.off ? "Eigen gegevens gewist" : "Verwijderd", async () => { await schrijf(["events","fotos"], s => { s("events").put(e); fotos.forEach(f => s("fotos").put(f)); }); ruw = ruw.filter(x => x.id !== e.id).concat(e); });
   },
   async export(){
     const fotos = await vraag(lees("fotos").getAll());
