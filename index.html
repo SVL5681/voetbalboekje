@@ -157,6 +157,7 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .mijnkop{display:flex;align-items:center;gap:10px}.mijnkop b{flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.2}
 .mijnkop strong{font-size:1.5rem;white-space:nowrap}.mijnkop small{font-size:.85rem;font-weight:500;color:var(--zacht)}
 .mijn p{margin:4px 0 4px;font-size:.88rem}
+
 .mijnvorm{display:flex;align-items:center}.mijnvorm span{flex:1;font-size:.88rem}
 .mijnvorm button{width:36px;height:44px;display:grid;place-items:center}
 .mijnvorm i{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;font-style:normal;font-size:.85rem;font-weight:700;color:#fff}
@@ -279,6 +280,7 @@ button.reeks .ic{width:16px;height:16px}
 .weg{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 .vorm{display:inline-flex;margin:0 -2px;vertical-align:middle}.vorm button{width:28px;height:44px;display:grid;place-items:center}.vorm button:active i{transform:scale(.88)}.vglvorm .vorm button{width:26px}.vglvorm .vorm i{width:22px;height:22px}.vglvorm .stil{font-size:.82rem}
 .vorm i{width:24px;height:24px;border-radius:7px;display:grid;place-items:center;font-style:normal;font-size:.78rem;font-weight:700;color:#fff}
+.info .vorm{flex:none}.stand .vorm button{width:24px}.stand .vorm i{width:21px;height:21px}.vorm .volgt,.stand .vorm .volgt{width:28px;padding-left:4px}.vorm .volgt .embleem{width:21px;height:21px;margin:0}
 .vW{background:#0c7a45}.vG{background:#626873}.vV{background:#b3261e}
 
 .dagblok{content-visibility:auto;contain-intrinsic-size:auto 150px}
@@ -820,7 +822,10 @@ function balans(l, team, kant){
 }
 const VORM = {W:"gewonnen", G:"gelijk", V:"verloren"}, plus = n => n > 0 ? "+" + n : String(n ?? "-");
 /* De gekleurde blokjes van de laatste vijf. Elk blokje opent zijn wedstrijd. */
-const vormRij = v => v.length ? `<span class="vorm" role="group" aria-label="Laatste matchen">${v.map(([x, m]) => `<button data-act="wed" data-id="${esc(m.id)}" aria-label="${esc(`${VORM[x]}, ${m.h.n} ${m.hg} - ${m.ag} ${m.a.n}`)}"><i class="v${x}">${x}</i></button>`).join("")}</span>` : `<span class="stil">-</span>`;
+/* De eerstvolgende match van een ploeg, eventueel enkel thuis of uit */
+const volgendeVan = (l, id, kant) => { const nu = vandaag() + new Date().toTimeString().slice(0, 5); return l.filter(m => (kant ? m[kant].id === id : m.h.id === id || m.a.id === id) && m.hg === null && !m.live && !m.st && m.d + m.u >= nu).sort(opMoment)[0]; };
+const volgTegel = (m, id) => { if (!m) return ""; const thuis = m.h.id === id, zij = thuis ? m.a : m.h; return `<button class="volgt" data-act="wed" data-id="${esc(m.id)}" aria-label="${esc(`Volgende match, ${datum(m.d, {day:"numeric", month:"long"})}, ${thuis ? "thuis tegen" : "uit bij"} ${zij.n}`)}">${embleem(zij.c)}</button>`; };
+const vormRij = (v, volg = "") => v.length || volg ? `<span class="vorm" role="group" aria-label="Laatste matchen">${v.map(([x, m]) => `<button data-act="wed" data-id="${esc(m.id)}" aria-label="${esc(`${VORM[x]}, ${m.h.n} ${m.hg} - ${m.ag} ${m.a.n}`)}"><i class="v${x}">${x}</i></button>`).join("")}${volg}</span>` : `<span class="stil">-</span>`;
 const plaatsIn = (reeks, team) => { const r = reeksen[reeks]; return r?.stand ? r.standen.find(s => s.soort === "generalRanking")?.rijen.find(x => x.id === team) : null; };
 const plaatsTekst = (reeks, team) => { const x = plaatsIn(reeks, team); return x?.p && x.m ? `${x.p}e van ${reeksen[reeks].standen[0].rijen.length}, ${x.pt} ${x.pt === 1 ? "punt" : "punten"}` : ""; };
 const reeksRij = (id, naam, sub) => `<button class="rijknop" data-act="reeks" data-id="${esc(id)}">${ic("beker")}<span>${esc(naam)}<small class="stil" style="display:block">${esc(sub)}</small></span>${ic("rechts")}</button>`;
@@ -940,11 +945,12 @@ function standDeel(r){
     const n = scherm.vormN || 5, kant = scherm.vormKant || "", af = r.l.filter(m => m.hg !== null && !m.live).sort(opMoment);
     const van = id => balans(af.filter(m => kant ? m[kant].id === id : m.h.id === id || m.a.id === id).slice(-n), id);
     const rijen = alg.rijen.map(x => ({...van(x.id), id:x.id, c:x.c, n:x.n})).sort((a, b) => b.pt - a.pt || b.w - a.w || opSaldo(a, b));
+    const volgt = new Map(n === 5 ? alg.rijen.map(x => [x.id, volgTegel(volgendeVan(r.l, x.id, kant), x.id)]) : []), heeftVolg = [...volgt.values()].some(Boolean);
     const knop = (act, w, tekst, aan) => `<button class="chip" data-act="${act}" data-w="${w}" aria-pressed="${aan}">${tekst}</button>`;
     t = `<div class="vormkeuze"><div role="group" aria-label="Aantal matchen">${[5, 10, 15].map(x => knop("vormn", x, `Laatste ${x}`, x === n)).join("")}</div><div role="group" aria-label="Thuis of uit">${[["","Alles"],["h","Thuis"],["a","Uit"]].map(([w, x]) => knop("vormkant", w, x, w === kant)).join("")}</div></div>` +
-      (n === 5 ? tabel([["Laatste vijf","Laatste vijf matchen, de recentste rechts"],["Ptn","Punten in deze matchen"]], rijen.map(x => [x, [vormRij(x.vorm), x.pt]]), r.cat) : tabel(STAND, rijen.map(rijStand), r.cat));
+      (n === 5 ? tabel([["Laatste vijf","Laatste vijf matchen, de recentste rechts"],["Ptn","Punten in deze matchen"]], rijen.map(x => [x, [vormRij(x.vorm, volgt.get(x.id)), x.pt]]), r.cat) : tabel(STAND, rijen.map(rijStand), r.cat));
     const kort = rijen.filter(x => x.m < n).length;
-    uitleg = `Wie is nu het best in vorm? Gerangschikt op de punten uit de laatste ${n} matchen${kant ? kant === "h" ? " thuis" : " op verplaatsing" : ""}, berekend door de app.${kort ? ` Speelde een ploeg er nog geen ${n}, dan telt wat er al is.` : ""} ${n === 5 ? "W: gewonnen, G: gelijk, V: verloren. De recentste match staat rechts. Tik op een blokje om die wedstrijd te openen." : "M: gespeeld, W: gewonnen, G: gelijk, V: verloren, +/-: doelpuntensaldo."}`;
+    uitleg = `Wie is nu het best in vorm? Gerangschikt op de punten uit de laatste ${n} matchen${kant ? kant === "h" ? " thuis" : " op verplaatsing" : ""}, berekend door de app.${kort ? ` Speelde een ploeg er nog geen ${n}, dan telt wat er al is.` : ""} ${n === 5 ? `W: gewonnen, G: gelijk, V: verloren. De recentste match staat rechts. Tik op een blokje om die wedstrijd te openen.${heeftVolg ? ` Het embleem achteraan is de volgende tegenstander${kant ? kant === "h" ? " thuis" : " op verplaatsing" : ""}.` : ""}` : "M: gespeeld, W: gewonnen, G: gelijk, V: verloren, +/-: doelpuntensaldo."}`;
   }
   else if (k === "thuis" || k === "uit") { t = tabel(STAND, alg.rijen.map(x => ({...balans(r.l, x.id, k === "thuis" ? "h" : "a"), id:x.id, c:x.c, n:x.n})).sort((a, b) => b.pt - a.pt || b.w - a.w || b.ds - a.ds || b.vo - a.vo).map(rijStand), r.cat); uitleg += " Berekend door de app uit de officiële uitslagen."; }
   else {
@@ -1039,7 +1045,7 @@ function reeksInhoud(id, fav){
   return `<main style="padding-bottom:0"><div class="keuze${oefen ? " twee" : schema ? " vier" : ""}" role="group" aria-label="Wat tonen">${schema ? knop("schema", "Schema") : oefen ? "" : knop("stand", r && !r.toonStand && !r.fair ? "Ploegen" : "Stand")}${knop("uitslagen", "Uitslagen")}${knop("programma", "Programma")}${schema ? knop("ploegen", "Ploegen") : ""}</div></main>` +
     (oefen ? `<p class="stil bron" style="padding-top:0">Alle vriendschappelijke matchen van deze leeftijd in heel het land.</p>` : "") +
     (!r ? `<p class="leeg">${laden ? "Even geduld, de reeks komt binnen" : fout ? "De reeks ophalen is niet gelukt" : ""}</p>`
-      : d === "schema" ? schemaDeel(id) : d === "stand" || d === "ploegen" ? (mijnIn(r, fav).length > 1 ? standDeel(r) + standVan(r, fav) : standVan(r, fav) + standDeel(r)) : d === "uitslagen" ? perWeek(voorbij, "Nog niets gespeeld") : perWeek(straks, "Geen wedstrijden meer gepland")) + (r && d !== "stand" && d !== "ploegen" ? geenScore(r.l) : "") +
+      : d === "schema" ? schemaDeel(id) : d === "stand" || d === "ploegen" ? (mijnIn(r, fav).length > 1 ? standDeel(r) + standVan(r, fav) : standVan(r, fav) + standDeel(r) + (x => x ? `<main style="padding-bottom:0">${verloopBlok(r, x.id)}</main>` : "")(mijnIn(r, fav)[0])) : d === "uitslagen" ? perWeek(voorbij, "Nog niets gespeeld") : perWeek(straks, "Geen wedstrijden meer gepland")) + (r && d !== "stand" && d !== "ploegen" ? geenScore(r.l) : "") +
     `<p class="stil bron">${laden ? "Gegevens worden opgehaald…" : fout ? `Ophalen is niet gelukt. ${uur ? `Je ziet de gegevens van ${uur}.` : foutTekst()}` : uur ? `Bron: Voetbal Vlaanderen / KBVB, opgehaald ${uur}.` : ""} <button class="link" data-act="ververs">Vernieuwen</button></p>`;
 }
 /* Opvallend: lopende reeksen van een ploeg, geteld vanaf de laatste match. Ontbreekt er een uitslag, dan stopt de telling daar. */
@@ -1069,10 +1075,10 @@ function opvallend(l, team){
 const opvallendRijen = x => x.map(([goed, tekst]) => `<div class="info opv ${goed ? "goed" : "min"}">${ic(goed ? "omhoog" : "omlaag")}<span>${tekst}</span></div>`).join("");
 /* Reeksen en seizoenscijfers van één ploeg */
 function ploegCijfers(team){
-  const l = (kalenders[team]?.l || []).filter(m => m.ri?.startsWith("CHP_")), b = balans(l, team), h = balans(l, team, "h"), a = balans(l, team, "a"), rs = reeksenVan(team);
+  const l = (kalenders[team]?.l || []).filter(m => m.ri?.startsWith("CHP_")), b = balans(l, team), h = balans(l, team, "h"), a = balans(l, team, "a"), rs = reeksenVan(team), volg = volgTegel(volgendeVan(l, team), team);
   const c = (i, t, n) => `<div class="info">${ic(i)}<span>${t}</span><b>${n}</b></div>`, wgv = x => `${x.w}-${x.g}-${x.v}`;
   return (rs.length ? `<h2>Reeksen</h2><div class="kaart">${rs.map(([id, n]) => reeksRij(id, n, reeksSub(id, team))).join("")}</div>` : "") +
-    (b.m ? `${(o => o.length ? `<h2>Opvallend</h2><div class="kaart">${opvallendRijen(o)}</div>` : "")(opvallend(l, team))}<h2>Cijfers dit seizoen</h2><div class="kaart"><div class="info">${ic("grafiek")}<span>Laatste vijf</span>${vormRij(b.vorm)}</div>${c("kalender","Matchen gespeeld",b.m)}${c("beker","Gewonnen, gelijk, verloren",wgv(b))}${c("bal","Doelpunten voor en tegen",`${b.vo} - ${b.te}`)}${c("plek","Thuis",wgv(h))}${c("plek","Uit",wgv(a))}</div>` : "");
+    (b.m ? `${(o => o.length ? `<h2>Opvallend</h2><div class="kaart">${opvallendRijen(o)}</div>` : "")(opvallend(l, team))}<h2>Cijfers dit seizoen</h2><div class="kaart"><div class="info">${ic("grafiek")}<span>Laatste vijf${volg ? `<small class="stil" style="display:block">en volgende match</small>` : ""}</span>${vormRij(b.vorm, volg)}</div>${c("kalender","Matchen gespeeld",b.m)}${c("beker","Gewonnen, gelijk, verloren",wgv(b))}${c("bal","Doelpunten voor en tegen",`${b.vo} - ${b.te}`)}${c("plek","Thuis",wgv(h))}${c("plek","Uit",wgv(a))}</div>` : "");
 }
 /* Clubgegevens: terrein, website, stamnummer en kleuren */
 const clubInfo = {};
@@ -1884,7 +1890,7 @@ function standVan(r, fav){
     return `<div class="kaart mijn"><div class="mijnkop">${embleem(t.c)}<b>${esc(t.n)}</b>${x?.p && x.m ? `<strong>${bew ? pijl(bew.per.get(t.id)) : ""}${x.p}e<small> van ${alg.rijen.length}</small></strong>` : ""}</div>
       ${verschil ? `<p class="stil">${esc(verschil[0].toUpperCase() + verschil.slice(1))}</p>` : ""}
       ${vorm.length ? `<div class="mijnvorm"><span class="stil">Laatste ${vorm.length === 1 ? "match" : vorm.length}</span>${vorm.map(m => `<button data-act="wed" data-id="${esc(m.id)}" aria-label="${esc(`${VORM[uitslag(m)]}, ${m.h.n} ${m.hg} - ${m.ag} ${m.a.n}`)}"><i class="v${uitslag(m)}">${uitslag(m)}</i></button>`).join("")}</div>` : ""}
-      ${volg ? `<button class="rijknop" data-act="wed" data-id="${esc(volg.id)}">${embleem((volg.h.id === t.id ? volg.a : volg.h).c)}<span><small class="stil">Volgende, ${volg.h.id === t.id ? "thuis" : "uit"}</small>${esc((volg.h.id === t.id ? volg.a : volg.h).n)}</span><b>${datum(volg.d, {weekday:"short", day:"numeric", month:"short"})}<small class="stil">${esc(volg.u)}</small></b></button>` : ""}</div>${mijn.length === 1 ? verloopBlok(r, t.id) : ""}`;
+      ${volg ? `<button class="rijknop" data-act="wed" data-id="${esc(volg.id)}">${embleem((volg.h.id === t.id ? volg.a : volg.h).c)}<span><small class="stil">Volgende, ${volg.h.id === t.id ? "thuis" : "uit"}</small>${esc((volg.h.id === t.id ? volg.a : volg.h).n)}</span><b>${datum(volg.d, {weekday:"short", day:"numeric", month:"short"})}<small class="stil">${esc(volg.u)}</small></b></button>` : ""}</div>`;
   }).join("")}</main>`;
 }
 /* ---------- Widget en meldingen ----------
