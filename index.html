@@ -282,6 +282,7 @@ button.reeks .ic{width:16px;height:16px}
 .record .embleem{width:26px;height:26px;flex:none}.record>b{white-space:nowrap}
 .tegenrij{display:flex;gap:6px;padding:12px 0 4px}.tegenrij button{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:5px;padding:9px 2px;border-radius:12px;background:var(--veld);font-size:.78rem;line-height:1.2;text-align:center}
 .tegenrij .embleem{width:30px;height:30px}.tegenrij b{font-size:.9rem;font-variant-numeric:tabular-nums;padding:2px 8px;border-radius:8px;border:2px solid var(--grijs)}.tegenrij .zwaar b{border-color:var(--rood)}.tegenrij .licht b{border-color:var(--lijn)}
+.weekkies{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 6px;margin-bottom:12px}.weekkies p{margin:0;text-align:center;line-height:1.25}.weekkies p small{display:block}.weekkies button{width:48px;height:48px;flex:none;display:grid;place-items:center;border-radius:50%}.weekkies button:disabled{opacity:.3}
 .zlijst{list-style:none;margin:0 0 4px;padding:6px 0}.zlijst li{display:flex;gap:10px;align-items:baseline;padding:5px 0;font-size:.9rem}.zlijst .zn{flex:none}.zlijst small{display:block;color:var(--zacht)}
 .kaart.zuitleg{margin-top:10px}.zuitleg p{font-size:.84rem;padding:0 0 10px;margin:0}
 .stand td{padding:0 0 0 7px;text-align:right;white-space:nowrap}
@@ -1157,7 +1158,7 @@ function vaakst(af){
 }
 function standDeel(r){
   const alg = r.standen.find(s => s.soort === "generalRanking") || r.standen[0], keuzes = [];
-  if (r.stand && alg) keuzes.push(["stand","Stand"], ["doel","Doelpunten"], ["meer","Meer of minder"], ["thuis","Thuis"], ["uit","Uit"], ["vorm","Vorm"], ...r.standen.filter(s => PERIODE[s.soort]).map(s => [s.soort, PERIODE[s.soort]]));
+  if (r.stand && alg) keuzes.push(["stand","Stand"], ["doel","Doelpunten"], ["meer","Meer of minder"], ["thuis","Thuis"], ["uit","Uit"], ["vorm","Vorm"], ...(verloop(r) ? [["perweek","Per week"]] : []), ...r.standen.filter(s => PERIODE[s.soort]).map(s => [s.soort, PERIODE[s.soort]]));
   if (r.stand && r.voorlopig) { keuzes[0][1] = r.voorlopig.live ? "Live stand" : "Voorlopig"; keuzes.splice(1, 0, ["officieel","Officieel"]); }
   if (alg && magReeks(r)) keuzes.splice(keuzes.findIndex(x => x[0] === "doel"), 0, ["schutters","Topschutters"]);
   if (r.stand && alg && r.l.some(m => m.hg !== null && !m.live)) keuzes.splice(keuzes.findIndex(x => x[0] === "doel"), 0, ["cijfers","Cijfers"]);
@@ -1166,7 +1167,7 @@ function standDeel(r){
     <main><div class="kaart">${r.ploegen.map(t => `<button class="rijknop" data-act="ploegvan" data-id="${esc(t.id)}" data-club="${esc(t.c)}" data-naam="${esc(r.cat)}">${embleem(t.c)}<span>${isFavTeam(t.id) || isFavClub(t.c) ? `<b>${esc(t.n)}</b>` : esc(t.n)}</span>${ic("rechts")}</button>`).join("")}</div></main>`;
   const k = keuzes.some(x => x[0] === scherm.soort) ? scherm.soort : keuzes[0][0], n = v => v ?? "-";
   const STAND = [["M","Matchen gespeeld"],["W","Gewonnen"],["G","Gelijk"],["V","Verloren"],["+/-","Doelpuntensaldo"],["Ptn","Punten"]], rijStand = x => [x, [n(x.m), n(x.w), n(x.g), n(x.v), plus(x.ds), n(x.pt)]];
-  let t, uitleg = "M: gespeeld, W: gewonnen, G: gelijk, V: verloren, +/-: doelpuntensaldo.";
+  let t, onder = "", uitleg = "M: gespeeld, W: gewonnen, G: gelijk, V: verloren, +/-: doelpuntensaldo.";
   const gelijk = s => s.rijen.some((x, i) => i && x.op !== null && x.op === s.rijen[i - 1].op) ? " Bij evenveel punten en zeges beslist het doelpuntensaldo." : "";
   if (k === "doel") { t = tabel([["M","Matchen gespeeld"],["Voor","Doelpunten voor"],["Tegen","Doelpunten tegen"],["+/-","Doelpuntensaldo"]], [...alg.rijen].sort((a, b) => b.vo - a.vo).map(x => [{...x, p:null}, [n(x.m), n(x.vo), n(x.te), plus(x.ds)]]), r.cat); uitleg = "Gerangschikt op het aantal gemaakte doelpunten."; }
   else if (k === "cijfers") { t = ""; uitleg = "Berekend door de app uit de officiële uitslagen."; }
@@ -1199,6 +1200,14 @@ function standDeel(r){
     const kort = rijen.filter(x => x.m < n).length;
     uitleg = `Wie is nu het best in vorm? Gerangschikt op de punten uit de laatste ${n} matchen${kant ? kant === "h" ? " thuis" : " op verplaatsing" : ""}, berekend door de app.${kort ? ` Speelde een ploeg er nog geen ${n}, dan telt wat er al is.` : ""} ${n === 5 ? `W: gewonnen, G: gelijk, V: verloren. De recentste match staat rechts. Tik op een blokje om die wedstrijd te openen.${heeftVolg ? ` Het embleem achteraan is de volgende tegenstander${kant ? kant === "h" ? " thuis" : " op verplaatsing" : ""}.` : ""}` : "M: gespeeld, W: gewonnen, G: gelijk, V: verloren, +/-: doelpuntensaldo."}`;
   }
+  else if (k === "perweek") {                    // de stand zoals ze was na een vorige speelweek
+    const v = verloop(r), n = v.weken.length, i = Math.min(scherm.standWk ?? n - 2, n - 1), w = v.weken[i], tot = v.weken.slice(0, i + 1).flatMap(x => x.l), weg = alg.rijen.filter(strafVan);
+    const rijen = alg.rijen.map(x => ({...balans(tot, x.id), id:x.id, c:x.c, n:x.n, p:v.per.get(x.id)[i]})).sort((a, b) => a.p - b.p), stap1 = i ? {per:new Map(rijen.map(x => [x.id, v.per.get(x.id)[i - 1] - x.p]))} : null;
+    const knop = (d, icoon, tekst, uit) => `<button data-act="standwk" data-w="${i + d}" aria-label="${tekst}"${uit ? " disabled" : ""}>${ic(icoon)}</button>`;
+    t = `<div class="kaart weekkies">${knop(-1, "links", "Vorige speelweek", !i)}<p aria-live="polite"><b>Na ${datum(w.d, {day:"numeric", month:"long"})}</b><small class="stil">Speelweek ${i + 1} van ${n}${i === n - 1 ? ", de laatste" : ""}</small></p>${knop(1, "rechts", "Volgende speelweek", i === n - 1)}</div>` + tabel(STAND, rijen.map(rijStand), r.cat, stap1);
+    uitleg = `De stand zoals ze was na die speelweek. ${stap1 ? "De pijltjes tonen wie steeg of daalde tegenover de week ervoor. " : ""}Berekend door de app uit de officiële uitslagen, een later ingehaalde match telt mee vanaf de week waarin ze gespeeld is.${weg.length ? ` Punten die de bond aanpaste, tellen hier niet mee: ${weg.map(x => esc(x.n)).join(", ")}.` : ""}`;
+    onder = `<h2>Uitslagen van die week</h2></main><div class="lijst">${w.l.map(m => matchRij(m, true)).join("")}</div><main style="padding-bottom:0">`;
+  }
   else if (k === "thuis" || k === "uit") { t = tabel(STAND, alg.rijen.map(x => ({...balans(r.l, x.id, k === "thuis" ? "h" : "a"), id:x.id, c:x.c, n:x.n})).sort((a, b) => b.pt - a.pt || b.w - a.w || b.ds - a.ds || b.vo - a.vo).map(rijStand), r.cat); uitleg += " Berekend door de app uit de officiële uitslagen."; }
   else {
     const eigen = k === "officieel" || PERIODE[k], bew = eigen ? null : beweging(r), dm = s => datum(s, {day:"numeric", month:"long"});
@@ -1213,9 +1222,9 @@ function standDeel(r){
   }
   const af = r.l.filter(m => m.hg !== null && !m.live).sort(opMoment), goals = af.reduce((s, m) => s + m.hg + m.ag, 0), groot = [...af].sort((a, b) => Math.abs(b.hg - b.ag) - Math.abs(a.hg - a.ag))[0];
   const c = (i, a, b) => `<div class="info">${ic(i)}<span>${a}</span><b>${b}</b></div>`;
-  const wat = k === "vorm" ? `Vorm, laatste ${scherm.vormN || 5}${scherm.vormKant ? scherm.vormKant === "h" ? " thuis" : " uit" : ""}` : {stand:!r.voorlopig ? "Stand" : r.voorlopig.live ? "Live stand" : "Voorlopige stand", officieel:"Officiële stand", meer:`Matchen met ${scherm.meerN || 3} of meer doelpunten`, thuis:"Stand thuismatchen", uit:"Stand uitmatchen"}[k] || keuzes.find(x => x[0] === k)[1];
+  const wat = k === "vorm" ? `Vorm, laatste ${scherm.vormN || 5}${scherm.vormKant ? scherm.vormKant === "h" ? " thuis" : " uit" : ""}` : {stand:!r.voorlopig ? "Stand" : r.voorlopig.live ? "Live stand" : "Voorlopige stand", officieel:"Officiële stand", meer:`Matchen met ${scherm.meerN || 3} of meer doelpunten`, thuis:"Stand thuismatchen", uit:"Stand uitmatchen", perweek:`Stand na ${k === "perweek" ? datum((v => v.weken[Math.min(scherm.standWk ?? v.weken.length - 2, v.weken.length - 1)])(verloop(r)).d, {day:"numeric", month:"long"}) : ""}`}[k] || keuzes.find(x => x[0] === k)[1];
   standBeeld = {...tabelNu, kern:k === "doel" || k === "meer" ? 1 : -1, wat, naam:r.naam, cat:r.cat, t:r.t};
-  return `<div class="filters" role="group" aria-label="Soort stand">${keuzes.map(([w, x]) => `<button class="chip" data-act="soort" data-w="${w}" aria-pressed="${w === k}">${x}</button>`).join("")}</div><main style="padding-bottom:0">${k === "cijfers" ? "" : `${t}<p class="stil uitleg">${uitleg}</p>`}${k === "schutters" || k === "cijfers" ? "" : `<div class="kaart">${rij("deelstand","deel",k === "meer" ? "Tabel delen" : `${wat.split(",")[0]} delen`)}</div>`}
+  return `<div class="filters" role="group" aria-label="Soort stand">${keuzes.map(([w, x]) => `<button class="chip" data-act="soort" data-w="${w}" aria-pressed="${w === k}">${x}</button>`).join("")}</div><main style="padding-bottom:0">${k === "cijfers" ? "" : `${t}<p class="stil uitleg">${uitleg}</p>`}${k === "schutters" || k === "cijfers" ? "" : `<div class="kaart">${rij("deelstand","deel",k === "meer" ? "Tabel delen" : `${wat.split(",")[0]} delen`)}</div>`}${onder}
     ${k === "cijfers" ? `<h2>Cijfers van de reeks</h2><div class="kaart">${c("kalender","Matchen gespeeld",`${af.length} van ${r.l.length}`)}${c("bal","Doelpunten",goals)}${c("grafiek","Gemiddeld per match",(goals / af.length).toFixed(1).replace(".", ","))}${reeksAfloop(af)}${(v => v.length ? `<div class="info">${ic("bal")}<span>Vaakst gevallen uitslagen<small class="stil" style="display:block">${v.map(x => `${x[0]} (${x[1]} keer)`).join(", ")}</small></span></div>` : "")(vaakst(af))}${groot.hg !== groot.ag ? `<button class="rijknop" data-act="wed" data-id="${esc(groot.id)}">${ic("beker")}<span>Grootste verschil: ${groot.hg}-${groot.ag}<small class="stil" style="display:block">${esc(groot.h.n)} tegen ${esc(groot.a.n)}</small></span>${ic("rechts")}</button>` : ""}</div>${reeksRecords(r, alg.rijen, af)}<p class="stil uitleg">${uitleg} Tik op een ploeg voor al haar matchen.</p>` : ""}</main>`;
 }
 function reeksScherm(id){
@@ -1818,7 +1827,7 @@ function wedScherm(m){
     ${blad === "vgl" ? `<main>${vgl}</main>` : ""}${blad === "stand" ? standDeel(reeksen[m.ri]) : ""}${blad === "onderling" ? kantRij([["","Alle matchen"],["1","Thuisploeg thuis, bezoekers uit"]]) + blok("Tegen elkaar", onderling) + zelfdeTegen(m) + laatste(m.h, "h") + laatste(m.a, "a") : ""}${blad === "stand" || blad === "vgl" ? "" : geenScore([m])}`;
 }
 /* Onthoudt per scherm het tabblad en de plaats op het scherm, zodat "terug" je brengt waar je was */
-const PLEK = ["tab","blad","kant","alles","reeksdeel","week","ronde","soort","clubdeel"];
+const PLEK = ["tab","blad","kant","alles","reeksdeel","week","ronde","soort","clubdeel","standWk"];
 let laatsteKnop = null;
 history.scrollRestoration = "manual";
 const gelijke = d => [...document.querySelectorAll("#app [data-act]")].filter(x => x.dataset.act === d.act && x.dataset.id === d.id);
@@ -1835,7 +1844,7 @@ function naarPlek(p){
 function stap(naar, extra){                   // nieuw scherm, met werkende terugknop
   bewaarPlek();
   Object.assign(scherm, {id:null, wed:null, ploeg:null, club:null, reeks:null, zoek:null, eigen:null}, naar);
-  Object.assign(scherm, {blad:"", kant:"", week:"", ronde:null, elf:"", wk:null, alles:new Set()}, extra);
+  Object.assign(scherm, {blad:"", kant:"", week:"", ronde:null, elf:"", wk:null, standWk:null, alles:new Set()}, extra);
   history.pushState(naar, "");
   const id = scherm.wed || huidig()?.off;
   if (id) haalPlek(id).then(hertekenen).catch(console.warn);
@@ -2272,7 +2281,7 @@ function standNu(){                             // gekozen favoriet en reeks, of
 const standKeuze = () => standNu().reeks?.id || "";
 const standBij = {};                            // laatste reeks per favoriet, zolang de app open is
 async function kiesStand(fav, id){
-  standBij[fav] = id; inst = {...inst, standFav:fav, stand:id}; scherm.soort = "";
+  standBij[fav] = id; inst = {...inst, standFav:fav, stand:id}; scherm.soort = ""; scherm.standWk = null;
   await metaPut("inst", inst).catch(console.warn); await teken(); return laadZicht();
 }
 function standScherm(){
@@ -3233,6 +3242,7 @@ const acties = {
   standfav(b){ const f = standGroepen().find(x => x.w === b.dataset.w); if (f) return kiesStand(f.w, (f.l.find(x => x.id === standBij[f.w]) || f.l.find(x => x.id === inst.stand) || f.l[0]).id); },
   standcat(b){ const {fav} = standNu(), x = fav?.l.find(y => y.cat === b.dataset.w); if (x) return kiesStand(fav.w, x.id); },
   standreeks(b){ return kiesStand(standNu().fav.w, b.dataset.w); },
+  standwk(b){ scherm.standWk = +b.dataset.w; return tekenRijen(); },
   meern(b){ scherm.meerN = +b.dataset.w; return tekenRijen(); },
   vormn(b){ scherm.vormN = +b.dataset.w; return tekenRijen(); },
   vormkant(b){ scherm.vormKant = b.dataset.w; return tekenRijen(); },
