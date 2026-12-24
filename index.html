@@ -173,7 +173,7 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .vglbalk u{background:var(--grijs);border-radius:4px}.vglbalk u.top{background:var(--lijn)}
 .vglvorm{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:12px 0;border-top:1px solid var(--rand);margin-top:6px}
 .filters{display:flex;gap:8px;padding:0 14px 12px;overflow-x:auto;scrollbar-width:none}
-.filters .chip{flex:none}
+.filters .chip{flex:none}.filters .chip small{font-size:.8rem;margin-left:3px;opacity:.75;font-variant-numeric:tabular-nums}.chipnu:not([aria-pressed=true]){color:var(--rood);font-weight:650}
 .filters [aria-pressed=true]{background:var(--fel);border-color:var(--fel);color:var(--opfel);font-weight:600}
 .reeks{background:var(--reekskop);border-bottom:1px solid var(--rand);padding:7px 16px;font-size:.85rem;color:var(--zacht)}
 .wed+.reeks,.regel+.reeks{border-top:1px solid var(--rand)}
@@ -1728,6 +1728,23 @@ function dagen(evs, ms, volgend, omgekeerd){
 const dagInhoud = (evs, ms, volgend) => opUurAan() && evs.length + ms.length > 1 && (evs.length || meerReeksen(ms))
   ? [...evs.map(e => [e.uur || "", regel(e, {nu:e.id === volgend})]), ...ms.map(m => [m.u || "", opUurRij(m, volgend)])].sort((a, b) => a[0].localeCompare(b[0])).map(x => x[1]).join("")
   : evs.sort(opTijd).map(e => regel(e, {nu:e.id === volgend})).join("") + reeksBlok([...ms].sort((a, b) => catOrde(a.cat) - catOrde(b.cat) || a.r.localeCompare(b.r) || opMoment(a, b)), volgend);
+/* De gekozen dag filteren: wat is bezig, afgelopen of nog te spelen, en wie speelt thuis of uit.
+   Uitgestelde of afgelaste matchen staan enkel onder Alles. Bij de jongste ploegen toont de bond geen score: daar beslist het uur. */
+const matchStand = m => isNu(m) ? "nu" : m.st ? "" : m.hg !== null || m.d < vandaag() || m.d === vandaag() && begonnen(m) ? "af" : "straks";
+function eigenStand(e){
+  const nu = vandaag(); if (e.status) return "";
+  if (e.datum !== nu) return e.datum < nu ? "af" : "straks";
+  if (e.games.length && e.games.every(gespeeld)) return "af";
+  const min = e.uur ? (Date.now() - new Date(`${nu}T${e.uur}`)) / 6e4 : -1;
+  return min < 0 ? "straks" : e.type === "tornooi" || min < 115 ? "nu" : "af";
+}
+const matchKant = m => [m.h, m.a].map((x, i) => (isFavTeam(x.id) || isFavClub(x.c)) && ["thuis","uit"][i]).filter(Boolean);
+function dagFilter(evs, ms){
+  const van = new Map([...evs.map(e => [e, [eigenStand(e), e.type === "wedstrijd" && (e.thuis ? "thuis" : "uit")]]), ...ms.map(m => [m, [matchStand(m), ...matchKant(m)]])]), n = van.size, tel = w => [...van.values()].filter(x => x.includes(w)).length;
+  const keuzes = [["nu","Nu bezig"],["af","Afgelopen"],["straks","Straks"],["thuis","Thuis"],["uit","Uit"]].map(([w, x]) => [w, x, tel(w)]).filter(x => x[2] && x[2] < n), keuze = n > 1 && keuzes.some(x => x[0] === scherm.status) ? scherm.status : "";
+  const chip = (w, x, k) => `<button class="chip${w === "nu" ? " chipnu" : ""}" data-act="dagstatus" data-w="${w}" aria-pressed="${w === keuze}">${x} <small>${k}</small></button>`, in_ = x => !keuze || van.get(x).includes(keuze);
+  return {evs:evs.filter(in_), ms:ms.filter(in_), rij:n > 1 && keuzes.length ? `<div class="filters" role="group" aria-label="Wedstrijden van deze dag">${chip("", "Alles", n)}${keuzes.map(x => chip(...x)).join("")}</div>` : ""};
+}
 function agenda(){
   const s = scherm.dag, nu = vandaag(), ma = maandag(s), week = [0,1,2,3,4,5,6].map(n => plusDagen(ma, n));
   const ms = andere(), tel = new Map(); [...events.map(e => e.datum), ...ms.map(m => m.d)].forEach(d => tel.set(d, (tel.get(d) || 0) + 1));
@@ -1739,7 +1756,7 @@ function agenda(){
     for (let d = maandag(pre + "-01"); d.slice(0, 7) <= pre; d = plusDagen(d, 7)) for (let i = 0; i < 7; i++) { const x = plusDagen(d, i); knoppen += dagKnop(x, !x.startsWith(pre), tel.get(x)); }
   }
   const per = scherm.maand ? "maand" : "week";
-  const vanDag = events.filter(e => e.datum === s), msDag = ms.filter(m => m.d === s), uurNu = nu + new Date().toTimeString().slice(0, 5);
+  const vanDag = events.filter(e => e.datum === s), msDag = ms.filter(m => m.d === s), opDag = dagFilter(vanDag, msDag), uurNu = nu + new Date().toTimeString().slice(0, 5);
   const volgend = events.filter(e => e.datum >= nu && !e.status).sort(opTijd)[0]?.id || ms.find(m => m.d + m.u >= uurNu && !m.st)?.id;
   const terug = scherm.deel === "voorbij", past = d => terug ? d < nu : d >= nu, alleN = events.length + ms.length, voorbijN = som(d => d < nu);
   const lijst = dagen(events.filter(e => past(e.datum)), ms.filter(m => past(m.d)), volgend, terug);
@@ -1752,7 +1769,7 @@ function agenda(){
     <div class="week${scherm.maand ? " maand" : ""}">${["MA","DI","WO","DO","VR","ZA","ZO"].map(d => `<span aria-hidden="true">${d}</span>`).join("")}${knoppen}</div>
     <button class="greep" data-act="maand" tabindex="-1" aria-hidden="true"></button></header>
     ${tip()}${gevondenKaart()}${leeftijdRij()}${s >= nu ? volgendeKaart(s) : ""}${s === nu && !scherm.maand ? nieuwsBlok() : ""}${vanDag.length && msDag.length || meerReeksen(msDag) ? `<div class="nieuwskop"><h2>${langeDatum(s)}</h2>${sorteerKnop()}</div>` : `<h2>${langeDatum(s)}</h2>`}
-    <div class="lijst">${dagInhoud(vanDag, msDag, volgend) || `<p class="leeg">Geen voetbal op deze dag</p>`}</div>
+    ${opDag.rij}<div class="lijst">${dagInhoud(opDag.evs, opDag.ms, volgend) || `<p class="leeg">Geen voetbal op deze dag</p>`}</div>
     ${geenFavs() && !events.length ? `<main style="padding:16px 14px 0">${welkom()}</main>` : ""}
     <div class="nieuwskop" id="allewed"><h2>Alle wedstrijden</h2>${ms.length ? sorteerKnop() : ""}</div><main style="padding-bottom:0">${zoekKnop}<div class="keuze twee" role="group" aria-label="Wanneer"><button data-act="periode" data-w="komend" aria-pressed="${!terug}">Komend (${alleN - voorbijN})</button><button data-act="periode" data-w="voorbij" aria-pressed="${terug}">Voorbij (${voorbijN})</button></div></main>
     ${metFav ? `<div class="filters" role="group" aria-label="Van wie"><button class="chip" data-act="wie" data-w="alles" aria-pressed="${scherm.wie !== "eigen"}">Alles</button><button class="chip" data-act="wie" data-w="eigen" aria-pressed="${scherm.wie === "eigen"}">Zelf toegevoegd</button></div>` : ""}
@@ -2488,6 +2505,7 @@ const acties = {
   terug(){ history.state ? history.back() : (Object.assign(scherm, {id:null, wed:null, ploeg:null, club:null, reeks:null, zoek:null, eigen:null}), teken(true)); },
   comp(b){ const w = b.dataset.w; scherm.comp.has(w) ? scherm.comp.delete(w) : scherm.comp.add(w); return teken(); },
   complaad(){ laadCompetities(); return teken(); },
+  dagstatus(b){ scherm.status = b.dataset.w; return tekenRijen(); },
   periode(b){ scherm.deel = b.dataset.w; teken(); },
   wie(b){ scherm.wie = b.dataset.w; teken(); },
   ververs(){
