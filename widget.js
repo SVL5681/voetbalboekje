@@ -59,7 +59,7 @@ async function haalAlles(k) {
 }
 /* Zelfde regels als in de app: sterren, uitgezette wedstrijden en gekozen leeftijden */
 const isLos = (k, m) => k.los.some(x => x.id === m.id), isTeam = (k, m) => k.teams.includes(m.h.id) || k.teams.includes(m.a.id);
-const volgt = (k, m) => isLos(k, m) || !k.uit.includes(m.id) && (isTeam(k, m) || k.clubs.includes(m.h.c) || k.clubs.includes(m.a.c) || k.reeksen.includes(m.ri)) && (!k.leeftijd.length || k.leeftijd.includes(m.cat));
+const volgt = (k, m) => isLos(k, m) || !k.uit.includes(m.id) && (isTeam(k, m) || [m.h, m.a].some(t => k.clubs.includes(t.c) && !(k.weg || []).includes(t.id)) || k.reeksen.includes(m.ri)) && (!k.leeftijd.length || k.leeftijd.includes(m.cat));
 const wilMelding = (k, m) => k.meld.wie === "alles" || !!m.eigen || isLos(k, m) || isTeam(k, m);
 
 /* ---------- Het weekend van je club: vrijdag tot en met zondag ---------- */
@@ -275,7 +275,7 @@ function leesKeuze(t) {
   const x = JSON.parse(t), rij = (v, f) => (Array.isArray(v) ? v : []).filter(f), nr = v => /^\d{1,12}$/.test(v), kleur = (v, s) => /^#[0-9a-f]{6}$/i.test(v) ? v : s, s = v => typeof v === "string" ? v.slice(0, 160) : "";
   const g = x.meld || {}, c = x.kleur || {};
   const web = v => /^https?:\/\/[^\s"<>]+$/i.test(v) ? v.slice(0, 300) : "";
-  return {t: Date.now(), clubs: rij(x.clubs, nr), clubinfo: rij(x.clubinfo, c => c && nr(c.id)).slice(0, 3).map(c => ({id: c.id, n: s(c.n) || "Je club", web: web(c.web)})), teams: rij(x.teams, nr), reeksen: rij(x.reeksen, v => /^[A-Z]+_\d+$/.test(v)), uit: rij(x.uit, nr), leeftijd: rij(x.leeftijd, v => typeof v === "string"),
+  return {t: Date.now(), clubs: rij(x.clubs, nr), clubinfo: rij(x.clubinfo, c => c && nr(c.id)).slice(0, 3).map(c => ({id: c.id, n: s(c.n) || "Je club", web: web(c.web)})), teams: rij(x.teams, nr), reeksen: rij(x.reeksen, v => /^[A-Z]+_\d+$/.test(v)), uit: rij(x.uit, nr), weg: rij(x.weg, nr), leeftijd: rij(x.leeftijd, v => typeof v === "string"),
     los: rij(x.los, v => v && nr(v.id) && nr(v.team)).map(v => ({id: v.id, team: v.team})),
     events: rij(x.events, e => e && /^\d{4}-\d\d-\d\d$/.test(e.d)).map((e, i) => ({id: "eigen" + (s(e.id) || i), d: e.d, u: /^\d\d:\d\d$/.test(e.u) ? e.u : "", samen: /^\d\d:\d\d$/.test(e.s) ? e.s : "", eigen: s(e.t), plaats: s(e.p), hg: null, ag: null, st: "", live: false})),
     kleur: {vlak: kleur(c.vlak, "#0c7a45"), tekst: kleur(c.tekst, "#ffffff")}, meld: {avond: !!g.avond, kort: !!g.kort, uitslag: !!g.uitslag, wijzig: !!g.wijzig, club: !!g.club, wie: g.wie === "alles" ? "alles" : "ploegen"}};
