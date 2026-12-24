@@ -1801,7 +1801,7 @@ function regel(e, {metDatum, nu} = {}){
   const g = e.games[0];
   const cijfer = e.status ? esc(e.status) : e.type === "wedstrijd" && gespeeld(g) ? `${g.wij} - ${g.zij}` : nu ? wanneer(e.datum) : "";
   const tijd = metDatum ? `<b>${datum(e.datum,{weekday:"short"})} ${dag(e.datum).getDate()}</b><span>${datum(e.datum,{month:"short"})}</span>` : `<b>${esc(e.uur) || "–"}</b>`;
-  const onder = [e.type === "tornooi" ? "Tornooi" : "", metDatum && e.uur ? "om " + e.uur : "", e.samen ? "aanwezig om " + e.samen : ""].filter(Boolean).join(", ");
+  const onder = [e.type === "tornooi" ? "Tornooi" : "", e.off ? "" : catVan(e.ploeg), metDatum && e.uur ? "om " + e.uur : "", e.samen ? "aanwezig om " + e.samen : ""].filter(Boolean).join(", ");
   return `<button class="regel${nu ? " nu" : ""}" data-act="open" data-id="${esc(e.id)}">
     <span class="tijd">${tijd}</span>
     <span class="mid">${e.type === "wedstrijd" && e.club ? embleem(e.club) : ""}<span><b>${esc(titel(e))}</b>${onder ? `<span>${esc(onder[0].toUpperCase() + onder.slice(1))}</span>` : ""}${e.plaats ? `<em class="stil">${esc(e.plaats)}</em>` : ""}</span></span>
@@ -1886,7 +1886,7 @@ const rij = (act, icoon, tekst, extra = "") => `<button class="rijknop ${extra}"
 async function detail(e){
   const fotos = await fotosVan(e.id);
   const info = (i, t, w) => w ? `<div class="info">${ic(i)}<span>${t}</span><b>${esc(w)}</b></div>` : "";
-  return lichteKop(titel(e), langeDatum(e.datum) + (e.status ? ", " + e.status.toLowerCase() : ""), `<button class="rond" data-act="terug" aria-label="Terug">${ic("links")}</button>`) + `<main>
+  return lichteKop(titel(e), (!e.off && catVan(e.ploeg) ? catVan(e.ploeg) + ", " : "") + langeDatum(e.datum) + (e.status ? ", " + e.status.toLowerCase() : ""), `<button class="rond" data-act="terug" aria-label="Terug">${ic("links")}</button>`) + `<main>
     <div class="kaart">${e.off ? (e.reeksId ? reeksRij(e.reeksId, e.reeks, "Reeks bekijken") : `<div class="info">${ic("beker")}<span>${esc(e.reeks || "Officiële wedstrijd")}</span></div>`) : ""}${info("ploeg","Aanwezig",e.samen)}${info("klok","Start",e.uur || "Nog niet bekend")}
       ${e.plaats ? routeRij(e.plaats, plekken["t" + e.off]) : ""}
       ${e.notitie ? `<div class="info">${ic("tekst")}<span>${esc(e.notitie)}</span></div>` : ""}${rij("ics","kalender","Zet in agenda")}${rij("deel","deel","Delen")}${e.off ? rij("wedinfo","grafiek","Stand en onderlinge matchen") : ""}</div>
@@ -2284,21 +2284,61 @@ const kiesVeld = club => `<input type="hidden" name="club" value="${esc(club)}">
 
 /* ---------- Formulieren ---------- */
 const formKop = t => lichteKop(t, "", `<button type="button" class="rond" data-act="sluit" aria-label="Annuleren">${ic("links")}</button>`).replace("<h1>", '<h1 id="formtitel">');
+/* Leeftijdscategorie: ze staat achteraan in de naam van je ploeg, zodat de afspraak vanzelf bij de juiste ploeg hoort */
+const CATS = [...JEUGD, "U21", "Reserven", "Eerste elftal", "Eerste elftal vrouwen", "Veteranen"], CATWOORD = /\b(U\s?\d{1,2}(?: meisjes)?|Reserven|Eerste elftal(?: vrouwen)?|Veteranen)\b/i;
+function catVan(naam){ const c = CATWOORD.exec(naam || "")?.[1].replace(/^u\s?(?=\d)/i, "U"); return c ? CATS.find(x => vlak(x) === vlak(c)) || c : ""; }
+const catKiezer = ploeg => { const nu = catVan(ploeg); return `<label>Leeftijdscategorie<select name="cat"><option value="">Kies een categorie</option>${(nu && !CATS.includes(nu) ? [nu, ...CATS] : CATS).map(c => `<option${c === nu ? " selected" : ""}>${esc(c)}</option>`).join("")}</select></label>`; };
+function catNaarPloeg(f){
+  const v = f.elements.ploeg, c = f.elements.cat.value;
+  v.value = (CATWOORD.test(v.value) ? v.value.replace(CATWOORD, c) : `${v.value} ${c}`).replace(/\s+/g, " ").trim();
+}
+function ploegNaarCat(f){
+  const c = catVan(f.elements.ploeg.value), s = f.elements.cat;
+  if (c && ![...s.options].some(o => o.value === c)) s.add(new Option(c, c)); s.value = c;
+}
+const clubOpNaam = naam => { const k = tegenSleutel(String(naam || "").replace(CATWOORD, " ")); return k ? [...clubMet.values()].find(c => vlak(c.naam) === k)?.id || "" : ""; };
+/* Bij welke club hoort de ploeg die je invulde? */
+const clubVanPloeg = (naam, oud) => eigenVan(naam) ? eigenVan(naam).club : !naam || inst.ploeg && vlak(naam).startsWith(vlak(inst.ploeg)) ? inst.club : clubOpNaam(naam) || (oud?.ploeg === naam ? oud.ploegClub : "");
+const clubVanTegen = naam => tegenLijst().get(tegenSleutel(naam))?.c || clubOpNaam(naam);
+/* ---------- Adres van de thuisploeg ----------
+   Eerst het adres dat je zelf al eens invulde voor een match op diezelfde club, anders het terrein volgens de bond.
+   Wat je zelf typt, blijft altijd staan. */
+function vorigAdres(club, thuis, id){
+  return events.filter(e => e.type === "wedstrijd" && !e.off && e.id !== id && e.plaats && e.thuis === thuis && (thuis ? e.ploegClub : e.club) === club).sort(opTijd).at(-1)?.plaats || "";
+}
+async function adresVul(f, {begin, club:enkelClub} = {}){
+  const v = f.elements, noot = f.querySelector("#adresnoot"); if (!noot) return;
+  const nr = f.adresNr = (f.adresNr || 0) + 1, eigen = () => v.plaats.value.trim() !== (f.adresAuto || ""), zet = a => { v.plaats.value = f.adresAuto = a; }, knop = (c, a) => ` <button type="button" class="link" data-act="clubadres" data-id="${esc(c)}">${a}</button>`;
+  if (v.type.value === "tornooi") { if (!eigen()) zet(""); noot.innerHTML = ""; return; }
+  const thuis = !!v.thuis.value, c = thuis ? clubVanPloeg(v.ploeg.value.trim(), events.find(e => e.id === f.dataset.id)) : v.club.value || clubVanTegen(v.titel.value.trim()), naam = clubMet.get(c)?.naam;
+  if (!naam) { if (!eigen()) zet(""); noot.innerHTML = thuis ? "Vul bij Je ploeg de volledige naam van je club in, dan komt het adres er vanzelf bij." : "Kies de tegenstander uit de clublijst, dan komt het adres er vanzelf bij."; return; }
+  const punt = n => esc(n.replace(/\.$/, "")) + ".", vorig = !enkelClub && vorigAdres(c, thuis, f.dataset.id);
+  if (vorig && !begin && !eigen()) zet(vorig);
+  if (vorig && v.plaats.value.trim() === vorig) { f.adresAuto = vorig; noot.innerHTML = `Zoals bij je vorige match op ${punt(naam)}${knop(c, "Neem het clubadres")}`; return; }
+  if (eigen() && !enkelClub && !begin) { noot.innerHTML = knop(c, `Neem het adres van ${esc(naam)}`); return; }
+  if (!clubInfo[c]) { noot.textContent = `Adres van ${naam} opzoeken`; await laadInfo(c); if (nr !== f.adresNr || !f.isConnected) return; }
+  const a = (clubInfo[c]?.adres || "").slice(0, 160);
+  if (a && (enkelClub || !begin && !eigen())) zet(a); else if (a && v.plaats.value.trim() === a) f.adresAuto = a;
+  if (!a) { if (!eigen()) zet(""); noot.innerHTML = clubInfo[c] ? `De bond heeft geen adres van ${punt(naam)} Vul het zelf in.` : `Het adres opzoeken is niet gelukt.${knop(c, "Probeer opnieuw")}`; }
+  else noot.innerHTML = v.plaats.value.trim() === a ? `Adres van ${punt(naam)} Speel je ergens anders, pas het dan gewoon aan.` : knop(c, `Neem het adres van ${esc(naam)}`);
+}
+const adresStart = (f, x) => { const w = adresVul(f, x).catch(console.warn).finally(() => { if (f.adresWacht === w) f.adresWacht = null; }); f.adresWacht = w; return w; };
 function eventForm(e, eigen){
   const ploeg = eigen ? eigenNaam(eigen) : e ? mijnPloeg(e).n : favs.eigen.length && !eigenVan(inst.mijn) && (!inst.mijn || inst.mijn === inst.ploeg) ? eigenNaam(favs.eigen[0]) : mijnPloeg().n;
   const t = e?.type || "wedstrijd", w = k => esc(e?.[k]);
   $("#formdlg").innerHTML = `<form data-form="event" data-id="${w("id")}">${formKop(e ? "Wijzigen" : "Nieuwe afspraak")}<div class="inhoud">
     <fieldset ${e ? "hidden" : ""} aria-label="Soort"><label><input type="radio" name="type" value="wedstrijd" ${t === "wedstrijd" ? "checked" : ""}><span>Wedstrijd</span></label><label><input type="radio" name="type" value="tornooi" ${t === "tornooi" ? "checked" : ""}><span>Tornooi</span></label></fieldset>
-    <div class="kaart"><label>Je ploeg<input name="ploeg" maxlength="80" value="${esc(ploeg)}" autocomplete="off"></label>${favs.eigen.length ? `<div class="chips">${favs.eigen.map(x => `<button type="button" class="chip" data-act="vulploeg" data-w="${esc(eigenNaam(x))}">${esc(eigenNaam(x))}</button>`).join("")}</div>` : ""}<label><span id="titellabel"></span><input name="titel" required maxlength="80" value="${w("titel")}" autocomplete="off"></label>${tegenKeuzes()}${kiesVeld(e?.club)}<a id="tornooizoek" class="rijknop" target="_blank" rel="noopener noreferrer" href="https://www.voetbaltornooien.vlaanderen/nl/tornooi-zoeken">${ic("beker")}<span>Tornooi zoeken<small class="stil" style="display:block">Opent voetbaltornooien.vlaanderen</small></span>${ic("rechts")}</a>
+    <div class="kaart"><label>Je ploeg<input name="ploeg" maxlength="80" value="${esc(ploeg)}" autocomplete="off"></label>${favs.eigen.length ? `<div class="chips">${favs.eigen.map(x => `<button type="button" class="chip" data-act="vulploeg" data-w="${esc(eigenNaam(x))}">${esc(eigenNaam(x))}</button>`).join("")}</div>` : ""}${catKiezer(ploeg)}<label><span id="titellabel"></span><input name="titel" required maxlength="80" value="${w("titel")}" autocomplete="off"></label>${tegenKeuzes()}${kiesVeld(e?.club)}<a id="tornooizoek" class="rijknop" target="_blank" rel="noopener noreferrer" href="https://www.voetbaltornooien.vlaanderen/nl/tornooi-zoeken">${ic("beker")}<span>Tornooi zoeken<small class="stil" style="display:block">Opent voetbaltornooien.vlaanderen</small></span>${ic("rechts")}</a>
     <fieldset id="thuisuit" style="justify-content:flex-start" aria-label="Thuis of uit"><label><input type="radio" name="thuis" value="1" ${e && !e.thuis ? "" : "checked"}><span>Thuis</span></label><label><input type="radio" name="thuis" value="" ${e && !e.thuis ? "checked" : ""}><span>Uit</span></label></fieldset></div>
     <div class="kaart"><label>Datum<input type="date" name="datum" required value="${w("datum") || scherm.dag}"></label>
     <div class="duo"><label>Start om<input type="time" name="uur" value="${w("uur")}"></label><label>Aanwezig om<input type="time" name="samen" value="${w("samen")}"></label></div>
     ${VOORAF}</div>
-    <div class="kaart"><label>Adres <small>(voor de route)</small><input name="plaats" maxlength="160" value="${w("plaats")}" autocomplete="off"></label>
+    <div class="kaart"><label>Adres <small>(voor de route)</small><input name="plaats" maxlength="160" value="${w("plaats")}" autocomplete="off"></label><p class="stil" id="adresnoot" role="status" style="font-size:.85rem;padding:2px 0 8px"></p>
     <label>Notitie <small>(kleur truitje, wat meenemen)</small><textarea name="notitie" rows="2" maxlength="500">${w("notitie")}</textarea></label></div></div>
     <div class="voet"><button class="groot">Opslaan</button></div></form>`;
   soortTonen();
   $("#formdlg").showModal();
+  adresStart($("#formdlg form"), {begin:!!e});
 }
 const VOORAF = `<div class="chips"><span class="stil" style="flex-basis:100%">Vooraf aanwezig</span>${[[15,"0:15"],[30,"0:30"],[45,"0:45"],[60,"1:00"]].map(([m, x]) => `<button type="button" class="chip" data-act="vooraf" data-min="${m}" aria-label="${m} minuten vooraf">${x}</button>`).join("")}</div>`;
 function offForm(e){
@@ -2326,29 +2366,37 @@ function matchForm(g){
 const leegMatch = x => ({id:nieuwId(), tegen:"", uur:"", veld:"", wij:null, zij:null, eigen:null, ...x});
 
 addEventListener("change", ev => {
+  const f = ev.target.form;
   if (ev.target.name === "type") soortTonen();
+  if (f?.dataset.form === "event") {
+    if (ev.target.name === "cat") catNaarPloeg(f);
+    if (["type","thuis","cat","ploeg","titel"].includes(ev.target.name)) adresStart(f);
+  }
   if (ev.target.id === "eigenkleur") zetKleur({kleur:ev.target.value.toLowerCase(), wissel:false});
 });
 /* Typ je zelf een andere naam, dan hoort het gekozen embleem er niet meer bij */
 addEventListener("input", ev => {
   const f = ev.target.form;
   if (f?.elements.club?.value && ["titel","tegen"].includes(ev.target.name)) { f.elements.club.value = ""; f.querySelector(".kiesveld i").innerHTML = schild; }
+  if (f?.dataset.form === "event") { if (ev.target.name === "ploeg") ploegNaarCat(f); if (ev.target.name === "plaats") { f.adresNr = (f.adresNr || 0) + 1; adresStart(f); } }
 });
 addEventListener("submit", async ev => {
   ev.preventDefault();
-  const f = ev.target, d = Object.fromEntries(new FormData(f));
+  const f = ev.target; if (f.bezig) return;
+  if (f.adresWacht) { f.bezig = true; await Promise.race([f.adresWacht, new Promise(ok => setTimeout(ok, 3000))]); f.bezig = false; if (!f.isConnected || !$("#formdlg").open) return; }      // het adres is nog onderweg
+  const d = Object.fromEntries(new FormData(f));
   for (const k in d) d[k] = d[k].trim();
   try {
     if (f.dataset.form === "off") {
       const e = huidig(); Object.assign(e, {samen:d.samen, notitie:d.notitie});
       await bewaar(e); $("#formdlg").close(); return teken();
     }
-    if (!d.club && (f.dataset.form === "match" || d.type === "wedstrijd")) d.club = tegenLijst().get(tegenSleutel(d.tegen || d.titel))?.c || "";      // embleem van een vorige keer
+    if (!d.club && (f.dataset.form === "match" || d.type === "wedstrijd")) d.club = clubVanTegen(d.tegen || d.titel);      // embleem van een vorige keer
     if (f.dataset.form === "event") {
       if (!d.titel) return meld("Vul eerst een naam in");
       const oud = events.find(e => e.id === f.dataset.id);
       const e = {...(oud || {id:nieuwId(), type:d.type, games:d.type === "wedstrijd" ? [leegMatch()] : []}),
-        titel:d.titel, thuis:!!d.thuis, datum:d.datum, samen:d.samen, uur:d.uur, plaats:d.plaats, notitie:d.notitie, club:d.type === "tornooi" || oud?.type === "tornooi" ? "" : d.club, ploeg:d.ploeg, ploegClub:eigenVan(d.ploeg) ? eigenVan(d.ploeg).club : !d.ploeg || inst.ploeg && vlak(d.ploeg).startsWith(vlak(inst.ploeg)) ? inst.club : oud?.ploeg === d.ploeg ? oud.ploegClub : ""};
+        titel:d.titel, thuis:!!d.thuis, datum:d.datum, samen:d.samen, uur:d.uur, plaats:d.plaats, notitie:d.notitie, club:d.type === "tornooi" || oud?.type === "tornooi" ? "" : d.club, ploeg:d.ploeg, ploegClub:clubVanPloeg(d.ploeg, oud)};
       if (d.ploeg !== inst.mijn) { inst = {...inst, mijn:d.ploeg}; await metaPut("inst", inst); }
       await bewaar(e);
       events = events.filter(x => x.id !== e.id).concat(e);
@@ -2490,8 +2538,8 @@ const DAGKOP = {nu:"Nu bezig", af:"Uitslagen", straks:"Nog te spelen", thuis:"Th
 function dagGegevens(){
   const {evs, ms, keuze} = dagNu, van = t => isFavTeam(t.id) || isFavClub(t.c);
   const l = [...evs.map(e => {
-    const g = e.games[0], ik = mijnPloeg(e), zij = {c:e.club, n:e.titel}, basis = {u:e.uur || "", st:e.status || "", cat:e.reeks || ""};
-    if (e.type === "tornooi") return {...basis, cat:"Tornooi", h:{...ik, eigen:true}, a:{c:"", n:e.titel}, s:null, tornooi:true};
+    const g = e.games[0], ik = mijnPloeg(e), zij = {c:e.club, n:e.titel}, basis = {u:e.uur || "", st:e.status || "", cat:e.reeks || catVan(e.ploeg)};
+    if (e.type === "tornooi") return {...basis, cat:["Tornooi", catVan(e.ploeg)].filter(Boolean).join(" "), h:{...ik, eigen:true}, a:{c:"", n:e.titel}, s:null, tornooi:true};
     const s = g && gespeeld(g) ? [g.wij, g.zij] : null, wij = {...ik, eigen:true}; return e.thuis ? {...basis, h:wij, a:zij, s} : {...basis, h:zij, a:wij, s:s && [s[1], s[0]]};
   }), ...ms.map(m => ({u:m.u || "", st:m.st, cat:leeftijdVan(m) === "Volwassenen" ? m.cat || m.r : m.cat || leeftijdVan(m) || m.r, h:{...m.h, eigen:van(m.h)}, a:{...m.a, eigen:van(m.a)}, s:m.hg !== null ? [m.hg, m.ag] : null, nu:isNu(m), pen:m.pen}))].sort((a, b) => (a.u || "99").localeCompare(b.u || "99"));
   const clubs = [...new Set(l.flatMap(x => [x.h, x.a].filter(t => t.eigen).map(t => t.c)))].filter(c => clubMet.has(c));
@@ -2750,6 +2798,7 @@ const acties = {
     kiesPloeg((naam, club) => {
       (f.elements.titel || f.elements.tegen).value = naam;
       f.elements.club.value = club; f.querySelector(".kiesveld i").innerHTML = embleem(club);
+      if (f.dataset.form === "event") adresStart(f);
     }, eigenRegio());
   },
   kiesprov(b){ kies.prov = b.dataset.w; kiesTeken(); $("#kiesdlg h1").focus(); },
@@ -2775,7 +2824,8 @@ const acties = {
   },
   eigen(b){ return stap({eigen:b.dataset.id}); },
   nieuweigen(b){ eventForm(null, favs.eigen.find(x => x.id === b.dataset.id)); },
-  vulploeg(b){ b.closest("form").elements.ploeg.value = b.dataset.w; },
+  vulploeg(b){ const f = b.closest("form"); f.elements.ploeg.value = b.dataset.w; ploegNaarCat(f); adresStart(f); },
+  clubadres(b){ return adresStart(b.closest("form"), {club:b.dataset.id}); },
   async kijkeigen(){ meld("Even kijken bij de bond"); const r = await kijkEigen(true); if (r) meld(r.fout ? "Kijken is niet gelukt. Controleer je internet." : r.nieuw ? "Gevonden! De matchen komen binnen." : "De bond kent deze ploeg nog niet"); },
   async stereigen(b){
     const x = favs.eigen.find(y => y.id === b.dataset.id), n = eigenEvents(x).length;
