@@ -1896,11 +1896,15 @@ function klokBlok(e, g){
   return e.datum === vandaag() && !e.status && !gespeeld(g) ? `<button class="rijknop" data-act="klok" data-w="start" data-id="${esc(g.id)}">${ic("klok")}<span>Aftrap<small class="stil" style="display:block">Start de klok, dan krijgt elke goal een minuut</small></span></button>` : "";
 }
 /* Doelpunten met de stand erbij. Wat er al stond voor de aftrap, telt gewoon mee in de stand. */
-function verloopLijst(e, g){
-  if (g.off || !g.loop?.length || !gespeeld(g)) return "";
+function verloopStanden(g){
+  if (!g || g.off || !g.loop?.length || !gespeeld(g)) return [];
   const n = {wij:0, zij:0}; g.loop.forEach(x => n[x.w]++); let wij = Math.max(0, g.wij - n.wij), zij = Math.max(0, g.zij - n.zij);
+  return g.loop.map(x => { x.w === "wij" ? wij++ : zij++; return {m:x.m, w:x.w, wij, zij}; });
+}
+function verloopLijst(e, g){
+  const l = verloopStanden(g); if (!l.length) return "";
   const naam = {wij:mijnPloeg(e).n, zij:(e.type === "tornooi" ? g.tegen : e.titel) || "Tegenstander"};
-  return `<div class="verslag" role="group" aria-label="Wedstrijdverloop">${g.loop.map(x => { x.w === "wij" ? wij++ : zij++; return `<div class="vregel${x.w === "wij" ? " goal" : ""}"><b>${x.m ? x.m + "'" : "-"}</b><span>${ic("bal")}</span><div>${esc(naam[x.w])}</div><strong>${wij} - ${zij}</strong></div>`; }).join("")}</div>`;
+  return `<div class="verslag" role="group" aria-label="Wedstrijdverloop">${l.map(x => `<div class="vregel${x.w === "wij" ? " goal" : ""}"><b>${x.m ? x.m + "'" : "-"}</b><span>${ic("bal")}</span><div>${esc(naam[x.w])}</div><strong>${x.wij} - ${x.zij}</strong></div>`).join("")}</div>`;
 }
 function wedstrijdBlok(e, g){
   const kop = e.type === "tornooi"
@@ -2478,17 +2482,18 @@ function deelGegevens(){
   const ik = mijnPloeg(e), g = e.games[0], basis = {d:e.datum, u:e.uur || "", st:e.status || "", reeks:e.reeks || "", plaats:e.plaats || ""};
   if (e.type === "tornooi") return {...basis, tornooi:e.titel, ik, rijen:opUur(e.games).filter(x => x.tegen || gespeeld(x)).map(x => ({n:x.tegen || "Tegenstander", u:x.uur, s:gespeeld(x) ? [x.wij, x.zij] : null}))};
   const zij = {c:e.club, n:e.titel}, om = l => e.thuis ? l : [...l].reverse(), [h, a] = om([ik, zij]);
-  return {...basis, h, a, s:g && gespeeld(g) ? om([g.wij, g.zij]) : null, nu:isBezig(g)};
+  return {...basis, h, a, s:g && gespeeld(g) ? om([g.wij, g.zij]) : null, nu:isBezig(g), min:isBezig(g) ? klokTekst(g) : "",
+    loop:verloopStanden(g).map(y => ({m:y.m, t:y.w === "wij" ? ik : zij, s:om([y.wij, y.zij]), eigen:y.w === "wij"}))};
 }
 function deelTekst(x){
   const wanneer = langeDatum(x.d) + (x.u ? ` om ${x.u}` : ""), plek = x.d >= vandaag() && x.plaats ? "\n" + x.plaats : "";
   if (x.tornooi) return `${x.tornooi}\n${wanneer}${plek}${x.rijen.length ? "\n\n" + x.rijen.map(g => g.s ? `${x.ik.n} ${g.s[0]} - ${g.s[1]} ${g.n}` : [g.u, "tegen " + g.n].filter(Boolean).join(" ")).join("\n") : ""}`;
-  return `${x.s ? `${x.h.n} - ${x.a.n}: ${x.s[0]} - ${x.s[1]}` : `${x.h.n} - ${x.a.n}`}${x.pen ? ` (na strafschoppen ${x.pen})` : ""}${x.nu ? " (bezig)" : ""}${x.st ? `\n${x.st}` : ""}\n${wanneer}${x.s ? "" : plek}`;
+  return `${x.s ? `${x.h.n} - ${x.a.n}: ${x.s[0]} - ${x.s[1]}` : `${x.h.n} - ${x.a.n}`}${x.pen ? ` (na strafschoppen ${x.pen})` : ""}${x.nu ? ` (${x.min === "Pauze" ? "pauze" : `bezig${x.min ? ", " + x.min : ""}`})` : ""}${x.st ? `\n${x.st}` : ""}\n${wanneer}${x.s ? "" : plek}${x.loop?.length ? "\n\n" + x.loop.map(y => `${y.m ? y.m + "' " : ""}${y.s[0]} - ${y.s[1]} ${y.t.n}`).join("\n") : ""}`;
 }
 function deelBeeld(x){
-  const B = 1080, c = Object.assign(document.createElement("canvas"), {width:B, height:B}), p = c.getContext("2d"), F = '-apple-system,system-ui,"Segoe UI",Roboto,sans-serif';
+  const B = 1080, goals = (x.loop || []).slice(-16), meerG = (x.loop?.length || 0) - goals.length, E = goals.length ? 46 + (goals.length + (meerG ? 1 : 0)) * 58 : 0, H = B + E, c = Object.assign(document.createElement("canvas"), {width:B, height:H}), p = c.getContext("2d"), F = '-apple-system,system-ui,"Segoe UI",Roboto,sans-serif';
   const st = getComputedStyle(document.documentElement), k = n => st.getPropertyValue("--" + n).trim(), op = k("op");
-  const v = p.createLinearGradient(0, 0, B, B); v.addColorStop(0, k("van")); v.addColorStop(1, k("tot")); p.fillStyle = v; p.fillRect(0, 0, B, B);
+  const v = p.createLinearGradient(0, 0, B, H); v.addColorStop(0, k("van")); v.addColorStop(1, k("tot")); p.fillStyle = v; p.fillRect(0, 0, B, H);
   p.textAlign = "center"; p.textBaseline = "middle";
   const past = (t, maat, breed, dik = 700) => { do p.font = `${dik} ${maat}px ${F}`; while (p.measureText(t).width > breed && (maat -= 2) > 20); return maat; };
   const regels = (t, breed, max) => {                 // tekst over enkele regels verdelen
@@ -2505,9 +2510,9 @@ function deelBeeld(x){
     p.lineWidth = 2.5; p.lineJoin = "round"; p.strokeStyle = "#1d212655"; p.stroke(); p.restore();
   };
   const inkt = "#1d2126", zacht = "#626873", datumT = datum(x.d, {weekday:"long", day:"numeric", month:"long", year:"numeric"});
-  tekst(x.tornooi || (x.st ? x.st : x.s ? (x.nu ? "Tussenstand" : "Uitslag") : x.d < vandaag() ? "Wedstrijd" : "Volgende wedstrijd"), 112, 64, op, 750);
+  tekst(x.tornooi || (x.st ? x.st : x.s ? (x.nu ? `Tussenstand${/\d/.test(x.min || "") ? " " + x.min : ""}` : "Uitslag") : x.d < vandaag() ? "Wedstrijd" : "Volgende wedstrijd"), 112, 64, op, 750);
   tekst(datumT + (x.u ? ` om ${x.u}` : ""), 186, 38, op, 500);
-  p.fillStyle = "#fff"; blok(60, 250, B - 120, 620, 56); p.fill();
+  p.fillStyle = "#fff"; blok(60, 250, B - 120, 620 + E, 56); p.fill();
   if (x.tornooi) {
     tekst(x.ik.n, 318, 42, inkt, 700, 860);
     const l = x.rijen.slice(0, 7), h = Math.min(120, (x.rijen.length > 7 ? 455 : 490) / Math.max(l.length, 1));
@@ -2522,9 +2527,15 @@ function deelBeeld(x){
     p.fillStyle = inkt; const mid = x.s ? `${x.s[0]} - ${x.s[1]}` : x.u || "-"; past(mid, 124, 270, 800); p.fillText(mid, B / 2, 445);
     if (x.pen) tekst(`Na strafschoppen ${x.pen}`, 285, 30, zacht, 500, 800);
     if (x.reeks) tekst(x.reeks, 832, 32, zacht, 500, 840);
+    if (E) {
+      p.fillStyle = "#e6e8ed"; p.fillRect(120, 872, B - 240, 2);
+      const rij = i => 872 + 40 + i * 58; if (meerG) tekst(meerG === 1 ? "Eerder nog 1 goal" : `Eerder nog ${meerG} goals`, rij(0), 30, zacht, 500, 800);
+      goals.forEach((y, i) => { const ry = rij(i + (meerG ? 1 : 0)), dik = y.eigen ? 700 : 500; p.textAlign = "left"; p.fillStyle = zacht; past(y.m ? y.m + "'" : "-", 34, 90, 500); p.fillText(y.m ? y.m + "'" : "-", 120, ry); p.fillStyle = inkt; past(y.t.n, 36, 600, dik); p.fillText(y.t.n, 220, ry); p.textAlign = "right"; past(`${y.s[0]} - ${y.s[1]}`, 38, 150, dik); p.fillText(`${y.s[0]} - ${y.s[1]}`, B - 120, ry); });
+      p.textAlign = "center";
+    }
   }
   if (x.plaats && !x.s && x.d >= vandaag()) { p.fillStyle = op; p.font = `500 36px ${F}`; regels(x.plaats, B - 160, 2).forEach((q, j) => p.fillText(q, B / 2, 938 + j * 46)); }
-  else tekst("Voetbalboekje", 966, 34, op, 600);
+  else tekst("Voetbalboekje", 966 + E, 34, op, 600);
   return new Promise(ok => c.toBlob(ok, "image/png"));
 }
 /* De stand als beeld. In plaats van emblemen staan er bolletjes in de clubkleuren: emblemen mag een browser niet in een beeld kopiëren. */
@@ -2598,7 +2609,7 @@ async function openDagDelen(){
 let deelNu = null;
 async function openDelen(){
   const x = deelGegevens(); if (!x) return;
-  toonDelen(await deelBeeld(x), deelTekst(x), `voetbal-${x.d}.png`, "Je notities en foto's staan er niet op.");
+  toonDelen(await deelBeeld(x), deelTekst(x), `voetbal-${x.d}.png`, "Je notities en foto's staan er niet op.", !!x.loop?.length);
 }
 function toonDelen(blob, tekst, naam, noot, hoog){
   const url = URL.createObjectURL(blob), d = $("#deeldlg");
