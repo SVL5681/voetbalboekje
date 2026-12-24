@@ -1799,7 +1799,7 @@ function dagFilter(evs, ms){
   const van = new Map([...evs.map(e => [e, [eigenStand(e), e.type === "wedstrijd" && (e.thuis ? "thuis" : "uit")]]), ...ms.map(m => [m, [matchStand(m), ...matchKant(m)]])]), n = van.size, tel = w => [...van.values()].filter(x => x.includes(w)).length;
   const keuzes = [["nu","Nu bezig"],["af","Afgelopen"],["straks","Straks"],["thuis","Thuis"],["uit","Uit"]].map(([w, x]) => [w, x, tel(w)]).filter(x => x[2] && x[2] < n), keuze = n > 1 && keuzes.some(x => x[0] === scherm.status) ? scherm.status : "";
   const chip = (w, x, k) => `<button class="chip${w === "nu" ? " chipnu" : ""}" data-act="dagstatus" data-w="${w}" aria-pressed="${w === keuze}">${x} <small>${k}</small></button>`, in_ = x => !keuze || van.get(x).includes(keuze);
-  return {evs:evs.filter(in_), ms:ms.filter(in_), rij:n > 1 && keuzes.length ? `<div class="filters" role="group" aria-label="Wedstrijden van deze dag">${chip("", "Alles", n)}${keuzes.map(x => chip(...x)).join("")}</div>` : ""};
+  return {keuze, evs:evs.filter(in_), ms:ms.filter(in_), rij:n > 1 && keuzes.length ? `<div class="filters" role="group" aria-label="Wedstrijden van deze dag">${chip("", "Alles", n)}${keuzes.map(x => chip(...x)).join("")}</div>` : ""};
 }
 function agenda(){
   const s = scherm.dag, nu = vandaag(), ma = maandag(s), week = [0,1,2,3,4,5,6].map(n => plusDagen(ma, n));
@@ -1812,7 +1812,7 @@ function agenda(){
     for (let d = maandag(pre + "-01"); d.slice(0, 7) <= pre; d = plusDagen(d, 7)) for (let i = 0; i < 7; i++) { const x = plusDagen(d, i); knoppen += dagKnop(x, !x.startsWith(pre), tel.get(x)); }
   }
   const per = scherm.maand ? "maand" : "week";
-  const vanDag = events.filter(e => e.datum === s), msDag = ms.filter(m => m.d === s), opDag = dagFilter(vanDag, msDag), uurNu = nu + new Date().toTimeString().slice(0, 5);
+  const vanDag = events.filter(e => e.datum === s), msDag = ms.filter(m => m.d === s), opDag = dagNu = dagFilter(vanDag, msDag), uurNu = nu + new Date().toTimeString().slice(0, 5);
   const volgend = events.filter(e => e.datum >= nu && !e.status).sort(opTijd)[0]?.id || ms.find(m => m.d + m.u >= uurNu && !m.st)?.id;
   const terug = scherm.deel === "voorbij", past = d => terug ? d < nu : d >= nu, alleN = events.length + ms.length, voorbijN = som(d => d < nu);
   const lijst = dagen(events.filter(e => past(e.datum)), ms.filter(m => past(m.d)), volgend, terug);
@@ -1826,6 +1826,7 @@ function agenda(){
     <button class="greep" data-act="maand" tabindex="-1" aria-hidden="true"></button></header>
     ${tip()}${gevondenKaart()}${leeftijdRij()}${s >= nu ? volgendeKaart(s) : ""}${s === nu && !scherm.maand ? nieuwsBlok() : ""}${vanDag.length && msDag.length || meerReeksen(msDag) ? `<div class="nieuwskop"><h2>${langeDatum(s)}</h2>${sorteerKnop()}</div>` : `<h2>${langeDatum(s)}</h2>`}
     ${opDag.rij}<div class="lijst">${dagInhoud(opDag.evs, opDag.ms, volgend) || `<p class="leeg">Geen voetbal op deze dag</p>`}</div>
+    ${(k => k > 1 ? `<main style="padding:14px 14px 0"><div class="kaart">${rij("deeldag","deel",opDag.keuze ? `Deel deze ${k} matchen` : "Deel deze speeldag")}</div></main>` : "")(opDag.evs.length + opDag.ms.length)}
     ${geenFavs() && !events.length ? `<main style="padding:16px 14px 0">${welkom()}</main>` : ""}
     <div class="nieuwskop" id="allewed"><h2>Alle wedstrijden</h2>${ms.length ? sorteerKnop() : ""}</div><main style="padding-bottom:0">${zoekKnop}<div class="keuze twee" role="group" aria-label="Wanneer"><button data-act="periode" data-w="komend" aria-pressed="${!terug}">Komend (${alleN - voorbijN})</button><button data-act="periode" data-w="voorbij" aria-pressed="${terug}">Voorbij (${voorbijN})</button></div></main>
     ${metFav ? `<div class="filters" role="group" aria-label="Van wie"><button class="chip" data-act="wie" data-w="alles" aria-pressed="${scherm.wie !== "eigen"}">Alles</button><button class="chip" data-act="wie" data-w="eigen" aria-pressed="${scherm.wie === "eigen"}">Zelf toegevoegd</button></div>` : ""}
@@ -2365,7 +2366,7 @@ function deelGegevens(){
 function deelTekst(x){
   const wanneer = langeDatum(x.d) + (x.u ? ` om ${x.u}` : ""), plek = x.d >= vandaag() && x.plaats ? "\n" + x.plaats : "";
   if (x.tornooi) return `${x.tornooi}\n${wanneer}${plek}${x.rijen.length ? "\n\n" + x.rijen.map(g => g.s ? `${x.ik.n} ${g.s[0]} - ${g.s[1]} ${g.n}` : [g.u, "tegen " + g.n].filter(Boolean).join(" ")).join("\n") : ""}`;
-  return `${x.s ? `${x.h.n} ${x.s[0]} - ${x.s[1]} ${x.a.n}` : `${x.h.n} - ${x.a.n}`}${x.pen ? ` (na strafschoppen ${x.pen})` : ""}${x.nu ? " (bezig)" : ""}${x.st ? `\n${x.st}` : ""}\n${wanneer}${x.s ? "" : plek}`;
+  return `${x.s ? `${x.h.n} - ${x.a.n}: ${x.s[0]} - ${x.s[1]}` : `${x.h.n} - ${x.a.n}`}${x.pen ? ` (na strafschoppen ${x.pen})` : ""}${x.nu ? " (bezig)" : ""}${x.st ? `\n${x.st}` : ""}\n${wanneer}${x.s ? "" : plek}`;
 }
 function deelBeeld(x){
   const B = 1080, c = Object.assign(document.createElement("canvas"), {width:B, height:B}), p = c.getContext("2d"), F = '-apple-system,system-ui,"Segoe UI",Roboto,sans-serif';
@@ -2440,6 +2441,42 @@ const standAlsTekst = x => `${x.naam}${x.cat ? `, ${x.cat}` : ""}\n${x.wat}\n\n`
 async function openStandDelen(){
   const x = standBeeld; if (!x) return;
   toonDelen(await standAlsBeeld(x), standAlsTekst(x), `stand-${vandaag()}.png`, "Je favorieten zijn licht gemarkeerd.", true);
+}
+/* Een hele speeldag delen: precies wat er op dat moment in de lijst van die dag staat, dus ook enkel thuis of uit als je dat koos. */
+let dagNu = null;                                  // {evs, ms, keuze} van de gekozen dag
+const DAGKOP = {nu:"Nu bezig", af:"Uitslagen", straks:"Nog te spelen", thuis:"Thuismatchen", uit:"Uitmatchen"}, dagMax = 24;
+function dagGegevens(){
+  const {evs, ms, keuze} = dagNu, van = t => isFavTeam(t.id) || isFavClub(t.c);
+  const l = [...evs.map(e => {
+    const g = e.games[0], ik = mijnPloeg(e), zij = {c:e.club, n:e.titel}, basis = {u:e.uur || "", st:e.status || "", cat:e.reeks || ""};
+    if (e.type === "tornooi") return {...basis, cat:"Tornooi", h:{...ik, eigen:true}, a:{c:"", n:e.titel}, s:null, tornooi:true};
+    const s = g && gespeeld(g) ? [g.wij, g.zij] : null, wij = {...ik, eigen:true}; return e.thuis ? {...basis, h:wij, a:zij, s} : {...basis, h:zij, a:wij, s:s && [s[1], s[0]]};
+  }), ...ms.map(m => ({u:m.u || "", st:m.st, cat:leeftijdVan(m) === "Volwassenen" ? m.cat || m.r : m.cat || leeftijdVan(m) || m.r, h:{...m.h, eigen:van(m.h)}, a:{...m.a, eigen:van(m.a)}, s:m.hg !== null ? [m.hg, m.ag] : null, nu:isNu(m), pen:m.pen}))].sort((a, b) => (a.u || "99").localeCompare(b.u || "99"));
+  const clubs = [...new Set(l.flatMap(x => [x.h, x.a].filter(t => t.eigen).map(t => t.c)))].filter(c => clubMet.has(c));
+  return {d:scherm.dag, l, naam:clubs.length === 1 ? clubMet.get(clubs[0]).naam : "Mijn favorieten", kop:DAGKOP[keuze] || "Speeldag"};
+}
+const dagTekst = x => `${x.naam}\n${x.kop}, ${langeDatum(x.d)}\n\n` + x.l.map(m => `${[m.u, m.cat].filter(Boolean).join(" ")}: ${m.tornooi ? m.a.n : m.s ? `${m.h.n} - ${m.a.n}: ${m.s[0]} - ${m.s[1]}${m.pen ? ` (na strafschoppen ${m.pen})` : ""}` : `${m.h.n} - ${m.a.n}`}${m.nu ? " (bezig)" : ""}${m.st ? ` (${m.st.toLowerCase()})` : ""}`).join("\n");
+function dagAlsBeeld(x){
+  const l = x.l.slice(0, dagMax), rest = x.l.length - l.length, B = 1080, RIJ = 112, TOP = 236, H = TOP + l.length * RIJ + 32 + (rest ? 60 : 0) + 110, c = Object.assign(document.createElement("canvas"), {width:B, height:H}), p = c.getContext("2d"), F = '-apple-system,system-ui,"Segoe UI",Roboto,sans-serif';
+  const st = getComputedStyle(document.documentElement), k = q => st.getPropertyValue("--" + q).trim(), op = k("op"), inkt = "#1d2126", zacht = "#626873", rood = "#b3261e";
+  const v = p.createLinearGradient(0, 0, B, H); v.addColorStop(0, k("van")); v.addColorStop(1, k("tot")); p.fillStyle = v; p.fillRect(0, 0, B, H); p.textBaseline = "middle";
+  const zet = (tekst, x0, y, maat, kleur, dik, kant, breed) => { p.textAlign = kant; p.fillStyle = kleur; let m = maat; do p.font = `${dik} ${m}px ${F}`; while (p.measureText(tekst).width > breed && --m > 20); let q = String(tekst); while (p.measureText(q).width > breed && q.length > 3) q = q.slice(0, -2).trimEnd() + "\u2026"; p.fillText(q, x0, y); };
+  const bol = (x0, y, club) => { const [een = "8b929d", twee = "ffffff"] = clubMet.get(club)?.kleuren || []; p.save(); p.beginPath(); p.arc(x0, y, 13, 0, 7); p.clip(); p.fillStyle = "#" + een; p.fillRect(x0 - 13, y - 13, 13, 26); p.fillStyle = "#" + twee; p.fillRect(x0, y - 13, 13, 26); p.restore(); p.strokeStyle = "#1d212655"; p.lineWidth = 2; p.beginPath(); p.arc(x0, y, 13, 0, 7); p.stroke(); };
+  zet(x.naam, B / 2, 88, 60, op, 750, "center", B - 100); zet(`${x.kop}, ${langeDatum(x.d)}`, B / 2, 164, 38, op, 500, "center", B - 100);
+  const h = l.length * RIJ + 32 + (rest ? 60 : 0), z = 40; p.fillStyle = "#fff"; p.beginPath(); p.moveTo(40 + z, TOP); p.arcTo(B - 40, TOP, B - 40, TOP + h, z); p.arcTo(B - 40, TOP + h, 40, TOP + h, z); p.arcTo(40, TOP + h, 40, TOP, z); p.arcTo(40, TOP, B - 40, TOP, z); p.closePath(); p.fill();
+  l.forEach((m, i) => {
+    const y = TOP + 16 + i * RIJ, m1 = y + RIJ / 2 - 23, m2 = y + RIJ / 2 + 23, links = m.st || m.nu; if (i) { p.fillStyle = "#e6e8ed"; p.fillRect(76, y, B - 152, 2); }
+    zet(m.u || "-", 76, m1, 34, inkt, 700, "left", 200); zet(m.st || (m.nu ? "Bezig" : m.cat), 76, m2, 27, links ? rood : zacht, links ? 650 : 500, "left", 200);
+    [[m.h, m1, 0], [m.a, m2, 1]].forEach(([t, ty, j]) => { if (t.c) bol(312, ty, t.c); zet(t.n, 342, ty, 33, inkt, t.eigen ? 700 : 500, "left", links && m.cat && !m.s ? 480 : 560); if (m.s) zet(String(m.s[j]), B - 80, ty, 36, inkt, m.s[j] > m.s[1 - j] ? 800 : 500, "right", 90); });
+    if (links && m.cat && !m.s) zet(m.cat, B - 80, y + RIJ / 2, 27, zacht, 500, "right", 160);
+  });
+  if (rest) zet(`en nog ${rest}`, B / 2, TOP + 16 + l.length * RIJ + 34, 30, zacht, 500, "center", 400);
+  zet("Voetbalboekje", B / 2, H - 56, 32, op, 600, "center", B - 100);
+  return new Promise(ok => c.toBlob(ok, "image/png"));
+}
+async function openDagDelen(){
+  if (!dagNu) return; const x = dagGegevens(); if (!x.l.length) return;
+  toonDelen(await dagAlsBeeld(x), dagTekst(x), `speeldag-${x.d}.png`, `${x.l.length > dagMax ? `Op het beeld staan de eerste ${dagMax} matchen, in de tekst allemaal. ` : ""}Je notities en foto's staan er niet op.`, true);
 }
 let deelNu = null;
 async function openDelen(){
@@ -2714,6 +2751,7 @@ const acties = {
   async kieszelf(){ await kies.klaar($("#kieszoek").value.trim(), ""); $("#kiesdlg").close(); },
   wijzig(){ const e = huidig(); e.off ? offForm(e) : eventForm(e); },
   deel(){ return openDelen(); },
+  deeldag(){ return openDagDelen(); },
   deelstand(){ return openStandDelen(); },
   deelbeeld(){ return stuurDeel({files:[deelNu.file]}, () => { download(deelNu.file.name, deelNu.file, "image/png"); meld("Beeld bewaard"); }); },
   deeltekst(){ return stuurDeel({text:deelNu.tekst}, async () => { try { await navigator.clipboard.writeText(deelNu.tekst); $("#deeldlg").close(); meld("Tekst gekopieerd"); } catch { prompt("Kopieer deze tekst", deelNu.tekst); } }); },
