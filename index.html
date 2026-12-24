@@ -12,6 +12,9 @@
 <link rel="preconnect" href="https://belgianfootball.s3.eu-central-1.amazonaws.com">
 <link rel="manifest" href="manifest.webmanifest">
 <title>Voetbalboekje</title>
+<meta property="og:title" content="Voetbalboekje">
+<meta property="og:description" content="Wedstrijden, uitslagen en standen van het Vlaamse voetbal">
+<meta property="og:image" content="https://svl5681.github.io/voetbalboekje/icoon-512.png">
 <script>
 /* Meteen het juiste thema, anders flitst een donkere app even wit */
 function donkerNu(w){ return w === "donker" || w === "auto" && matchMedia("(prefers-color-scheme: dark)").matches; }
@@ -1422,7 +1425,7 @@ function clubKaarten(){
 }
 function linksDeel(id){
   const eigen = eigenLinks(id), vast = clubLinks(id).filter(x => !eigen.includes(x[1])), k = CLUBLINKS[id], a = ([n, u], weg) => `${weg ? `<div class="teamrij linkrij">` : ""}<a class="rijknop" target="_blank" rel="noopener noreferrer" href="${esc(u)}">${ic("tekst")}<span>${esc(n)}<small class="stil" style="display:block">${esc(new URL(u).hostname.replace(/^www\./, ""))}</small></span>${weg ? "" : ic("rechts")}</a>${weg ? `<button class="chip" data-act="linkweg" data-id="${esc(id)}" data-w="${esc(u)}" aria-label="Link naar ${esc(n)} weghalen">Weg</button></div>` : ""}`;
-  return `<h2>Links van de club</h2><div class="kaart">${vast.map(x => a(x)).join("")}${eigen.map(u => a([linkNaam(u), u], true)).join("")}
+  return `<div class="kaart">${linkKnop(appLink("club", id), "Link naar deze club delen", clubMet.get(id)?.naam || "Club")}</div><h2>Links van de club</h2><div class="kaart">${vast.map(x => a(x)).join("")}${eigen.map(u => a([linkNaam(u), u], true)).join("")}
     ${k?.mail ? `<a class="rijknop" href="mailto:${esc(k.mail)}">${ic("deel")}<span>Mail de club<small class="stil" style="display:block">${esc(k.mail)}</small></span>${ic("rechts")}</a>` : ""}${k?.tel ? `<a class="rijknop" href="tel:${esc(k.tel.replace(/\s/g, ""))}">${ic("ploeg")}<span>Bel de club<small class="stil" style="display:block">${esc(k.tel)}</small></span>${ic("rechts")}</a>` : ""}
     <div class="linkveld"><input id="linkin" type="url" inputmode="url" autocapitalize="off" autocorrect="off" placeholder="Eigen webadres" aria-label="Eigen link voor deze club"><button class="chip" data-act="linkbij" data-id="${esc(id)}">Toevoegen</button></div></div>
     <p class="stil bron">De links openen in je browser. Eigen links blijven op dit toestel en gaan mee in je reservekopie.</p>`;
@@ -1622,7 +1625,7 @@ function ploegScherm(t){
     `<main style="padding-bottom:0"><div class="keuze${sp || cijf ? " vier smal" : ""}" role="group" aria-label="Wat tonen">${[["programma","Programma"],["uitslagen","Uitslagen"],["stand","Stand"], sp && ["spelers","Spelers"], cijf && ["cijfers","Cijfers"]].filter(Boolean).map(([w, x]) => `<button data-act="blad" data-w="${w}" aria-pressed="${blad === w}">${x}</button>`).join("")}</div></main>` +
     (blad === "cijfers" ? `<main>${eigenCijfers(t, zelf)}</main>` : blad === "spelers" ? spelersDeel(sp, t.id) : blad === "stand" ? (r ? standDeel(r) : "") + `<main style="padding-bottom:0">${verloopBlok(r, t.id)}${tegenSterkte(r, t.id)}${ploegCijfers(t.id)}${clubMet.has(t.club) ? `<div class="kaart"><button class="rijknop" data-act="club" data-id="${esc(t.club)}">${embleem(t.club)}<span>Hele club bekijken</span>${ic("rechts")}</button></div>` : ""}</main>`
       : blad === "uitslagen" ? (voorbij.length ? kantRij([["","Alles"],["h","Thuis"],["a","Uit"]]) + (som ? `<div class="lijst">${som}</div>` : "") : "") + perDag(uit, null, t.id) || (voorbij.length ? "" : (l.length ? `<p class="leeg">Nog niets gespeeld</p>` : "")) : (perDag(straks) && tegenstanders(r, t.id) + perDag(straks) + `<main style="padding:18px 14px 0">${agendaKnop(agendaLijst()?.l.length)}</main>`) || (l.length ? `<p class="leeg">Geen wedstrijden meer gepland</p>` : "")) +
-    (l.length ? "" : `<p class="leeg">${bezig ? "Even geduld, de kalender komt binnen" : "Geen wedstrijden gevonden"}</p>`) + geenScore(l) + bijgewerkt();
+    (l.length ? "" : `<p class="leeg">${bezig ? "Even geduld, de kalender komt binnen" : "Geen wedstrijden gevonden"}</p>`) + (blad === "programma" && isNr(t.club) ? `<main style="padding-bottom:0"><div class="kaart">${linkKnop(appLink("ploeg", t.id, t.club), "Link naar deze ploeg delen", `${clubMet.get(t.club)?.naam || ""} ${t.naam}`.trim())}</div></main>` : "") + geenScore(l) + bijgewerkt();
 }
 const routeRij = (p, extra) => `<a class="rijknop" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/dir/?api=1&amp;destination=${encodeURIComponent(p)}">${ic("plek")}<span>${esc(p)}<small class="stil" style="display:block">${extra ? esc(extra) + ". " : ""}Route tonen</small></span>${ic("rechts")}</a>`;
 /* ---------- Weer op het uur van de match ----------
@@ -2158,7 +2161,7 @@ function zoekUit(){
     (zoek.bezig ? `<p class="leeg">Aan het zoeken</p>` : zoek.fout ? `<p class="stil bron">${foutTekst()}</p>` : zoek.gehaald < zoek.totaal ? `<button class="link meer" data-act="zoekmeer">Meer reeksen tonen</button>` : !c.length && !zoek.teams.length && !zoek.reeksen.length && !zoek.van.length ? `<p class="leeg">Niets gevonden</p>` : "");
 }
 const zoekScherm = () => lichteKop("Zoeken", "", `<button class="rond" data-act="terug" aria-label="Terug">${ic("links")}</button>`) + `<main><input id="zoekveld" type="search" enterkeyhint="search" autocomplete="off" aria-label="Zoek club, ploeg of reeks" placeholder="Zoek club, ploeg of reeks" value="${esc(zoek.woord)}"><div id="zoekuit" aria-live="polite">${zoekUit()}</div></main>`;
-addEventListener("input", ev => { if (ev.target.id !== "zoekveld") return; zoek.woord = ev.target.value; zoek.nr++; Object.assign(zoek, LEEG(), {bezig:vlak(zoek.woord).length > 1}); zoekTonen(); clearTimeout(zoekTimer); zoekTimer = setTimeout(zoekBond, 450); });
+addEventListener("input", ev => { if (ev.target.id !== "zoekveld") return; if (leesLink(ev.target.value)) { const s = ev.target.value; ev.target.value = zoek.woord = ""; return linkOpen(s); } zoek.woord = ev.target.value; zoek.nr++; Object.assign(zoek, LEEG(), {bezig:vlak(zoek.woord).length > 1}); zoekTonen(); clearTimeout(zoekTimer); zoekTimer = setTimeout(zoekBond, 450); });
 
 /* ---------- Clubkleuren ----------
    De layout neemt de kleuren van je club over. Elke combinatie wordt bijgesteld tot de tekst goed leesbaar is. */
@@ -3208,9 +3211,39 @@ function standAlsBeeld(x){
   return new Promise(ok => c.toBlob(ok, "image/png"));
 }
 const standAlsTekst = x => `${x.naam}${x.cat ? `, ${x.cat}` : ""}\n${x.wat}\n\n` + x.rijen.map(([t, c], i) => `${t.p ?? i + 1}. ${t.n}: ${c.at(x.kern)}`).join("\n");
+/* ---------- Links naar een match, ploeg, club of reeks ----------
+   Na het # staan enkel nummers van de bond, nooit iets wat je zelf invulde. */
+const appLink = (...d) => location.origin + location.pathname.replace(/(icoon\/.*|index\.html)$/, "") + "#" + d.join("/");
+const wedLink = m => isNr(String(m.id)) ? appLink("wed", m.id, m.ri || "-", isNr(m.h.c) ? m.h.c : m.a.c) : "";
+const LINKVORM = /#(wed|ploeg|club|reeks)\/([A-Z]{2,5}_\d{1,12}|\d{1,12})(?:\/([A-Z]{2,5}_\d{1,12}|\d{1,12}|-))?(?:\/(\d{1,12}))?$/;
+const leesLink = s => LINKVORM.exec(String(s).trim());
+async function linkOpen(s){
+  const x = leesLink(s); if (!x) return false;
+  const [, soort, id, twee, club] = x;
+  if (soort === "reeks") { if (isReeks(id)) await acties.reeks({dataset:{id}}); return true; }
+  if (soort === "club") { if (clubMet.has(id)) await acties.club({dataset:{id}}); else meld("Deze club is niet gevonden"); return true; }
+  meld("Even geduld, de link gaat open");
+  try {
+    if (soort === "ploeg") {
+      const n = favs.teams.find(y => y.id === id) || (isNr(twee) ? (await haalTeams(twee)).find(y => y.id === id) : null);
+      if (n) { await stap({ploeg:{id, club:twee, naam:n.naam}}); meld(""); } else meld("Deze ploeg is niet gevonden");
+      return true;
+    }
+    const zoekt = () => alleMatchen().get(id);
+    if (!zoekt() && isReeks(twee) && !isOefen(twee)) await laadReeks(twee);
+    if (!zoekt() && isNr(club)) { const k = "c" + club; kalenders[k] = {v:KALV, ...await haalKalender(k, kalenders[k]), t:Date.now()}; }
+    if (!zoekt()) { meld(navigator.onLine ? "Deze wedstrijd staat niet meer bij de bond" : "Geen internet, de link kan nu niet open"); return true; }
+    await acties.wed({dataset:{id}}); meld("");
+  } catch (fout) { console.warn(fout); meld("De link openen is niet gelukt. Controleer je internet."); }
+  return true;
+}
+/* Het adres terug proper maken, anders opent dezelfde link telkens opnieuw */
+async function linkUitAdres(){ const s = location.hash; if (!leesLink(s)) return; history.replaceState(history.state, "", location.pathname + location.search); document.querySelectorAll("dialog[open]").forEach(d => d.close()); return linkOpen(s); }
+addEventListener("hashchange", () => { if (db) linkUitAdres(); });
+const linkKnop = (link, tekst, naam) => `<button class="rijknop" data-act="deellink" data-w="${esc(link)}" data-naam="${esc(naam)}">${ic("deel")}<span>${esc(tekst)}</span>${ic("rechts")}</button>`;
 async function openStandDelen(){
   const x = standBeeld; if (!x) return;
-  toonDelen(await standAlsBeeld(x), standAlsTekst(x), `stand-${vandaag()}.png`, "Je favorieten zijn licht gemarkeerd.", true);
+  toonDelen(await standAlsBeeld(x), standAlsTekst(x), `stand-${vandaag()}.png`, "Je favorieten zijn licht gemarkeerd.", true, (id => id ? appLink("reeks", id) : "")(Object.keys(reeksen).find(k => reeksen[k].naam === x.naam && reeksen[k].t === x.t)));
 }
 /* Een hele speeldag delen: precies wat er op dat moment in de lijst van die dag staat, dus ook enkel thuis of uit als je dat koos. */
 let dagNu = null;                                  // {evs, ms, keuze} van de gekozen dag
@@ -3252,13 +3285,13 @@ let deelNu = null;
 async function openDelen(){
   const x = deelGegevens(); if (!x) return;
   const blad = x.tornooi && x.rijen.length;
-  toonDelen(await (blad ? torAlsBeeld(x) : deelBeeld(x)), deelTekst(x), `${blad ? "tornooi" : "voetbal"}-${x.d}.png`, `${blad > torMax ? `Op het beeld staan de eerste ${torMax} matchen, in de tekst allemaal. ` : ""}Je notities en foto's staan er niet op.`, !!(blad || x.loop?.length));
+  toonDelen(await (blad ? torAlsBeeld(x) : deelBeeld(x)), deelTekst(x), `${blad ? "tornooi" : "voetbal"}-${x.d}.png`, `${blad > torMax ? `Op het beeld staan de eerste ${torMax} matchen, in de tekst allemaal. ` : ""}Je notities en foto's staan er niet op.`, !!(blad || x.loop?.length), (m => m ? wedLink(m) : "")(alleMatchen().get(huidig()?.off || scherm.wed)));
 }
-function toonDelen(blob, tekst, naam, noot, hoog){
+function toonDelen(blob, tekst, naam, noot, hoog, link = ""){
   const url = URL.createObjectURL(blob), d = $("#deeldlg");
-  deelNu = {tekst, file:new File([blob], naam, {type:"image/png"})};
-  d.innerHTML = `<div class="inhoud">${lichteKop("Delen", "", `<button class="rond" data-act="sluit" aria-label="Sluiten">${ic("links")}</button>`)}<img class="deelbeeld${hoog ? " hoog" : ""}" src="${url}" alt="${esc(deelNu.tekst)}">
-    <div class="chips midden"><button class="groot" data-act="deelbeeld">Beeld delen</button><button class="chip" data-act="deeltekst">Alleen tekst</button></div>
+  deelNu = {tekst:tekst + (link ? "\n\n" + link : ""), link, file:new File([blob], naam, {type:"image/png"})};
+  d.innerHTML = `<div class="inhoud">${lichteKop("Delen", "", `<button class="rond" data-act="sluit" aria-label="Sluiten">${ic("links")}</button>`)}<img class="deelbeeld${hoog ? " hoog" : ""}" src="${url}" alt="${esc(tekst)}">
+    <div class="chips midden"><button class="groot" data-act="deelbeeld">Beeld delen</button><button class="chip" data-act="deeltekst">Alleen tekst</button>${link ? `<button class="chip" data-act="deellink" data-w="${esc(link)}" data-naam="${esc(tekst.split("\n")[0])}">Link delen</button>` : ""}</div>
     <p class="stil bron" style="text-align:center">${noot}</p></div>`;
   d.addEventListener("close", () => URL.revokeObjectURL(url), {once:true}); d.showModal();
 }
@@ -3559,6 +3592,7 @@ const acties = {
   deeldag(){ return openDagDelen(); },
   deelstand(){ return openStandDelen(); },
   deelbeeld(){ return stuurDeel({files:[deelNu.file]}, () => { download(deelNu.file.name, deelNu.file, "image/png"); meld("Beeld bewaard"); }); },
+  deellink(b){ const u = b.dataset.w; return stuurDeel({title:b.dataset.naam, url:u}, async () => { try { await navigator.clipboard.writeText(u); $("#deeldlg").close(); meld("Link gekopieerd"); } catch { prompt("Kopieer deze link", u); } }); },
   deeltekst(){ return stuurDeel({text:deelNu.tekst}, async () => { try { await navigator.clipboard.writeText(deelNu.tekst); $("#deeldlg").close(); meld("Tekst gekopieerd"); } catch { prompt("Kopieer deze tekst", deelNu.tekst); } }); },
   sluit(b){ b.closest("dialog").close(); },
   widget(){                                       // het script al klaarzetten: kopiëren mag op de iPhone enkel meteen na een tik
@@ -3682,7 +3716,7 @@ async function laad(){
 setInterval(() => { if (!document.hidden && db && nuBezig()) ververs(); }, 6e4);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && db) { ververs(); kijkEigen(); } });
 (async () => {
-  try { db = await openDb(); await laad(); if (icoonLink && !alsApp) scherm.tab = "meer"; history.replaceState(null, ""); await teken(); ververs(); kijkEigen(); }
+  try { db = await openDb(); await laad(); if (icoonLink && !alsApp) scherm.tab = "meer"; history.replaceState(null, ""); await teken(); await linkUitAdres(); ververs(); kijkEigen(); }
   catch (x) { console.error(x); $("#app").innerHTML = `<main><div class="kaart" style="margin-top:30px;padding:20px">De app kan hier niets opslaan. Open ze in een gewoon browservenster, niet in privémodus.</div></main>`; }
 })();
 </script>
