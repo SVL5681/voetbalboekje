@@ -1618,16 +1618,28 @@ function ploegKort(t, l){
   const tegen = m => m.h.id === t.id ? `thuis tegen ${esc(m.a.n)}` : `uit bij ${esc(m.h.n)}`, wanneer_ = m => `${datum(m.d, {weekday:"short", day:"numeric", month:"short"})} ${esc(m.u)}`;
   return `<span class="pkort"><b>${esc(t.naam)}</b>${rs ? `<small><b>${esc(rs)}</b></small>` : ""}${b.m ? `<small>${b.w} gewonnen, ${b.g} gelijk, ${b.v} verloren</small>` : ""}${bezigNu ? `<small><b class="live">Nu bezig</b>, ${tegen(bezigNu)}</small>` : volg ? `<small>${wanneer_(volg)}, ${tegen(volg)}</small>` : mijn.length ? `<small>Geen match meer gepland</small>` : ""}${b.m ? `<span class="vk" role="img" aria-label="Laatste ${b.vorm.length}: ${b.vorm.map(x => VORM[x[0]].toLowerCase()).join(", ")}">${b.vorm.map(x => `<i class="v${x[0]}">${x[0]}</i>`).join("")}</span>` : ""}</span>`;
 }
+/* Overzicht van een club: wat komt eraan, hoe ging het laatste weekend en waar staan de ploegen */
+function clubOverzicht(id, l, teams){
+  const nu = l.filter(isNu).sort(opMoment), moment = vandaag() + new Date().toTimeString().slice(0, 5), komt = l.filter(m => m.hg === null && !m.st && !isNu(m) && m.d + m.u >= moment).sort(opMoment), w = clubWeekend(id), hoog = c => /^Eerste elftal/.test(c) ? 999 - c.length : catOrde(c), oud = l => [...l].sort((a, b) => hoog(b.cat) - hoog(a.cat) || opMoment(a, b));      // eerste elftal bovenaan, dan van oud naar jong
+  const naar = (w, tekst) => `<button class="link meer" data-act="clubdeel" data-w="${w}">${tekst}</button>`, zelfde = komt.length ? komt.filter(m => maandag(m.d) === maandag(komt[0].d)) : [], thuis = zelfde.filter(m => m.h.c === id).length, som = {W:0, G:0, V:0, vo:0, te:0};
+  for (const m of w?.voorbij || []) { const u = uitslagVan(m, "c" + id); if (!u) continue; som[u]++; som.vo += m.h.c === id ? m.hg : m.ag; som.te += m.h.c === id ? m.ag : m.hg; }
+  const plaats = (teams || []).map(t => { const x = plaatsIn(hoofdReeks(t.id, l), t.id), r = reeksen[hoofdReeks(t.id, l)]; return x?.p && x.m ? {t, p:x.p, van:r.standen.find(s => s.soort === "generalRanking").rijen.length, pt:x.pt} : null; }).filter(Boolean).sort((a, b) => hoog(categorie(b.t.naam)) - hoog(categorie(a.t.naam)) || a.t.naam.localeCompare(b.t.naam, "nl"));
+  return (nu.length ? `<h2>Nu bezig</h2><div class="lijst">${nu.map(m => matchRij(m)).join("")}</div>` : "") +
+    (komt.length ? matchKaart(komt[0], "Volgende match", false) : `<p class="leeg">Geen wedstrijden meer gepland</p>`) +
+    (zelfde.length > 1 ? `<h2>Ook die week</h2><p class="stil weeksom">Samen ${zelfde.length} matchen, ${thuis === zelfde.length ? "allemaal thuis" : !thuis ? "allemaal uit" : `${thuis} thuis en ${zelfde.length - thuis} uit`}</p><div class="lijst">${zelfde.slice(1, 5).map(m => matchRij(m, true)).join("")}</div>` : komt.length > 1 ? `<h2>Daarna</h2><div class="lijst">${komt.slice(1, 5).map(m => matchRij(m, true)).join("")}</div>` : "") + (komt.length > 5 ? naar("programma", "Heel het programma") : "") +
+    (som.W + som.G + som.V ? `<h2>Weekend van ${weekendNaam(w.voorbij[0].d)}</h2><div class="lijst">${somTekst(som.W, som.G, som.V, som.vo, som.te)}${oud(w.voorbij).slice(0, 4).map(m => matchRij(m, true, false, "c" + id)).join("")}</div>${naar("uitslagen", "Alle uitslagen")}` : "") +
+    (plaats.length ? `<main style="padding-bottom:0"><h2>Onze ploegen in de stand</h2><div class="kaart">${plaats.map(x => `<button class="rijknop" data-act="ploeg" data-id="${esc(x.t.id)}"><span>${esc(x.t.naam)}<small class="stil" style="display:block">${x.pt} ${x.pt === 1 ? "punt" : "punten"}</small></span><b>${x.p}e van ${x.van}</b>${ic("rechts")}</button>`).join("")}</div></main>${naar("ploegen", "Alle ploegen")}` : "");
+}
 function clubScherm(id){
-  const teams = clubTeams[id], l = kalenders["c" + id]?.l || [], deel = ["uitslagen","ploegen","info"].includes(scherm.clubdeel) ? scherm.clubdeel : "programma", ploegen = deel === "ploegen", info = deel === "info";
+  const teams = clubTeams[id], l = kalenders["c" + id]?.l || [], deel = ["programma","uitslagen","ploegen","info"].includes(scherm.clubdeel) ? scherm.clubdeel : "overzicht", ploegen = deel === "ploegen", info = deel === "info";
   const orde = [...(teams || [])].sort((a, b) => catOrde(categorie(a.naam)) - catOrde(categorie(b.naam)) || a.naam.localeCompare(b.naam, "nl"));
-  if (ploegen) { const hoofd = new Set((teams || []).map(t => hoofdReeks(t.id, l))); laadKijker(l.filter(m => hoofd.has(m.ri))); }                    // de standen van de eerste ploegen
+  if (ploegen || deel === "overzicht") { const hoofd = new Set((teams || []).map(t => hoofdReeks(t.id, l))); laadKijker(l.filter(m => hoofd.has(m.ri))); }                    // de standen van de eerste ploegen
   const nuDag = vandaag(), klaar = m => m.d < nuDag || m.hg !== null && !m.live, straks = l.filter(m => !klaar(m)), voorbij = l.filter(klaar).sort((a, b) => b.d.localeCompare(a.d) || a.u.localeCompare(b.u));
   return lichteKop(clubMet.get(id)?.naam || "Club", clubMet.get(id)?.plaats, `<button class="rond" data-act="terug" aria-label="Terug">${ic("links")}</button>`, ster(isFavClub(id), "sterclub", id, "hele club")) +
-    `<main><div class="keuze vier smal" role="group" aria-label="Wat tonen">${[["programma","Programma"],["uitslagen","Uitslagen"],["ploegen","Ploegen"],["info","Info"]].map(([w, x]) => `<button data-act="clubdeel" data-w="${w}" aria-pressed="${deel === w}">${x}</button>`).join("")}</div>
+    `<main><div class="keuze veel" role="group" aria-label="Wat tonen">${[["overzicht","Overzicht"],["programma","Programma"],["uitslagen","Uitslagen"],["ploegen","Ploegen"],["info","Info"]].map(([w, x]) => `<button data-act="clubdeel" data-w="${w}" aria-pressed="${deel === w}">${x}</button>`).join("")}</div>
     ${info ? infoDeel(id) : ploegen ? (orde.length ? `<div class="kaart">${orde.map(t => `<div class="teamrij">${ster(isFavTeam(t.id), "sterteam", t.id, t.naam)}<button class="rijknop" data-act="ploeg" data-id="${esc(t.id)}">${ploegKort(t, l)}${ic("rechts")}</button></div>`).join("")}</div><p class="stil bron">Staat er een plaats bij, dan komen de cijfers uit die reeks. Anders tellen alle wedstrijden van dit seizoen mee, ook beker en vriendschappelijk.${l.some(m => !m.toon) ? " Bij de jongste ploegen toont de bond geen scores." : ""}</p>`
       : `<p class="leeg">${teams === undefined ? "Even geduld, de ploegen komen binnen" : teams ? "De bond toont geen ploegen voor deze club" : "De ploegen ophalen is niet gelukt"}</p>`) + (teams ? mistRij(id, teams) : "") : ""}</main>` +
-    (ploegen || info ? "" : (!l.length ? `<p class="leeg">${bezig ? "Even geduld, de kalender komt binnen" : "Geen wedstrijden gevonden"}</p>` : deel === "uitslagen" ? perWeek(voorbij, "Nog niets gespeeld", x => clubSom(x, id), "c" + id) : perWeek(straks, "Geen wedstrijden meer dit seizoen", x => clubSom(x, id))) + geenScore(l) + bijgewerkt());
+    (ploegen || info ? "" : (!l.length ? `<p class="leeg">${bezig ? "Even geduld, de kalender komt binnen" : "Geen wedstrijden gevonden"}</p>` : deel === "overzicht" ? clubOverzicht(id, l, teams) : deel === "uitslagen" ? perWeek(voorbij, "Nog niets gespeeld", x => clubSom(x, id), "c" + id) : perWeek(straks, "Geen wedstrijden meer dit seizoen", x => clubSom(x, id))) + geenScore(l) + bijgewerkt());
 }
 /* Hoe zwaar wordt het? De plaats van de volgende tegenstanders, en hoe dat zich verhoudt tot de andere ploegen van de reeks. */
 function tegenstanders(r, team){
@@ -1647,15 +1659,19 @@ function tegenSterkte(r, team){
   if (x.reduce((s, y) => s + y.b.m, 0) < 3) return "";
   return `<h2>Sterk of zwak?</h2><div class="kaart">${x.map(({wat, sub, b}) => `<div class="info"><span>${wat}<small class="stil" style="display:block">${sub}${b.m ? `${b.pt} op ${3 * b.m} punten` : "nog niet gespeeld"}</small></span>${b.m ? vormRij(b.vorm) : ""}</div>`).join("")}<p class="stil" style="font-size:.86rem;margin:0;padding:10px 0 13px;border-top:1px solid var(--rand)">Volgens de stand van nu, ${esc(l.find(y => y.id === team).n)} zelf niet meegeteld. De blokjes zijn de laatste vijf matchen. Tik erop om een wedstrijd te openen.</p></div>`;
 }
+/* Grote kaart van één match, met aftelling of score */
+function matchKaart(m, kop, nu){
+  const zij = y => `<span class="vkant"><span class="vemb">${embleem(y.c)}</span><b>${esc(y.n)}</b></span>`;
+  return `<button class="volgende" data-act="wed" data-id="${esc(m.id)}"><span class="vkop"><span>${kop}</span>${nu ? "" : `<span class="aftel" data-d="${esc(m.d)}" data-u="${esc(m.u)}" data-v="${vandaag()}">${aftel(m.d, m.u, vandaag())}</span>`}</span>
+    <span class="vduel">${zij(m.h)}<span class="vuur"><b>${m.hg !== null ? `${m.hg} - ${m.ag}` : esc(m.u || "-")}</b></span>${zij(m.a)}</span><span class="vvoet">${esc(datum(m.d, {weekday:"long", day:"numeric", month:"long"}))}, ${esc(m.r || m.cat)}</span></button>`;
+}
 /* Overzicht van een ploeg, het eerste wat je ziet: plaats en vorm, volgende match, laatste uitslagen en de buren in de stand */
 function ploegOverzicht(t, l, r){
   const nu = l.find(isNu), volg = volgendeVan(l, t.id), eerst = nu || volg, metScore = l.some(m => m.hg !== null && !isNu(m)), klaar = l.filter(m => !isNu(m) && (metScore ? m.hg !== null : m.d < vandaag())).sort(opMoment).reverse(), daarna = l.filter(m => volg && opMoment(m, volg) > 0 && m.hg === null && !m.st).sort(opMoment);
   const id = r && Object.keys(reeksen).find(x => reeksen[x] === r), alg = r?.stand && r.standen.find(s => s.soort === "generalRanking"), i = alg ? alg.rijen.findIndex(x => x.id === t.id) : -1, x = i >= 0 && alg.rijen[i], rang = x && x.m && (x.p ?? i + 1);
   const b = balans(rang ? l.filter(m => m.ri === id) : l, t.id), naar = (w, tekst) => `<button class="link meer" data-act="blad" data-w="${w}">${tekst}</button>`, n = v => v ?? "-";
-  const zij = y => `<span class="vkant"><span class="vemb">${embleem(y.c)}</span><b>${esc(y.n)}</b></span>`;
   const kop = rang || b.m ? `<main style="padding-bottom:0"><div class="kaart">${rang ? `<button class="ovstand" data-act="blad" data-w="stand"><b>${rang}e</b><span>${x.pt} ${x.pt === 1 ? "punt" : "punten"}<small>van ${alg.rijen.length} ploegen in ${esc(r.naam)}</small></span>${ic("rechts")}</button>` : ""}${b.m ? `<div class="info">${ic("beker")}<span>Gewonnen, gelijk, verloren</span><b>${b.w}-${b.g}-${b.v}</b></div><div class="info">${ic("bal")}<span>Doelpunten voor en tegen</span><b>${b.vo} - ${b.te}</b></div><div class="info">${ic("grafiek")}<span>Laatste ${b.vorm.length}</span>${vormRij(b.vorm)}</div>` : ""}</div></main>` : "";
-  const kaart = eerst ? `<button class="volgende" data-act="wed" data-id="${esc(eerst.id)}"><span class="vkop"><span>${nu ? "Nu bezig" : "Volgende match"}</span>${nu ? "" : `<span class="aftel" data-d="${esc(eerst.d)}" data-u="${esc(eerst.u)}" data-v="${vandaag()}">${aftel(eerst.d, eerst.u, vandaag())}</span>`}</span>
-    <span class="vduel">${zij(eerst.h)}<span class="vuur"><b>${eerst.hg !== null ? `${eerst.hg} - ${eerst.ag}` : esc(eerst.u || "-")}</b></span>${zij(eerst.a)}</span><span class="vvoet">${esc(datum(eerst.d, {weekday:"long", day:"numeric", month:"long"}))}, ${esc(eerst.r || eerst.cat)}</span></button>` : "";
+  const kaart = eerst ? matchKaart(eerst, nu ? "Nu bezig" : "Volgende match", !!nu) : "";
   const start = Math.max(0, Math.min(i - 2, (alg ? alg.rijen.length : 0) - 5)), buurt = rang ? alg.rijen.slice(start, start + 5).map((y, j) => [{...y, p:y.p ?? start + j + 1}, [n(y.m), plus(y.ds), n(y.pt)]]) : [];
   return kop + kaart + (l.length && !eerst ? `<p class="leeg">Geen wedstrijden meer gepland</p>` : "") +
     (klaar.length ? `<h2>${metScore ? "Laatste uitslagen" : "Laatste matchen"}</h2><div class="lijst">${klaar.slice(0, 3).map(m => matchRij(m, true, false, t.id)).join("")}</div>${klaar.length > 3 ? naar("uitslagen", metScore ? "Alle uitslagen" : "Alle gespeelde matchen") : ""}` : "") +
@@ -3501,7 +3517,7 @@ const acties = {
     Object.assign(scherm, {wed:b.dataset.id, alles:new Set(), elf:""}); history.replaceState({wed:b.dataset.id}, ""); haalPlek(b.dataset.id).then(hertekenen).catch(console.warn); laadZicht(); return teken(true);
   },
   wed(b){ const e = events.find(x => x.off === b.dataset.id); return e ? open(e.id) : stap({wed:b.dataset.id}); },
-  club(b){ return stap({club:b.dataset.id}, {clubdeel:"programma"}); },
+  club(b){ return stap({club:b.dataset.id}, {clubdeel:"overzicht"}); },
   async clubmeer(b){ await stap({club:b.dataset.id}, {clubdeel:"info"}); return laadInfo(b.dataset.id); },
   async linkbij(b){
     const id = b.dataset.id, u = schoonLink($("#linkin").value), l = eigenLinks(id); if (!u) return meld("Dat lijkt geen geldig webadres");
