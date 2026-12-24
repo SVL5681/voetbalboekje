@@ -273,6 +273,9 @@ button.reeks .ic{width:16px;height:16px}
 .zn{display:inline-block;box-sizing:border-box;min-width:22px;height:22px;line-height:22px;padding:0 3px;border-radius:6px;text-align:center;font-style:normal;font-weight:700;font-size:.8rem;color:#fff;background:var(--zk)}
 .z-op{--zk:#0c7a45}.z-cl{--zk:#1d4f91}.z-clv{--zk:#3a6fc4}.z-el{--zk:#b4540a}.z-ecl{--zk:#0b7285}.z-po{--zk:#6a4bb5}.z-af{--zk:#b3261e}
 .z-afr,.z-mog{background:none;color:var(--rood);border:2px solid currentColor;line-height:18px;padding:0 1px}.z-mog{border-style:dashed}
+.inzet table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:.9rem;font-variant-numeric:tabular-nums;margin-top:6px}.inzet th,.inzet td{padding:9px 0 9px 6px;text-align:center;vertical-align:top}.inzet thead th{font-size:.78rem;font-weight:600;color:var(--zacht);padding-top:6px}
+.inzet tbody tr{border-top:1px solid var(--rand)}.inzet tbody th{text-align:left;font-weight:500;padding-left:0;line-height:22px}.inzet thead td{width:62px}.inzet thead th span{display:block;line-height:1.2;margin-top:4px;color:var(--inkt)}.inzet .embleem{width:26px;height:26px;margin:0 auto}.inzet td{font-weight:600;line-height:22px}
+.inzet small.op,.inzet small.neer{display:block;font-size:.68rem;line-height:1.2;margin-top:2px;font-weight:700}
 .zlijst{list-style:none;margin:0 0 4px;padding:6px 0}.zlijst li{display:flex;gap:10px;align-items:baseline;padding:5px 0;font-size:.9rem}.zlijst .zn{flex:none}.zlijst small{display:block;color:var(--zacht)}
 .kaart.zuitleg{margin-top:10px}.zuitleg p{font-size:.84rem;padding:0 0 10px;margin:0}
 .stand td{padding:0 0 0 7px;text-align:right;white-space:nowrap}
@@ -1738,6 +1741,19 @@ function toonTips(){
     <p class="stil bron">Je tips staan alleen op dit toestel en gaan mee in je reservekopie. Bij de jongste ploegen kun je niet tippen, omdat de bond daar geen scores toont.</p></div>`;
   if (!d.open) d.showModal();
 }
+/* Wat staat er op het spel? De plaats van beide ploegen bij winst, gelijk of verlies, als alle andere ploegen blijven staan.
+   Enkel als dit voor beide ploegen de eerstvolgende match is, anders klopt de stand van nu niet meer als vertrekpunt. */
+function inzet(m){
+  const r = m.ri?.startsWith("CHP_") && reeksen[m.ri], alg = r?.stand && r.standen.find(s => s.soort === "generalRanking"); if (!alg || m.hg !== null || m.live || m.st || begonnen(m) || r.voorlopig?.live) return "";
+  const paar = [m.h, m.a].map(q => alg.rijen.find(x => x.id === q.id)); if (paar.some(x => !x) || paar.some(x => volgendeVan(r.l, x.id)?.id !== m.id) || !alg.rijen.some(x => x.m) || alg.rijen.some(x => [x.p, x.pt, x.w, x.vo, x.te].some(v => v === null))) return "";
+  const na = (hg, ag) => { const l = alg.rijen.map(x => { const i = paar.indexOf(x); if (i < 0) return {...x}; const [wij, zij] = i ? [ag, hg] : [hg, ag]; return {...x, m:x.m + 1, w:x.w + (wij > zij), pt:x.pt + (wij > zij ? 3 : wij === zij ? 1 : 0), vo:x.vo + wij, te:x.te + zij, ds:x.vo + wij - x.te - zij}; });
+    l.sort((a, b) => b.pt - a.pt || b.w - a.w || opSaldo(a, b)).forEach((x, i) => { x.p = i + 1; }); return {l, z:zones(r, l)}; };
+  const nu = {l:alg.rijen, z:zones(r, alg.rijen)}, thuis = na(1, 0), gelijk = na(1, 1), uit = na(0, 1), soorten = new Map();
+  const cel = (s, id, was) => { const x = s.l.find(y => y.id === id), v = s.z?.per.get(id); if (v) soorten.set(v.join("|"), v); return `<td>${v ? `<i class="zn z-${v[0]}">${x.p}<span class="weg">, ${esc(v[1])}</span></i>` : x.p}${was ? pijl(was - x.p) : ""}</td>`; };
+  const rijen = [["Nu", nu, nu], ["Winst", thuis, uit], ["Gelijk", gelijk, gelijk], ["Verlies", uit, thuis]].map(([wat, h, a], i) => `<tr><th scope="row">${wat}</th>${[h, a].map((s, k) => cel(s, paar[k].id, i && paar[k].p)).join("")}</tr>`).join("");
+  return `<h2>Wat staat er op het spel?</h2><div class="kaart inzet"><table><thead><tr><td></td>${paar.map(x => `<th scope="col">${embleem(x.c)}<span>${esc(x.n)}</span></th>`).join("")}</tr></thead><tbody>${rijen}</tbody></table>
+    ${soorten.size ? `<ul class="zlijst">${[...soorten.values()].map(v => `<li><i class="zn z-${v[0]}" aria-hidden="true">&nbsp;</i><span>${esc(v[1])}</span></li>`).join("")}</ul>` : ""}<p class="stil" style="font-size:.84rem;margin:0;padding:4px 0 12px">Plaats in de stand na deze match, met een verschil van één doelpunt en zonder de andere matchen mee te tellen. Berekend door de app.</p></div>`;
+}
 function wedScherm(m){
   const alle = [...alleMatchen().values()].filter(x => x.id !== m.id).map(metEigen).sort(opMoment), onderling = alle.filter(x => [x.h.id, x.a.id].includes(m.h.id) && [x.h.id, x.a.id].includes(m.a.id));
   const blok = (t, l) => l.length ? `<h2>${esc(t)}</h2><div class="lijst">${l.map(x => matchRij(x, true)).join("")}</div>` : "";
@@ -1751,7 +1767,7 @@ function wedScherm(m){
   return lichteKop(m.r || "Wedstrijd", langeDatum(m.d), `<button class="rond" data-act="terug" aria-label="Terug">${ic("links")}</button>`, ster(isFavMatch(m), "stermatch", m.id, "deze wedstrijd")) + `<main>
     <div class="kaart duel${netGewijzigd(m) ? " net" : ""}">${kant(m.h)}<div><b>${(x => x.hg !== null ? `${x.hg} - ${x.ag}</b>${x.zelf ? `<span class="stil">Jouw score</span>` : ""}` : `${eigenNu(m) || esc(m.u)}</b>`)(metEigen(m))}${m.pen ? `<span class="stil">Na strafschoppen ${m.pen}</span>` : ""}${isNu(m) ? `<span class="live">${m.live ? "Live" : "Bezig"}</span>` : m.st ? `<span>${esc(m.st)}</span>` : ""}</div>${kant(m.a)}</div>
     <div class="keuze${vgl ? " vier" : stand ? "" : " twee"}" role="group" aria-label="Wat tonen">${[["info","Info"], vgl && ["vgl","Vergelijk"],["onderling","Onderling"], stand && ["stand","Stand"]].filter(Boolean).map(([w, x]) => `<button data-act="blad" data-w="${w}" aria-pressed="${blad === w}">${x}</button>`).join("")}</div>
-    ${blad !== "info" ? "" : `<div class="kaart"><div class="info">${ic("klok")}<span>Start</span><b>${esc(m.u)}</b></div>${plekken[m.id] ? routeRij(plekken[m.id], plekken["t" + m.id]) + (m.hg === null && !m.st ? weerRij(plekken[m.id], m.d, m.u) : "") : ""}${rij("wedics","kalender","Zet in agenda")}${rij("deel","deel","Delen")}</div>${zelfKnop(m)}${tipBlok(m)}${voorbeschouwing(m)}${verslagBlok(m)}
+    ${blad !== "info" ? "" : `<div class="kaart"><div class="info">${ic("klok")}<span>Start</span><b>${esc(m.u)}</b></div>${plekken[m.id] ? routeRij(plekken[m.id], plekken["t" + m.id]) + (m.hg === null && !m.st ? weerRij(plekken[m.id], m.d, m.u) : "") : ""}${rij("wedics","kalender","Zet in agenda")}${rij("deel","deel","Delen")}</div>${zelfKnop(m)}${tipBlok(m)}${inzet(m)}${voorbeschouwing(m)}${verslagBlok(m)}
     ${m.ri ? `<h2>Reeks</h2><div class="kaart">${reeksRij(m.ri, m.r, "Reeks bekijken")}${[m.h, m.a].map(t => { const p = plaatsTekst(m.ri, t.id), v = reeksen[m.ri]?.stand ? balans(reeksen[m.ri].l, t.id).vorm : []; return p ? `<div class="info">${embleem(t.c)}<span>${esc(t.n)}<small class="stil" style="display:block">${p}</small></span>${vormRij(v)}</div>` : ""; }).join("")}</div>` : ""}`}</main>
     ${blad === "vgl" ? `<main>${vgl}</main>` : ""}${blad === "stand" ? standDeel(reeksen[m.ri]) : ""}${blad === "onderling" ? kantRij([["","Alle matchen"],["1","Thuisploeg thuis, bezoekers uit"]]) + blok("Tegen elkaar", onderling) + zelfdeTegen(m) + laatste(m.h, "h") + laatste(m.a, "a") : ""}${blad === "stand" || blad === "vgl" ? "" : geenScore([m])}`;
 }
