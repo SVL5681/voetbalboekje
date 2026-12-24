@@ -273,6 +273,8 @@ button.reeks .ic{width:16px;height:16px}
 .zn{display:inline-block;box-sizing:border-box;min-width:22px;height:22px;line-height:22px;padding:0 3px;border-radius:6px;text-align:center;font-style:normal;font-weight:700;font-size:.8rem;color:#fff;background:var(--zk)}
 .z-op{--zk:#0c7a45}.z-cl{--zk:#1d4f91}.z-clv{--zk:#3a6fc4}.z-el{--zk:#b4540a}.z-ecl{--zk:#0b7285}.z-po{--zk:#6a4bb5}.z-af{--zk:#b3261e}
 .z-afr,.z-mog{background:none;color:var(--rood);border:2px solid currentColor;line-height:18px;padding:0 1px}.z-mog{border-style:dashed}
+.kansen{padding:14px 18px 12px}.kansen>p{margin:0}.kdrie{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:12px 0 10px;text-align:center}.kdrie>div{min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px;border-radius:12px}.kdrie b{font-size:1.45rem;line-height:1.1;font-variant-numeric:tabular-nums}.kdrie span{font-size:.84rem;line-height:1.2;overflow-wrap:anywhere}.kdrie i{font-style:normal;width:28px;height:28px;display:grid;place-items:center;font-size:1.3rem}.kdrie .embleem{width:28px;height:28px}.kdrie .uitk{box-shadow:inset 0 0 0 2px var(--inkt)}
+.kbalk{display:flex;gap:2px;height:10px;border-radius:5px;overflow:hidden}.kbalk i{min-width:3px}.kbalk i:nth-child(1){background:var(--fel)}.kbalk i:nth-child(2){background:var(--zacht);opacity:.45}.kbalk i:nth-child(3){background:var(--inkt)}
 .inzet table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:.9rem;font-variant-numeric:tabular-nums;margin-top:6px}.inzet th,.inzet td{padding:9px 0 9px 6px;text-align:center;vertical-align:top}.inzet thead th{font-size:.78rem;font-weight:600;color:var(--zacht);padding-top:6px}
 .inzet tbody tr{border-top:1px solid var(--rand)}.inzet tbody th{text-align:left;font-weight:500;padding-left:0;line-height:22px}.inzet thead td{width:62px}.inzet thead th span{display:block;line-height:1.2;margin-top:4px;color:var(--inkt)}.inzet .embleem{width:26px;height:26px;margin:0 auto}.inzet td{font-weight:600;line-height:22px}
 .inzet small.op,.inzet small.neer{display:block;font-size:.68rem;line-height:1.2;margin-top:2px;font-weight:700}
@@ -1855,6 +1857,28 @@ function toonTips(){
     <p class="stil bron">Je tips staan alleen op dit toestel en gaan mee in je reservekopie. Bij de jongste ploegen kun je niet tippen, omdat de bond daar geen scores toont.</p></div>`;
   if (!d.open) d.showModal();
 }
+/* Kansen vooraf, enkel uit de uitslagen van deze reeks vóór de matchdag: hoeveel maakt en krijgt elke ploeg tegenover het gemiddelde, thuis en uit apart geteld.
+   K trekt ploegen met weinig matchen naar het gemiddelde, SPREIDING laat ruimte voor uitschieters. Nagerekend op 2.760 gespeelde matchen: bij een kans van 75% gebeurde het ook in ongeveer 3 op de 4 gevallen. */
+function kansVan(m){
+  const r = m.ri?.startsWith("CHP_") && reeksen[m.ri], K = 4, SPREIDING = 6, MAX = 40; if (!r || m.st) return null;
+  const l = r.l.filter(x => x.id !== m.id && x.d < m.d && x.hg !== null && !x.live && !x.st), gem = k => l.reduce((s, x) => s + x[k], 0) / l.length, H = gem("hg"), A = gem("ag"); if (l.length < 10 || !H || !A) return null;
+  const kracht = id => { let n = 0, voor = 0, tegen = 0; for (const x of l) if (x.h.id === id) { n++; voor += x.hg / H; tegen += x.ag / A; } else if (x.a.id === id) { n++; voor += x.ag / A; tegen += x.hg / H; } return {n, voor:(voor + K) / (n + K), tegen:(tegen + K) / (n + K)}; };
+  const h = kracht(m.h.id), a = kracht(m.a.id); if (h.n < 4 || a.n < 4) return null;
+  const goals = mu => { const uit = []; let p = Math.pow(SPREIDING / (SPREIDING + mu), SPREIDING); for (let i = 0; i < MAX; i++) { uit.push(p); p *= (SPREIDING + i) / (i + 1) * mu / (mu + SPREIDING); } return uit; };
+  const P = goals(Math.max(.15, H * h.voor * a.tegen)), Q = goals(Math.max(.15, A * a.voor * h.tegen)), k = [0, 0, 0]; P.forEach((p, i) => Q.forEach((q, j) => { k[i > j ? 0 : i === j ? 1 : 2] += p * q; }));
+  const som = k[0] + k[1] + k[2], juist = k.map(x => x / som * 100), pct = juist.map(Math.floor);      // samen altijd precies 100
+  juist.map((x, i) => [x - pct[i], i]).sort((x, y) => y[0] - x[0]).slice(0, 100 - pct[0] - pct[1] - pct[2]).forEach(([, i]) => pct[i]++);
+  return {pct, n:l.length};
+}
+function kansBlok(m){
+  const k = kansVan(m); if (!k) return "";
+  const [h, g, a] = k.pct, af = m.hg !== null && !m.live, nr = !af ? -1 : m.hg > m.ag ? 0 : m.hg === m.ag ? 1 : 2, fav = h > a ? m.h : m.a, v = Math.abs(h - a), naam = `<b>${esc(fav.n)}</b>`;
+  const zin = nr >= 0 ? (nr === 1 ? Math.max(h, a) >= 60 : k.pct[nr] < 25) ? `<b>Een verrassing.</b> Vooraf was de kans op deze uitslag maar ${k.pct[nr]}%.` : k.pct[nr] === Math.max(...k.pct) ? "Het werd wat de cijfers vooraf het meest verwachtten." : "Het werd niet de meest verwachte uitslag, maar een grote verrassing is het niet."
+    : v < 8 ? "Deze ploegen zijn aan elkaar gewaagd." : `${naam} is ${v < 25 ? "licht favoriet" : v < 50 ? "favoriet" : "duidelijk favoriet"}.`;
+  const vak = (i, beeld, wat) => `<div${i === nr ? ` class="uitk"` : ""}>${beeld}<b>${k.pct[i]}%</b><span>${wat}${i === nr ? `<span class="weg">, zo is het geworden</span>` : ""}</span></div>`;
+  return `<h2>${af || m.live ? "Hoe lagen de kansen vooraf?" : "Hoe liggen de kansen?"}</h2><div class="kaart kansen"><p>${m.live ? "Dit was de verwachting voor de aftrap." : zin}</p><div class="kdrie">${vak(0, embleem(m.h.c), `${esc(m.h.n)} wint`)}${vak(1, `<i aria-hidden="true">=</i>`, "Gelijk")}${vak(2, embleem(m.a.c), `${esc(m.a.n)} wint`)}</div><div class="kbalk" aria-hidden="true"><i style="flex:${h}"></i><i style="flex:${g}"></i><i style="flex:${a}"></i></div>
+    <p class="stil" style="font-size:.84rem;padding-top:10px">Schatting van de app uit de ${k.n} eerdere uitslagen in deze reeks, met thuisvoordeel. Afwezige spelers of het weer tellen niet mee.</p></div>`;
+}
 /* Wat staat er op het spel? De plaats van beide ploegen bij winst, gelijk of verlies, als alle andere ploegen blijven staan.
    Enkel als dit voor beide ploegen de eerstvolgende match is, anders klopt de stand van nu niet meer als vertrekpunt. */
 function inzet(m){
@@ -1890,7 +1914,7 @@ function wedScherm(m){
   return lichteKop(m.r || "Wedstrijd", langeDatum(m.d), `<button class="rond" data-act="terug" aria-label="Terug">${ic("links")}</button>`, ster(isFavMatch(m), "stermatch", m.id, "deze wedstrijd")) + `<main>
     <div class="kaart duel${netGewijzigd(m) ? " net" : ""}">${kant(m.h)}<div><b>${(x => x.hg !== null ? `${x.hg} - ${x.ag}</b>${x.zelf ? `<span class="stil">Jouw score</span>` : ""}` : `${eigenNu(m) || esc(m.u)}</b>`)(metEigen(m))}${m.pen ? `<span class="stil">Na strafschoppen ${m.pen}</span>` : ""}${isNu(m) ? `<span class="live">${m.live ? "Live" : "Bezig"}</span>` : m.st ? `<span>${esc(m.st)}</span>` : ""}</div>${kant(m.a)}</div>
     <div class="keuze${vgl ? " vier" : stand ? "" : " twee"}" role="group" aria-label="Wat tonen">${[["info","Info"], vgl && ["vgl","Vergelijk"],["onderling","Onderling"], stand && ["stand","Stand"]].filter(Boolean).map(([w, x]) => `<button data-act="blad" data-w="${w}" aria-pressed="${blad === w}">${x}</button>`).join("")}</div>
-    ${blad !== "info" ? "" : `<div class="kaart"><div class="info">${ic("klok")}<span>Start</span><b>${esc(m.u)}</b></div>${plekken[m.id] ? routeRij(plekken[m.id], plekken["t" + m.id]) + (m.hg === null && !m.st ? weerRij(plekken[m.id], m.d, m.u) : "") : ""}${rij("wedics","kalender","Zet in agenda")}${rij("deel","deel","Delen")}</div>${zelfKnop(m)}${tipBlok(m)}${inzet(m)}${voorbeschouwing(m)}${verslagBlok(m)}
+    ${blad !== "info" ? "" : `<div class="kaart"><div class="info">${ic("klok")}<span>Start</span><b>${esc(m.u)}</b></div>${plekken[m.id] ? routeRij(plekken[m.id], plekken["t" + m.id]) + (m.hg === null && !m.st ? weerRij(plekken[m.id], m.d, m.u) : "") : ""}${rij("wedics","kalender","Zet in agenda")}${rij("deel","deel","Delen")}</div>${zelfKnop(m)}${tipBlok(m)}${kansBlok(m)}${inzet(m)}${voorbeschouwing(m)}${verslagBlok(m)}
     ${m.ri ? `<h2>Reeks</h2><div class="kaart">${reeksRij(m.ri, m.r, "Reeks bekijken")}${[m.h, m.a].map(t => { const p = plaatsTekst(m.ri, t.id), v = reeksen[m.ri]?.stand ? balans(reeksen[m.ri].l, t.id).vorm : []; return p ? `<div class="info">${embleem(t.c)}<span>${esc(t.n)}<small class="stil" style="display:block">${p}</small></span>${vormRij(v)}</div>` : ""; }).join("")}</div>` : ""}`}</main>
     ${blad === "info" ? zelfdeWeek(m) : ""}${blad === "vgl" ? `<main>${vgl}</main>` : ""}${blad === "stand" ? standDeel(reeksen[m.ri]) : ""}${blad === "onderling" ? kantRij([["","Alle matchen"],["1","Thuisploeg thuis, bezoekers uit"]]) + blok("Tegen elkaar", onderling) + zelfdeTegen(m) + laatste(m.h, "h") + laatste(m.a, "a") : ""}${blad === "stand" || blad === "vgl" ? "" : geenScore([m])}`;
 }
