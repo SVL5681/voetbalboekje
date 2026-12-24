@@ -452,6 +452,12 @@ fieldset input:focus-visible+span{outline:3px solid var(--focus);outline-offset:
 #fotodlg{border-radius:22px;padding:14px;width:min(560px,calc(100vw - 24px))}
 #fotodlg img{width:100%;max-height:70dvh;object-fit:contain;display:block;border-radius:12px}
 #fotodlg .chips{justify-content:space-between;padding:14px 0 0}
+/* Live-balk: een favoriet is bezig. De ronde knoppen en meldingen schuiven dan een rij omhoog. */
+#livestrook{position:fixed;left:10px;right:10px;max-width:600px;margin:auto;bottom:calc(86px + env(safe-area-inset-bottom));z-index:3;min-height:50px;padding:6px 16px;border:0;border-radius:25px;display:flex;align-items:center;gap:10px;background:var(--inkt);color:var(--kaart);text-align:left;box-shadow:0 3px 14px #0004}
+#livestrook[hidden]{display:none}#livestrook .stip{flex:none;width:10px;height:10px;border-radius:50%;background:#ff4d4f;animation:lsklop 1.6s infinite}#livestrook .wie{flex:1;min-width:0;font-size:.86rem;line-height:1.2;font-weight:600;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+#livestrook b{flex:none;font-size:1.05rem;font-variant-numeric:tabular-nums;white-space:nowrap}#livestrook small{flex:none;font-size:.8rem;font-weight:600;white-space:nowrap}
+@keyframes lsklop{50%{opacity:.35}}@media(prefers-reduced-motion:reduce){#livestrook .stip{animation:none}}
+.metlive body{padding-bottom:calc(206px + env(safe-area-inset-bottom))}.metlive nav .plus{bottom:calc(146px + env(safe-area-inset-bottom))}.metlive #boven{bottom:calc(154px + env(safe-area-inset-bottom))}.metlive #nieuweversie{bottom:calc(156px + env(safe-area-inset-bottom))}.metlive #melding{bottom:calc(152px + env(safe-area-inset-bottom))}
 #melding{position:fixed;left:50%;translate:-50% 0;bottom:calc(96px + env(safe-area-inset-bottom));background:var(--inkt);color:var(--kaart);border-radius:22px;padding:11px 20px;z-index:5;width:max-content;max-width:90vw}
 #melding:empty{display:none}#melding:has(button){display:flex;align-items:center;gap:14px;padding:4px 8px 4px 20px}
 #melding button{border:0;background:none;color:inherit;font-weight:700;min-height:44px;padding:0 12px;white-space:nowrap;text-decoration:underline;text-underline-offset:3px}
@@ -473,6 +479,7 @@ fieldset input:focus-visible+span{outline:3px solid var(--focus);outline-offset:
   <button class="plus" data-act="nieuw" aria-label="Wedstrijd of tornooi toevoegen"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4.500v15M4.500 12h15"/></svg></button>
 </nav>
 <div id="trek" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.500-5.800"/><path d="M20 3v4.500h-4.500"/></svg></div>
+<button id="livestrook" data-act="naarlive" hidden></button>
 <button id="nieuweversie" data-act="bijwerken" hidden>Nieuwe versie klaar <b>Bijwerken</b></button>
 <button id="boven" data-act="boven" aria-label="Naar boven" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V5M5 12l7-7 7 7"/></svg></button>
 <div id="melding" role="status"></div>
@@ -2613,6 +2620,7 @@ async function teken(naarBoven){
     if (aan && o?.[1] !== aan.dataset.w) { const a = aan.getBoundingClientRect(), b = x.getBoundingClientRect(); if (a.left < b.left || a.right > b.right) x.scrollLeft += a.left - b.left - 60; }
   }
   zetTabbalk(); meetKop(); duelKop();
+  liveStrook();
   if ($(".schema") && schemaPlek.k === `${scherm.reeks}|${scherm.ronde}`) $(".schema").scrollLeft = schemaPlek.x;
   document.querySelectorAll("nav [data-tab]").forEach(b => b.dataset.tab === scherm.tab ? b.setAttribute("aria-current","page") : b.removeAttribute("aria-current"));
   $("nav .plus").hidden = !["agenda","favorieten"].includes(scherm.tab);
@@ -2663,6 +2671,25 @@ function naarTabbegin(){
   if (scrollY > y + 1) scrollTo(0, Math.max(0, y));
 }
 addEventListener("resize", meetKop);
+/* Welke favorieten zijn nu bezig? Je eigen afspraken eerst. De match die je al open hebt, telt niet mee. */
+function liveNu(){
+  const l = [];
+  for (const e of events.filter(e => e.id !== scherm.id && (!e.off || e.off !== scherm.wed) && eigenStand(e) === "nu").sort(opTijd)) {
+    if (e.type === "tornooi" && !e.games.some(isBezig) && (!e.uur || Date.now() - new Date(`${e.datum}T${e.uur}`) > 288e5)) continue;      // een tornooi zonder klok duurt geen hele avond
+    const tor = e.type === "tornooi", g = tor ? e.games.find(isBezig) : e.games[0], om = x => tor || e.thuis ? x : [...x].reverse(), ik = mijnPloeg(e).n;
+    l.push({act:"open", id:e.id, wie:tor ? g ? `${e.titel}, tegen ${g.tegen || "onbekende ploeg"}` : e.titel : om([ik, e.titel]).join(" - "), s:g && gespeeld(g) ? om([g.wij, g.zij]).join(" - ") : "", t:g && isBezig(g) ? klokTekst(g) : "Bezig"});
+  }
+  for (const m of [...alleMatchen().values()].filter(m => m.id !== scherm.wed && isNu(m) && isFavMatch(m) && !events.some(e => e.off === m.id)).filter(zichtbaar()).sort(opMoment))
+    l.push({act:"wed", id:m.id, wie:`${m.h.n} - ${m.a.n}`, s:m.hg !== null ? `${m.hg} - ${m.ag}` : "", t:m.live ? "Live" : "Bezig"});
+  return l;
+}
+function liveStrook(){
+  const b = $("#livestrook"), thuis = scherm.tab === "agenda" && scherm.dag === vandaag() && !["id","wed","ploeg","club","reeks","zoek","eigen"].some(k => scherm[k]), l = db && !thuis ? liveNu() : [];      // in de agenda van vandaag staan ze al
+  document.documentElement.classList.toggle("metlive", !!l.length); b.hidden = !l.length; if (!l.length) return;
+  const x = l.find(y => y.s) || l[0], h = `<i class="stip" aria-hidden="true"></i><span class="wie">${esc(x.wie)}</span>${x.s ? `<b>${x.s}</b>` : ""}<small>${l.length > 1 ? `+${l.length - 1} bezig` : esc(x.t)}</small>`;
+  if (b.dataset.h !== h) { b.innerHTML = h; b.dataset.h = h; }
+}
+setInterval(() => { if (!document.hidden) liveStrook(); }, 2e4);
 /* Een andere dag kiezen terwijl je naar beneden gescrold bent: naar boven, want daar staat die dag */
 const tekenDag = () => teken(scrollY > 5);
 
@@ -3450,6 +3477,11 @@ const acties = {
   terug(){ history.state ? history.back() : (Object.assign(scherm, {id:null, wed:null, ploeg:null, club:null, reeks:null, zoek:null, eigen:null}), teken(true)); },
   comp(b){ const w = b.dataset.w; scherm.comp.has(w) ? scherm.comp.delete(w) : scherm.comp.add(w); return teken(); },
   complaad(){ laadCompetities(); return teken(); },
+  async naarlive(){                               // één match: meteen openen, anders alle matchen die nu bezig zijn
+    const l = liveNu(); if (!l.length) return liveStrook();
+    if (l.length === 1) return acties[l[0].act]({dataset:{id:l[0].id}});
+    await stap({}); Object.assign(scherm, {tab:"agenda", dag:vandaag(), maand:false, wie:"alles", status:"nu"}); return teken(true);
+  },
   dagstatus(b){ scherm.status = b.dataset.w; return tekenRijen(); },
   periode(b){ scherm.deel = b.dataset.w; teken(); },
   wie(b){ scherm.wie = b.dataset.w; teken(); },
