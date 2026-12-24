@@ -207,6 +207,7 @@ html.app{overscroll-behavior-y:none}
 .duel>div>b{display:block;font-size:1.7rem;font-variant-numeric:tabular-nums}
 .ploegkant{display:grid;justify-items:center;gap:8px;font-size:.92rem;overflow-wrap:anywhere;min-width:0}
 .ploegkant .embleem{width:58px;height:58px}
+.groot:disabled{opacity:.45}
 .link{text-decoration:underline;text-underline-offset:3px;min-height:44px;color:var(--groen);font-weight:600}
 .meer{display:block;margin:8px auto 0}
 select{display:block;width:100%;min-height:46px;margin-top:6px;border:0;border-radius:11px;padding:10px 12px;background:var(--veld);font:inherit;color:inherit}
@@ -740,6 +741,7 @@ function aftel(d, u, vanaf){                       // vanaf: de dag die je in de
 setInterval(() => document.querySelectorAll(".aftel").forEach(x => { const t = x.dataset.beurt ? beurt(x.dataset.d, x.dataset.u) : aftel(x.dataset.d, x.dataset.u, x.dataset.v); if (x.textContent !== t) x.textContent = t; }), 2e4);
 /* ---------- Tornooi: wat is bezig, wat komt er nu, en hoe loopt het ----------
    De volgende match is de eerste zonder score na de laatste die al begon. Een vergeten score van eerder telt dus niet als "volgende". */
+const veldTekst = v => v && (/^\w{1,2}$/.test(v) ? "veld " : "") + v;
 function torNu(e){
   const l = opUur(e.games), bezig = l.find(isBezig), i = l.findLastIndex(gespeeld), straks = !e.status && e.datum >= vandaag() ? l.slice(i + 1)[0] : null;
   return {l, bezig, straks, eerste:i < 0};
@@ -751,7 +753,7 @@ function torOverzicht(e){
   const {bezig, straks, eerste} = torNu(e), k = eigenMatchen([e]), tel = u => k.filter(x => x.u === u).length, som = v => k.reduce((n, x) => n + x[v], 0), naam = g => esc(g.tegen || "onbekende ploeg");
   const knop = (g, i, kop, sub, eind) => `<button class="rijknop" data-act="naarmatch" data-id="${esc(g.id)}">${ic(i)}<span>${kop}${sub ? `<small class="stil" style="display:block">${sub}</small>` : ""}</span>${eind}</button>`;
   const h = (bezig && !e.status ? knop(bezig, "klok", `<b>Nu bezig tegen ${naam(bezig)}</b>`, `${bezig.wij} - ${bezig.zij}`, matchKlok(e, bezig)) : "") +
-    (straks ? knop(straks, "kalender", `${eerste ? "Eerste" : "Volgende"} match tegen <b>${naam(straks)}</b>`, [straks.uur, straks.veld && (/^\d/.test(straks.veld) ? "veld " : "") + straks.veld].filter(Boolean).map(esc).join(", "), straks.uur || e.datum > vandaag() ? beurtTegel(e.datum, straks.uur) : "") : "") +
+    (straks ? knop(straks, "kalender", `${eerste ? "Eerste" : "Volgende"} match tegen <b>${naam(straks)}</b>`, [straks.uur, veldTekst(straks.veld)].filter(Boolean).map(esc).join(", "), straks.uur || e.datum > vandaag() ? beurtTegel(e.datum, straks.uur) : "") : "") +
     (k.length ? `<div class="info">${ic("beker")}<span>Gewonnen, gelijk, verloren<small class="stil" style="display:block">${k.length} van ${e.games.length} ${e.games.length === 1 ? "match" : "matchen"} gespeeld</small></span><b>${tel("W")}-${tel("G")}-${tel("V")}</b></div><div class="info">${ic("bal")}<span>Doelpunten voor en tegen</span><b>${som("wij")} - ${som("zij")}</b></div>` : "");
   return h ? `<h2>Overzicht</h2><div class="kaart">${h}</div>` : "";
 }
@@ -1926,7 +1928,7 @@ function verloopLijst(e, g){
 }
 function wedstrijdBlok(e, g){
   const kop = e.type === "tornooi"
-    ? `<div class="wedkop"><div><b>Tegen ${esc(g.tegen)}</b><div class="stil">${[g.uur, g.veld].filter(Boolean).map(esc).join(", ")}</div></div><button class="chip" data-act="match" data-id="${esc(g.id)}">Wijzig</button></div>` : "";
+    ? `<div class="wedkop"><div><b>Tegen ${esc(g.tegen)}</b><div class="stil">${[g.uur, veldTekst(g.veld)].filter(Boolean).map(esc).join(", ")}</div></div><button class="chip" data-act="match" data-id="${esc(g.id)}">Wijzig</button></div>` : "";
   return `<div class="kaart" id="m-${esc(g.id)}" style="scroll-margin-top:110px">${kop}${teller(g,"wij",mijnPloeg(e).n, mijnPloeg(e).c)}${teller(g,"zij",e.type === "tornooi" ? g.tegen : e.titel, e.type === "tornooi" ? g.club : e.club)}
     ${klokBlok(e, g)}${verloopLijst(e, g)}
     ${gespeeld(g) && !g.off ? `<div class="wis"><button class="chip" data-act="wis" data-id="${esc(g.id)}">Score wissen</button></div>` : ""}</div>`;
@@ -1943,7 +1945,7 @@ async function detail(e){
     <h2>${e.type === "tornooi" ? "Matchen" : "Score"}</h2>
     ${opUur(e.games).map(g => wedstrijdBlok(e, g)).join("")}
     ${e.off ? `<p class="stil bron" style="padding-top:0">${e.games[0].off ? "Officiële uitslag." : e.toon ? "De officiële uitslag verschijnt hier zodra de bond ze publiceert." : "De bond publiceert voor deze reeks bewust geen scores. Wat je hier invult, zie alleen jij."}</p>` : ""}
-    ${e.type === "tornooi" ? `<div class="kaart">${rij("match","plus","Match toevoegen")}</div>` : ""}
+    ${e.type === "tornooi" ? `<div class="kaart">${rij("match","plus","Match toevoegen")}${rij("programma","tekst","Heel programma toevoegen")}</div>` : ""}
     ${eigenDuels(e)}
     <h2>Foto's</h2><div class="kaart">
     ${fotos.length ? `<div class="fotos">${fotos.map((f,i) => `<button data-act="foto" data-id="${esc(f.id)}" aria-label="Foto ${i+1} openen"><img src="${esc(f.data)}" alt=""></button>`).join("")}</div>` : ""}
@@ -2413,6 +2415,41 @@ function matchForm(g){
     <div class="voet"><button class="groot">Opslaan</button></div></form>`;
   $("#formdlg").showModal();
 }
+/* ---------- Heel programma van een tornooi in één keer ----------
+   Eén match per regel, geplakt of getypt. Uur en veld mogen overal staan. Staan er twee ploegen op een regel, dan zoekt de app die van jou. */
+const PUUR = /\b([01]?\d|2[0-3])\s?(?:[:.]\s?([0-5]\d)|[uh]\s?([0-5]\d)?)(?!\w)/gi, PVELD = /\b(?:veld|terrein|plein|pitch)\s*:?\s*([a-z0-9]{1,8})\b/i;
+const GEENMATCH = /^(?:middag|lunch)?pauze\b|^(?:lunch|rust|prijsuitreiking|huldiging|onthaal|aankomst|einde|start)$/i;
+const GEWOON = new Set(["sport","sportief","voetbal","voetbalclub","football","royal","koninklijke","jeugd","ploeg","eerste","elftal","vrouwen","meisjes","reserven","veteranen"]);
+function mijnWoord(e){ const m = mijnPloeg(e); return `${clubMet.get(m.c)?.naam || ""} ${m.n}`.split(/[^\p{L}]+/u).map(vlak).filter(w => w.length > 3 && !GEWOON.has(w)).sort((a, b) => b.length - a.length)[0] || ""; }
+function leesProgramma(tekst, e){
+  const ik = mijnWoord(e), uit = [], al = new Set(e.games.map(g => (g.uur || "") + "|" + tegenSleutel(g.tegen)));
+  for (const ruwe of String(tekst).split(/\r?\n/).map(x => x.trim()).filter(Boolean).slice(0, 60)) {
+    let s = ruwe.replace(/[\u2013\u2014]/g, "-"), uur = "", veld = "";
+    s = s.replace(/^(?:(?:match|wedstrijd|ronde)\s*\d+\s*[:.)-]?|\d{1,2}[.)](?!\d))\s*/i, "");
+    s = s.replace(PUUR, (_, u, m, m2) => { uur ||= `${u.padStart(2, "0")}:${m || m2 || "00"}`; return " \t "; });
+    s = s.replace(PVELD, (_, v) => { veld = v; return " \t "; }).replace(/\b(?:poule|groep)\s+[a-z0-9]{1,2}\b/i, " \t ");
+    const delen = s.split(/\t|;|\||\s+-\s+|\s+(?:vs\.?|tegen)\s+/i).map(x => x.replace(/^\s*tegen\s+/i, "").replace(/^[\s,:.-]+|[\s,:-]+$/g, "")).filter(x => /\p{L}/u.test(x) && vlak(x.replace(CATWOORD, "")));
+    const i = ik ? delen.findIndex(x => vlak(x).includes(ik)) : -1, ander = delen.filter((_, j) => j !== i);
+    const x = {ruwe, uur, veld, tegen:(ander[0] || "").slice(0, 80)};
+    x.fout = !delen.length || i >= 0 && !ander.length ? "geen tegenstander gevonden" : i < 0 && delen.length === 1 && GEENMATCH.test(delen[0]) ? "geen match" : i < 0 && delen.length > 1 ? (ik ? "niet jouw ploeg" : "twee ploegen, zet enkel de tegenstander") : "";
+    if (!x.fout) { const k = uur + "|" + tegenSleutel(x.tegen); if (al.has(k)) x.fout = "staat er al"; else al.add(k); }
+    uit.push(x);
+  }
+  return uit;
+}
+function programmaForm(){
+  $("#formdlg").innerHTML = `<form data-form="programma">${formKop("Heel programma")}<div class="inhoud">
+    <div class="kaart"><label>Eén match per regel<textarea name="lijst" rows="7" maxlength="6000" autocomplete="off" placeholder="10:00 FC Essen veld 2&#10;10:30 KFC Meer veld 1&#10;11:15 Zandvliet Sport veld 2"></textarea></label>
+    <p class="stil" style="font-size:.88rem;padding:4px 0 12px">Typ het over of plak het uit een bericht. Uur en veld mogen ontbreken. Matchen van andere ploegen slaat de app over.</p></div>
+    <div id="progvoorbeeld" role="status"></div></div>
+    <div class="voet"><button class="groot" disabled>Toevoegen</button></div></form>`;
+  $("#formdlg").showModal();
+}
+function programmaTonen(f){
+  const l = leesProgramma(f.elements.lijst.value, huidig()), goed = l.filter(x => !x.fout), k = f.querySelector(".voet button");
+  k.disabled = !goed.length; k.textContent = goed.length ? `${goed.length} ${goed.length === 1 ? "match" : "matchen"} toevoegen` : "Toevoegen";
+  $("#progvoorbeeld").innerHTML = l.length ? `<h2>Zo komt het erin</h2><div class="kaart">${l.map(x => x.fout ? `<div class="info stil">${ic("tekst")}<span>${esc(x.ruwe)}<small style="display:block">Overgeslagen: ${esc(x.fout)}</small></span></div>` : `<div class="info">${(c => c ? embleem(c) : ic("bal"))(clubVanTegen(x.tegen))}<span>${esc(x.tegen)}${x.veld ? `<small class="stil" style="display:block">Veld ${esc(x.veld)}</small>` : ""}</span><b>${esc(x.uur) || "Geen uur"}</b></div>`).join("")}</div>` : "";
+}
 const leegMatch = x => ({id:nieuwId(), tegen:"", uur:"", veld:"", wij:null, zij:null, eigen:null, ...x});
 
 addEventListener("change", ev => {
@@ -2428,6 +2465,7 @@ addEventListener("change", ev => {
 addEventListener("input", ev => {
   const f = ev.target.form;
   if (f?.elements.club?.value && ["titel","tegen"].includes(ev.target.name)) { f.elements.club.value = ""; f.querySelector(".kiesveld i").innerHTML = schild; }
+  if (f?.dataset.form === "programma") programmaTonen(f);
   if (f?.dataset.form === "event") { if (ev.target.name === "ploeg") ploegNaarCat(f); if (ev.target.name === "plaats") { f.adresNr = (f.adresNr || 0) + 1; adresStart(f); } }
 });
 addEventListener("submit", async ev => {
@@ -2454,6 +2492,11 @@ addEventListener("submit", async ev => {
       $("#formdlg").close();
       navigator.storage?.persist?.();
       return oud ? teken() : open(e.id);
+    }
+    if (f.dataset.form === "programma") {
+      const e = huidig(), l = leesProgramma(d.lijst, e).filter(x => !x.fout); if (!l.length) return meld("Geen matchen gevonden");
+      e.games.push(...l.map(x => leegMatch({tegen:x.tegen, uur:x.uur, veld:x.veld, club:clubVanTegen(x.tegen)})));
+      await bewaar(e); $("#formdlg").close(); await teken(); return meld(`${l.length} ${l.length === 1 ? "match" : "matchen"} toegevoegd`);
     }
     if (f.dataset.form === "match") {
       if (!d.tegen) return meld("Vul een tegenstander in");
@@ -2900,6 +2943,7 @@ const acties = {
   async kieszelf(){ await kies.klaar($("#kieszoek").value.trim(), ""); $("#kiesdlg").close(); },
   wijzig(){ const e = huidig(); e.off ? offForm(e) : eventForm(e); },
   deel(){ return openDelen(); },
+  programma(){ programmaForm(); },
   naarmatch(b){ document.getElementById("m-" + b.dataset.id)?.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block:"start"}); },
   deeldag(){ return openDagDelen(); },
   deelstand(){ return openStandDelen(); },
