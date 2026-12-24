@@ -270,6 +270,11 @@ button.reeks .ic{width:16px;height:16px}
 .stand thead th{font-size:.78rem;font-weight:600;color:var(--zacht);padding:9px 0 9px 7px;text-align:right}
 .stand thead th.ploeg{text-align:left}
 .stand abbr{text-decoration:none}
+.zn{display:inline-block;box-sizing:border-box;min-width:22px;height:22px;line-height:22px;padding:0 3px;border-radius:6px;text-align:center;font-style:normal;font-weight:700;font-size:.8rem;color:#fff;background:var(--zk)}
+.z-op{--zk:#0c7a45}.z-cl{--zk:#1d4f91}.z-clv{--zk:#3a6fc4}.z-el{--zk:#b4540a}.z-ecl{--zk:#0b7285}.z-po{--zk:#6a4bb5}.z-af{--zk:#b3261e}
+.z-afr,.z-mog{background:none;color:var(--rood);border:2px solid currentColor;line-height:18px;padding:0 1px}.z-mog{border-style:dashed}
+.zlijst{list-style:none;margin:0 0 4px;padding:6px 0}.zlijst li{display:flex;gap:10px;align-items:baseline;padding:5px 0;font-size:.9rem}.zlijst .zn{flex:none}.zlijst small{display:block;color:var(--zacht)}
+.kaart.zuitleg{margin-top:10px}.zuitleg p{font-size:.84rem;padding:0 0 10px;margin:0}
 .stand td{padding:0 0 0 7px;text-align:right;white-space:nowrap}
 .stand td:first-child{width:20px;padding:0 4px 0 0;text-align:center;color:var(--zacht)}
 .stand td.slot{font-weight:700}
@@ -1049,11 +1054,69 @@ addEventListener("keydown", ev => {
 });
 const pijl = n => n ? `<small class="${n > 0 ? "op" : "neer"}" role="img" aria-label="${Math.abs(n)} ${Math.abs(n) === 1 ? "plaats" : "plaatsen"} ${n > 0 ? "gestegen" : "gedaald"}">${n > 0 ? "\u25B2" : "\u25BC"}${Math.abs(n)}</small>` : "";
 let tabelNu = null, standBeeld = null;            // wat er nu in de tabel staat, om te kunnen delen
-function tabel(koppen, rijen, cat, bew){
+/* ---------- Wat is een plaats waard? Stijgen, eindronde, Europa en zakken ----------
+   Regels van seizoen 2026-2027. Bronnen: bondsreglement Boek P (P7.89, P7.95-97, P7.116-118) en Boek V (V7.88-144, V7.191-217), modaliteiten Antwerpen 2026-2027,
+   en voor de Franstalige afdelingen Wikipedia. Nieuw seizoen: regels opnieuw nakijken en ZJAAR ophogen. Tot dan toont de app niets in plaats van iets fouts.
+   vak: [soort, van, tot, uitleg], een negatief getal telt van onderaan. ronde: wie speelt de eindronde om te stijgen (n ploegen, 2e = nummer twee erbij, tot = laagste plaats die mag). */
+const ZJAAR = 2026, ZB = / B$/;                      // " B" is een beloftenploeg (U23)
+const AF = "Zakt een reeks", MOG = "Kan ook zakken", OP = "Kampioen, stijgt een reeks", RONDE = "Eindronde om te stijgen";
+const afd2 = {n:[16, 16], vak:[["op",1,1,OP],["afr",-3,-3,"Eindronde om erin te blijven"],["af",-2,-1,AF]], ronde:{n:4, twee:true, tot:-4}, noot:"De eindronde is voor de nummer twee en de drie periodewinnaars. Of de eindronde onderaan een daler oplevert, hangt af van het aantal dalers uit de 1ste afdeling."};
+const afd3 = {...afd2, n:[16, 17], vak:[["op",1,1,OP],["afr",-4,-4,"Eindronde om erin te blijven"],["af",-3,-1,AF]], ronde:{n:4, twee:true, tot:-5}};
+const interV = {n:[12, 12], vak:[["op",1,1,"Kampioen, stijgt naar 1ste nationale"],["afr",-4,-3,"Eindronde om erin te blijven"],["af",-2,-1,AF]], ronde:{n:2, tot:-5}, noot:"De eindronde om te stijgen is voor de twee periodewinnaars."};
+const ZREGELS = {
+  CHP_131917:{n:[18, 18], vak:[["cl",1,1,"Landskampioen en Champions League"],["clv",2,2,"Voorronde Champions League"],["el",3,3,"Voorronde Europa League"],["ecl",4,4,"Voorronde Conference League"],["af",-2,-1,"Zakt naar de Challenger Pro League"]], noot:"Ook de bekerwinnaar krijgt een Europees ticket. Staat die al bij de eersten, dan kunnen de tickets opschuiven. Play-offs zijn er dit seizoen niet meer."},
+  CHP_132090:{n:[15, 15], zonderB:true, vak:[["op",1,1,"Stijgt naar de Jupiler Pro League"],["po",2,5,"Play-offs om te stijgen"],["af",-2,-1,"Zakt naar de 1ste afdeling"]], noot:"Een beloftenploeg (B) mag niet stijgen en speelt geen play-offs. De volgende ploeg neemt dan haar plaats in."},
+  CHP_134760:{n:[16, 16], vak:[["op",1,1,"Stijgt naar de Challenger Pro League"],["mog",-4,-3,MOG],["af",-2,-1,AF]], noot:"Zakken er Vlaamse ploegen uit de Challenger Pro League, dan komen er hier een of twee dalers bij."},
+  CHP_136062:afd2, CHP_136063:afd2, CHP_136064:afd3, CHP_136065:afd3,
+  CHP_130625:{n:[12, 12], vak:[["po",1,6,"Play-offs om te stijgen"],["afr",7,12,"Play-offs om erin te blijven"]], noot:"In de play-offs starten de ploegen met de helft van hun punten. De laatste twee zakken."},
+  CHP_130626:{n:[18, 18], vak:[["op",1,1,OP],["mog",-2,-2,MOG],["af",-1,-1,AF]], ronde:{n:4, twee:true, tot:-3}, noot:"De eindronde is voor de nummer twee en de drie periodewinnaars."},
+  CHP_130242:{n:[8, 8], vak:[["po",1,4,"Kampioenen play-off, om de titel en Europa"],["afr",5,8,"Play-off 2, de laatste kan zakken"]], noot:"In de play-offs starten de ploegen met de helft van hun punten."},
+  CHP_131748:{n:[16, 16], zonderB:true, vak:[["op",1,1,"Kan stijgen naar de Super League"],["afr",-4,-4,"Eindronde om erin te blijven"],["af",-3,-1,AF]], noot:"Een B-ploeg mag niet naar de Super League. De volgende A-ploeg komt dan in aanmerking."},
+  CHP_131743:interV, CHP_131744:interV};
+function zoneRegel(id, r){
+  if (!r?.l?.length || seizoenVan(r.l[0].d) !== ZJAAR || !magReeks(r)) return null;
+  if (ZREGELS[id]) return ZREGELS[id];
+  const [, vr, h, prov] = /^(Vrouwen )?([1-4]) Prov(?:inciaal)? (Antw|Limb|Ovl|Vl Brab|Wvl)\b/.exec(r.naam) || [], a = prov === "Antw"; if (!h) return null;
+  const extra = " Per ploeg uit de provincie die uit een hogere afdeling zakt, komt er een daler bij.", open = " De provincie legt het juiste aantal dalers vast.", top = ["op",1,1,OP], rond = " Er is ook een eindronde voor extra stijgers.";
+  if (vr) return h === "1" ? {n:[12, 14], vak:[top, ...(a ? [["af",-1,-1,AF]] : [])], ronde:{n:3, twee:true, tot:a ? -2 : -1}, noot:"De eindronde is voor de nummer twee en de twee periodewinnaars, samen met de andere provincies." + (a ? extra : " Hoeveel ploegen zakken, legt de provincie vast. Dat vonden we niet terug.")}
+    : h === "2" && a ? {n:[12, 14], vak:[top, ["af",-1,-1,AF]], noot:extra.trim()} : null;
+  if (h === "1") return {n:[16, 16], vak:[top, ...(a ? [["af",-2,-1,AF]] : [["mog",-3,-2,MOG], ["af",-1,-1,AF]])], ronde:{n:3, tot:a ? -3 : -2}, noot:"De interprovinciale eindronde is voor de drie periodewinnaars." + extra + (a ? "" : open)};
+  if (h === "2") return {n:[16, 16], vak:[top, ["mog",-3,-3,MOG], ["af",-2,-1,AF]], noot:(rond + extra + (a ? " In Antwerpen zakt zeker een van de twee nummers 14." : open)).trim()};
+  if (h === "3") return {n:[16, 16], vak:[top, ...(a ? [["af",-1,-1,AF]] : [["mog",-3,-3,MOG], ["af",-2,-1,AF]])], noot:(rond + (a ? "" : extra + open)).trim()};
+  return a ? {n:[12, 18], vak:[top], ronde:{n:4, twee:true, tot:-1}, noot:"De eindronde is voor de nummer twee en de drie periodewinnaars. Lager dan deze reeks kan niet."} : {n:[8, 18], vak:[top], noot:rond.trim() + " Lager dan deze reeks kan niet."};
+}
+/* Geeft per ploeg haar vak in deze stand: {per: id -> [soort, uitleg], lijst: [[soort, plaatsen, uitleg]], noot, leiders} */
+function zones(r, rijen){
+  const id = Object.keys(reeksen).find(x => reeksen[x] === r), z = zoneRegel(id, r), N = rijen?.length;
+  if (!z || !N || N < z.n[0] || N > z.n[1] || !rijen.some(x => x.m)) return null;
+  const per = new Map(), idx = n => n < 0 ? N + n : n - 1, kan = z.zonderB ? rijen.filter(x => !ZB.test(x.n)) : rijen, leiders = [];
+  for (const [soort, van, tot, uitleg] of z.vak) { const l = van < 0 ? rijen : kan; for (let i = idx(van); i <= idx(tot); i++) if (l[i] && (van < 0 || !per.has(l[i].id))) per.set(l[i].id, [soort, uitleg]); }
+  if (z.ronde) {                                 // periodewinnaars die al stijgen, tweede zijn of te laag staan, worden vervangen door de best geklasseerde
+    const mag = rijen.slice(1, idx(z.ronde.tot) + 1), in_ = new Set(z.ronde.twee ? [rijen[1].id] : []);
+    for (const s of r.standen.filter(q => PERIODE[q.soort] && q.rijen.some(x => x.m))) { const w = s.rijen[0]; leiders.push([PERIODE[s.soort].toLowerCase(), w.n]); if (in_.size < z.ronde.n && mag.some(x => x.id === w.id)) in_.add(w.id); }
+    for (const x of mag) if (in_.size < z.ronde.n) in_.add(x.id);
+    for (const w of in_) per.set(w, ["po", RONDE]);
+  }
+  const lijst = new Map(); rijen.forEach((x, i) => { const v = per.get(x.id); if (v) { const k = v.join("|"); if (!lijst.has(k)) lijst.set(k, [v[0], [], v[1]]); lijst.get(k)[1].push(i + 1); } });
+  return {per, lijst:[...lijst.values()], noot:z.noot, leiders};
+}
+const reeksTekst = l => l.length > 1 && l.at(-1) - l[0] === l.length - 1 ? l.length === 2 ? `${l[0]} en ${l[1]}` : `${l[0]} tot ${l.at(-1)}` : l.length > 1 ? `${l.slice(0, -1).join(", ")} en ${l.at(-1)}` : String(l[0]);
+const zoneUitleg = z => !z ? "" : `<div class="kaart zuitleg"><ul class="zlijst">${z.lijst.map(([s, l, u]) => `<li><i class="zn z-${s}">${l[0]}</i><span>${esc(u)}<small>${l.length > 1 ? "Plaats " + reeksTekst(l) : "Plaats " + l[0]}</small></span></li>`).join("")}</ul>
+  <p class="stil">${esc(z.noot)}${z.leiders.length ? ` Bovenaan in ${z.leiders.map(([p, n]) => `${p}: ${esc(n)}`).join(", in ")}.` : ""}</p><p class="stil">Zoals het nu staat. Een club heeft ook de juiste licentie nodig, en een B-ploeg mag niet altijd stijgen.</p></div>`;
+/* Afstand van een ploeg tot de degradatie en tot het eerstvolgende betere vak dat enkel van de plaats afhangt */
+function zoneAfstand(z, rijen, id){
+  if (!z) return ""; const i = rijen.findIndex(x => x.id === id), x = rijen[i], rood = y => ["af","afr","mog"].includes(z.per.get(y.id)?.[0]), pt = n => n === 1 ? "1 punt" : n + " punten", uit = [];
+  const v = z.per.get(id); if (v) uit.push(v[1]);
+  const top = rijen.slice(0, i).findLast(y => ["op","cl","clv","el","ecl"].includes(z.per.get(y.id)?.[0])), eerste = rijen.findIndex(rood);
+  if (top && !rood(x)) { const w = z.per.get(top.id), d = top.pt - x.pt, wat = w[0] === "op" || w[0] === "cl" ? "de eerste plaats" : "een Europees ticket"; if (!["clv","el","ecl"].includes(v?.[0])) uit.push(d ? `${pt(d)} achter ${wat}` : `evenveel punten als ${wat}`); }
+  if (eerste > 0 && !(rijen.length - eerste > rijen.length / 2.5)) { if (rood(x)) { const d = rijen[eerste - 1].pt - x.pt; uit.push(d ? `${pt(d)} onder de veilige plaatsen` : "evenveel punten als de veilige plaatsen"); } else { const d = x.pt - rijen[eerste].pt; uit.push(d ? `${pt(d)} boven de gevarenzone` : "evenveel punten als de gevarenzone"); } }
+  const s = uit.join(", "); return s && s[0].toUpperCase() + s.slice(1);
+}
+function tabel(koppen, rijen, cat, bew, zn){
   tabelNu = {koppen:koppen.map(k => k[0]), rijen};
   const w = scherm.wed && alleMatchen().get(scherm.wed), duo = w ? [w.h.id, w.a.id] : [];
   return `<div class="kaart stand"><table><thead><tr><th scope="col"><span class="weg">Plaats</span></th><th scope="col" class="ploeg">Ploeg</th>${koppen.map(([k, uit]) => `<th scope="col"><abbr title="${uit}">${k}</abbr></th>`).join("")}</tr></thead><tbody>
-    ${rijen.map(([x, cijfers], i) => `<tr${x.id === scherm.ploeg?.id || duo.includes(x.id) || isFavTeam(x.id) || isFavClub(x.c) ? ` class="eigen"` : ""}><td>${x.p ?? i + 1}${bew ? pijl(bew.per.get(x.id)) : ""}</td><th scope="row"><button data-act="ploegvan" data-id="${esc(x.id)}" data-club="${esc(x.c)}" data-naam="${esc(cat)}">${embleem(x.c)}<span>${esc(x.n)}</span></button></th>${cijfers.map((c, j) => `<td${j === cijfers.length - 1 ? ` class="slot"` : ""}>${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+    ${rijen.map(([x, cijfers], i) => `<tr${x.id === scherm.ploeg?.id || duo.includes(x.id) || isFavTeam(x.id) || isFavClub(x.c) ? ` class="eigen"` : ""}><td>${(v => v ? `<i class="zn z-${v[0]}" title="${esc(v[1])}">${x.p ?? i + 1}<span class="weg">, ${esc(v[1])}</span></i>` : x.p ?? i + 1)(zn?.per.get(x.id))}${bew ? pijl(bew.per.get(x.id)) : ""}</td><th scope="row"><button data-act="ploegvan" data-id="${esc(x.id)}" data-club="${esc(x.c)}" data-naam="${esc(cat)}">${embleem(x.c)}<span>${esc(x.n)}</span></button></th>${cijfers.map((c, j) => `<td${j === cijfers.length - 1 ? ` class="slot"` : ""}>${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
 }
 function standDeel(r){
   const alg = r.standen.find(s => s.soort === "generalRanking") || r.standen[0], keuzes = [];
@@ -1100,7 +1163,8 @@ function standDeel(r){
   else if (k === "thuis" || k === "uit") { t = tabel(STAND, alg.rijen.map(x => ({...balans(r.l, x.id, k === "thuis" ? "h" : "a"), id:x.id, c:x.c, n:x.n})).sort((a, b) => b.pt - a.pt || b.w - a.w || b.ds - a.ds || b.vo - a.vo).map(rijStand), r.cat); uitleg += " Berekend door de app uit de officiële uitslagen."; }
   else {
     const eigen = k === "officieel" || PERIODE[k], bew = eigen ? null : beweging(r), dm = s => datum(s, {day:"numeric", month:"long"});
-    t = tabel(STAND, (eigen ? r.standen.find(s => s.soort === k) : alg).rijen.map(rijStand), r.cat, bew);
+    const bron = eigen ? r.standen.find(s => s.soort === k) : alg, zn = PERIODE[k] ? null : zones(r, bron.rijen);
+    t = tabel(STAND, bron.rijen.map(rijStand), r.cat, bew, zn) + zoneUitleg(zn);
     uitleg += gelijk(eigen ? r.standen.find(s => s.soort === k) : alg);
     if (bew && [...bew.per.values()].some(Boolean)) uitleg += ` De pijltjes tonen hoeveel plaatsen een ploeg steeg of daalde door de matchen van ${bew.van === bew.tot ? dm(bew.van) : `${dm(bew.van)} tot ${dm(bew.tot)}`}, berekend door de app.`;
   }
@@ -2172,6 +2236,7 @@ function standVan(r, fav){
     if (!x?.m && !vorm.length && !volg) return "";
     return `<div class="kaart mijn"><div class="mijnkop">${embleem(t.c)}<b>${esc(t.n)}</b>${x?.p && x.m ? `<strong>${bew ? pijl(bew.per.get(t.id)) : ""}${x.p}e<small> van ${alg.rijen.length}</small></strong>` : ""}</div>
       ${verschil ? `<p class="stil">${esc(verschil[0].toUpperCase() + verschil.slice(1))}</p>` : ""}
+      ${x?.m ? (q => q ? `<p class="stil">${esc(q)}</p>` : "")(zoneAfstand(zones(r, alg.rijen), alg.rijen, t.id)) : ""}
       ${vorm.length ? `<div class="mijnvorm"><span class="stil">Laatste ${vorm.length === 1 ? "match" : vorm.length}</span>${vorm.map(m => `<button data-act="wed" data-id="${esc(m.id)}" aria-label="${esc(`${VORM[uitslag(m)]}, ${m.h.n} ${m.hg} - ${m.ag} ${m.a.n}`)}"><i class="v${uitslag(m)}">${uitslag(m)}</i></button>`).join("")}</div>` : ""}
       ${volg ? `<button class="rijknop" data-act="wed" data-id="${esc(volg.id)}">${embleem((volg.h.id === t.id ? volg.a : volg.h).c)}<span><small class="stil">Volgende, ${volg.h.id === t.id ? "thuis" : "uit"}</small>${esc((volg.h.id === t.id ? volg.a : volg.h).n)}</span><b>${datum(volg.d, {weekday:"short", day:"numeric", month:"short"})}<small class="stil">${esc(volg.u)}</small></b></button>` : ""}</div>`;
   }).join("")}</main>`;
