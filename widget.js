@@ -50,7 +50,7 @@ async function periode(haal, a, b, diep) {
   }
 }
 async function haalAlles(k) {
-  const van = plus(iso(new Date()), -4), tot = plus(iso(new Date()), 21), uit = new Map(), sl = s => s.split("-").join("/");
+  const van = plus(iso(new Date()), -8), tot = plus(iso(new Date()), 21), uit = new Map(), sl = s => s.split("-").join("/");
   const neem = l => l.filter(m => m.d >= van && m.d <= tot).forEach(m => uit.set(m.id, m));
   for (const c of k.clubs) neem(await periode(async (a, b) => leesMatchen((await bond(`query($c:ID!,$a:String!,$b:String!){clubMatchesAssignations(clubId:$c,language:nl,startDate:$a,endDate:$b,hasLocation:false){${VELDEN}}}`, {c, a: sl(a), b: sl(plus(b, 1))})).clubMatchesAssignations), van, tot, 0));
   for (const s of k.reeksen) neem(await periode(async (a, b) => leesMatchen((await bond(`query($s:ID!,$a:String!,$b:String!){seriesCalendar(seriesId:$s,startDate:$a,endDate:$b,language:nl){${VELDEN}}}`, {s, a: sl(a), b: sl(plus(b, 1))})).seriesCalendar).map(m => ({...m, ri: m.ri || s})), van, tot, 0));
@@ -61,6 +61,47 @@ async function haalAlles(k) {
 const isLos = (k, m) => k.los.some(x => x.id === m.id), isTeam = (k, m) => k.teams.includes(m.h.id) || k.teams.includes(m.a.id);
 const volgt = (k, m) => isLos(k, m) || !k.uit.includes(m.id) && (isTeam(k, m) || k.clubs.includes(m.h.c) || k.clubs.includes(m.a.c) || k.reeksen.includes(m.ri)) && (!k.leeftijd.length || k.leeftijd.includes(m.cat));
 const wilMelding = (k, m) => k.meld.wie === "alles" || !!m.eigen || isLos(k, m) || isTeam(k, m);
+
+/* ---------- Het weekend van je club: vrijdag tot en met zondag ---------- */
+const vrijdagVan = d => plus(d, -((moment(d).getDay() + 2) % 7));              // de vrijdag op of voor deze dag
+const inWeekend = d => [0, 5, 6].includes(moment(d).getDay());
+const vanClub = (c, l) => l.filter(m => m.h && inWeekend(m.d) && (m.h.c === c.id || m.a.c === c.id));
+const matchen = n => `${n} ${n === 1 ? "match" : "matchen"}`;
+function thuisUit(c, l) { const t = l.filter(m => m.h.c === c.id).length; return t === l.length ? "thuis" : !t ? "uit" : `${t} thuis en ${l.length - t} uit`; }
+function balans(c, l) {
+  const b = {n: 0, w: 0, g: 0, v: 0, vo: 0, te: 0};
+  for (const m of l) {
+    const thuis = m.h.c === c.id; if (m.hg === null || m.live || thuis && m.a.c === c.id) continue;
+    const wij = thuis ? m.hg : m.ag, zij = thuis ? m.ag : m.hg; b.n++; b.vo += wij; b.te += zij; b[wij > zij ? "w" : wij < zij ? "v" : "g"]++;
+  }
+  return b;
+}
+function weekends(c, l) {
+  const nu = iso(new Date()), x = vanClub(c, l), straks = x.filter(m => m.hg === null && !m.st && m.d >= nu), af = x.filter(m => m.hg !== null && !m.live), zelfde = (y, d) => y.filter(m => vrijdagVan(m.d) === vrijdagVan(d));
+  return {straks: straks.length ? zelfde(straks, straks[0].d) : [], af: af.length ? zelfde(af, af[af.length - 1].d) : []};
+}
+/* Vrijdag om 17 uur: wat staat er dit weekend op het programma? Staat vooraf klaar, zoals de andere herinneringen. */
+function clubVooraf(k, l, nu) {
+  const uit = [];
+  for (const c of k.meld.club ? k.clubinfo : []) {
+    const per = new Map(); for (const m of vanClub(c, l)) if (!m.st && m.hg === null) { const v = vrijdagVan(m.d); per.set(v, [...(per.get(v) || []), m]); }
+    for (const [v, x] of per) {
+      const om = moment(v, "17:00"); if (om <= nu) continue;
+      const t = x.filter(m => m.h.c === c.id)[0];
+      uit.push({id: `club-${c.id}-${v}`, om, titel: `Dit weekend: ${c.n}`, tekst: `${matchen(x.length)}, ${thuisUit(c, x)}` + (t ? `\nEerste thuismatch ${kortDag(t.d)} om ${t.u}: ${wat(t)}` : "")});
+    }
+  }
+  return uit;
+}
+/* Vanaf zondag 20 uur tot dinsdagavond: hoe deed de club het? Eén keer per weekend, zodra de widget ververst. */
+function clubAchteraf(k, l, gedaan, nu) {
+  const uit = [], v = vrijdagVan(iso(nu)), van = moment(plus(v, 2), "20:00"), tot = moment(plus(v, 4), "22:00"); if (!k.meld.club || nu < van || nu > tot) return uit;
+  for (const c of k.clubinfo) {
+    const id = `rapport-${c.id}-${v}`, b = balans(c, vanClub(c, l).filter(m => vrijdagVan(m.d) === v)); if (gedaan.includes(id) || !b.n) continue;
+    uit.push({id, soort: "club", titel: `Weekend van ${c.n}`, tekst: `${b.w} gewonnen, ${b.g} gelijk, ${b.v} verloren\nDoelpunten ${b.vo} - ${b.te}`});
+  }
+  return uit;
+}
 
 /* ---------- Meldingen ---------- */
 const wat = m => m.eigen ? m.eigen : `${m.h.n} - ${m.a.n}`;
@@ -84,10 +125,10 @@ function herinneringen(k, l, nu) {
     const om = new Date(moment(m.d, start) - 2 * UUR); if (om <= nu) continue;
     uit.push({id: "kort-" + m.id, om, titel: m.samen ? `Samenkomst om ${m.samen}` : `Straks om ${m.u}`, tekst: wat(m) + (m.plaats ? `\n${m.plaats}` : "")});
   }
-  return uit.sort((a, b) => a.om - b.om).slice(0, MAX_MELDINGEN);
+  return [...uit, ...clubVooraf(k, l, nu)].sort((a, b) => a.om - b.om).slice(0, MAX_MELDINGEN);
 }
 async function zetHerinneringen(k, l) {
-  const oud = (await Notification.allPending()).map(n => n.identifier).filter(i => /^voetbalboekje-(avond|kort)-/.test(i));
+  const oud = (await Notification.allPending()).map(n => n.identifier).filter(i => /^voetbalboekje-(avond|kort|club)-/.test(i));
   if (oud.length) await Notification.removePending(oud);
   const nieuw = herinneringen(k, l, new Date());
   for (const x of nieuw) await melding(x.id, x.titel, x.tekst, x.om);
@@ -120,8 +161,8 @@ async function werkBij(k, dwing) {
   try { l = await haalAlles(k); }
   catch (x) { console.warn(String(x)); fout = true; l = oud ? oud.l : []; }
   if (!fout) {
-    const nieuws = oud ? veranderd(k, oud.l, l) : [];
-    schrijf(STAND, {t: Date.now(), k: k.t, l});                     // eerst bewaren: zo komt een melding nooit twee keer
+    const gedaan = oud && oud.rap || [], rapport = clubAchteraf(k, l, gedaan, new Date()), nieuws = [...(oud ? veranderd(k, oud.l, l) : []), ...rapport];
+    schrijf(STAND, {t: Date.now(), k: k.t, l, rap: [...gedaan, ...rapport.map(x => x.id)].slice(-12)});                     // eerst bewaren: zo komt een melding nooit twee keer
     try { await meldVeranderd(nieuws); } catch (x) { console.warn(String(x)); }
   }
   let aantal = 0;
@@ -177,7 +218,29 @@ const kies = (k, l) => {
   const nu = Date.now(), alle = [...l, ...k.events].sort(opMoment);
   return {komend: alle.filter(m => m.live || !m.st && m.hg === null && (m.u ? +moment(m.d, m.u) + 2 * UUR > nu : m.d >= iso(new Date()))), uitslagen: alle.filter(m => m.hg !== null && !m.live).reverse()};
 };
-async function maakWidget(k, stand, soort) {
+/* Regel onderaan de grote widget. Een tik opent de website van de club. */
+async function clubRij(s, c, l) {
+  const {straks, af} = weekends(c, l), b = balans(c, af), r = s.addStack(); r.centerAlignContent(); r.spacing = 8; if (c.web) r.url = c.web;
+  beeld(r, await embleem(clubLogo(c, l)), 18);
+  const v = r.addStack(); v.layoutVertically();
+  tekst(v, c.n, Font.semiboldSystemFont(12), INKT);
+  tekst(v, [straks.length ? `Vanaf ${kortDag(straks[0].d)}: ${matchen(straks.length)}` : "", b.n ? `Laatst: ${b.w}W ${b.g}G ${b.v}V` : ""].filter(Boolean).join(". ") || "Geen matchen gepland", Font.systemFont(10), ZACHT);
+  r.addSpacer();
+}
+const clubLogo = (c, l) => { const m = l.find(x => x.h && (x.h.c === c.id && x.h.logo || x.a.c === c.id && x.a.logo)); return !m ? "" : m.h.c === c.id ? m.h.logo : m.a.logo; };
+/* Widget over één club: typ bij Parameter "club", of "club 2" voor je tweede club */
+async function clubWidget(w, k, stand, soort, c) {
+  const {straks, af} = weekends(c, stand.l), b = balans(c, af), klein = soort === "small"; if (c.web) w.url = c.web;
+  kop(w, k, c.n);
+  const s = w.addStack(); s.layoutVertically(); s.setPadding(9, 14, 9, 14);
+  const deel = (t, x, sub) => { tekst(s, t, Font.systemFont(11), ZACHT); tekst(s, x, Font.boldSystemFont(klein ? 13 : 15), INKT, 2); if (sub) tekst(s, sub, Font.systemFont(11), ZACHT); };
+  if (straks.length) deel(`Weekend van ${kortDag(straks[0].d)}`, `${matchen(straks.length)}, ${thuisUit(c, straks)}`); else tekst(s, stand.fout ? "Ophalen is niet gelukt" : "Geen match gepland in de volgende drie weekends", Font.systemFont(12), ZACHT, 3);
+  if (b.n) { s.addSpacer(klein ? 5 : 7); deel("Laatste weekend", klein ? `${b.w}W ${b.g}G ${b.v}V` : `${b.w} gewonnen, ${b.g} gelijk, ${b.v} verloren`, `Doelpunten ${b.vo} - ${b.te}`); }
+  if (soort === "large") { for (const m of straks.slice(0, 5)) { s.addSpacer(8); await rij(s, m); } }
+  w.addSpacer();
+  return w;
+}
+async function maakWidget(k, stand, soort, keuze) {
   const w = new ListWidget(); w.url = URLScheme.forRunningScript();
   const {komend, uitslagen} = k ? kies(k, stand.l) : {komend: [], uitslagen: []}, m = komend[0];
   const bezig = m && Math.abs(moment(m.d, m.u) - Date.now()) < 2 * UUR;
@@ -191,13 +254,17 @@ async function maakWidget(k, stand, soort) {
   }
   w.backgroundColor = VLAK; w.setPadding(0, 0, 0, 0);
   if (!k) { w.setPadding(14, 14, 14, 14); tekst(w, "Voetbalboekje", Font.boldSystemFont(14), INKT); w.addSpacer(4); tekst(w, "Stuur eerst je favorieten door: open het Voetbalboekje en ga naar Meer.", Font.systemFont(12), ZACHT, 5); return w; }
+  const nr = /^\s*club\s*(\d?)\s*$/i.exec(keuze || ""), club = nr && k.clubinfo[(+nr[1] || 1) - 1];
+  if (club) return clubWidget(w, k, stand, soort, club);
   kop(w, k, m && m.live ? "Bezig" : m ? "Volgende wedstrijd" : "Voetbalboekje");
   const s = w.addStack(); s.layoutVertically(); s.setPadding(9, 14, 9, 14);
   if (m) await groot(s, m, soort !== "small"); else tekst(s, stand.fout ? "Ophalen is niet gelukt" : "Geen wedstrijd gepland", Font.systemFont(13), ZACHT, 3);
   if (soort === "medium") { const v = komend[1] || uitslagen[0]; if (v) { s.addSpacer(7); await rij(s, v); } }
   if (soort === "large") {
-    for (const x of komend.slice(1, 4)) { s.addSpacer(8); await rij(s, x); }
-    if (uitslagen.length) { s.addSpacer(10); tekst(s, "Laatste uitslagen", Font.boldSystemFont(11), ZACHT); for (const x of uitslagen.slice(0, 2)) { s.addSpacer(6); await rij(s, x); } }
+    const c = k.clubinfo[0];
+    for (const x of komend.slice(1, c ? 3 : 4)) { s.addSpacer(8); await rij(s, x); }
+    if (uitslagen.length) { s.addSpacer(10); tekst(s, "Laatste uitslagen", Font.boldSystemFont(11), ZACHT); for (const x of uitslagen.slice(0, c ? 1 : 2)) { s.addSpacer(6); await rij(s, x); } }
+    if (c) { s.addSpacer(10); tekst(s, "Je club", Font.boldSystemFont(11), ZACHT); s.addSpacer(6); await clubRij(s, c, stand.l); }
   }
   w.addSpacer();
   return w;
@@ -207,10 +274,11 @@ async function maakWidget(k, stand, soort) {
 function leesKeuze(t) {
   const x = JSON.parse(t), rij = (v, f) => (Array.isArray(v) ? v : []).filter(f), nr = v => /^\d{1,12}$/.test(v), kleur = (v, s) => /^#[0-9a-f]{6}$/i.test(v) ? v : s, s = v => typeof v === "string" ? v.slice(0, 160) : "";
   const g = x.meld || {}, c = x.kleur || {};
-  return {t: Date.now(), clubs: rij(x.clubs, nr), teams: rij(x.teams, nr), reeksen: rij(x.reeksen, v => /^[A-Z]+_\d+$/.test(v)), uit: rij(x.uit, nr), leeftijd: rij(x.leeftijd, v => typeof v === "string"),
+  const web = v => /^https?:\/\/[^\s"<>]+$/i.test(v) ? v.slice(0, 300) : "";
+  return {t: Date.now(), clubs: rij(x.clubs, nr), clubinfo: rij(x.clubinfo, c => c && nr(c.id)).slice(0, 3).map(c => ({id: c.id, n: s(c.n) || "Je club", web: web(c.web)})), teams: rij(x.teams, nr), reeksen: rij(x.reeksen, v => /^[A-Z]+_\d+$/.test(v)), uit: rij(x.uit, nr), leeftijd: rij(x.leeftijd, v => typeof v === "string"),
     los: rij(x.los, v => v && nr(v.id) && nr(v.team)).map(v => ({id: v.id, team: v.team})),
     events: rij(x.events, e => e && /^\d{4}-\d\d-\d\d$/.test(e.d)).map((e, i) => ({id: "eigen" + (s(e.id) || i), d: e.d, u: /^\d\d:\d\d$/.test(e.u) ? e.u : "", samen: /^\d\d:\d\d$/.test(e.s) ? e.s : "", eigen: s(e.t), plaats: s(e.p), hg: null, ag: null, st: "", live: false})),
-    kleur: {vlak: kleur(c.vlak, "#0c7a45"), tekst: kleur(c.tekst, "#ffffff")}, meld: {avond: !!g.avond, kort: !!g.kort, uitslag: !!g.uitslag, wijzig: !!g.wijzig, wie: g.wie === "alles" ? "alles" : "ploegen"}};
+    kleur: {vlak: kleur(c.vlak, "#0c7a45"), tekst: kleur(c.tekst, "#ffffff")}, meld: {avond: !!g.avond, kort: !!g.kort, uitslag: !!g.uitslag, wijzig: !!g.wijzig, club: !!g.club, wie: g.wie === "alles" ? "alles" : "ploegen"}};
 }
 async function zeg(titel, t) { const a = new Alert(); a.title = titel; a.message = t; a.addCancelAction("Oké"); await a.present(); }
 
@@ -220,16 +288,16 @@ async function start() {
     try { schrijf(KEUZE, leesKeuze(door)); }
     catch (x) { return zeg("Dat is niet gelukt", "Stuur je favorieten opnieuw door vanuit het Voetbalboekje."); }
   }
-  const k = lees(KEUZE);
+  const k = lees(KEUZE); if (k && !k.clubinfo) k.clubinfo = [];      // bewaard met een ouder script
   if (config.runsInWidget) {
-    const w = await maakWidget(k, k ? await werkBij(k) : null, config.widgetFamily || "small");
+    const w = await maakWidget(k, k ? await werkBij(k) : null, config.widgetFamily || "small", args.widgetParameter);
     return Script.setWidget(w);
   }
   if (!k) return zeg("Bijna klaar", "Open nu het Voetbalboekje, ga naar Meer, Widget en meldingen, en tik op Favorieten doorsturen.");
-  const stand = await werkBij(k, true), m = k.meld, aan = m.avond || m.kort || m.uitslag || m.wijzig;
+  const stand = await werkBij(k, true), m = k.meld, aan = m.avond || m.kort || m.uitslag || m.wijzig || m.club;
   if (door) {
     if (aan) try { await melding("proef", "Voetbalboekje", "Je meldingen staan aan.", new Date(Date.now() + 5000)); } catch (x) { console.warn(String(x)); }
-    await zeg("Je favorieten zijn binnen", stand.fout ? "De kalender ophalen lukte nu niet. De widget probeert het straks opnieuw." : `${kies(k, stand.l).komend.length} wedstrijden in de volgende drie weken.${aan ? ` ${stand.aantal} herinneringen staan klaar. Over enkele seconden krijg je een proefmelding.` : ""}`);
+    await zeg("Je favorieten zijn binnen", stand.fout ? "De kalender ophalen lukte nu niet. De widget probeert het straks opnieuw." : `${kies(k, stand.l).komend.length} wedstrijden in de volgende drie weken.${aan ? ` ${stand.aantal === 1 ? "1 herinnering staat" : `${stand.aantal} herinneringen staan`} klaar. Over enkele seconden krijg je een proefmelding.` : ""}`);
   }
   await (await maakWidget(k, stand, "large")).presentLarge();
 }

@@ -283,6 +283,8 @@ button.reeks .ic{width:16px;height:16px}
 .tegenrij{display:flex;gap:6px;padding:12px 0 4px}.tegenrij button{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:5px;padding:9px 2px;border-radius:12px;background:var(--veld);font-size:.78rem;line-height:1.2;text-align:center}
 .tegenrij .embleem{width:30px;height:30px}.tegenrij b{font-size:.9rem;font-variant-numeric:tabular-nums;padding:2px 8px;border-radius:8px;border:2px solid var(--grijs)}.tegenrij .zwaar b{border-color:var(--rood)}.tegenrij .licht b{border-color:var(--lijn)}
 .weekkies{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 6px;margin-bottom:12px}.weekkies p{margin:0;text-align:center;line-height:1.25}.weekkies p small{display:block}.weekkies button{width:48px;height:48px;flex:none;display:grid;place-items:center;border-radius:50%}.weekkies button:disabled{opacity:.3}
+.clubkaart{padding:4px 18px 12px}.clubkaart .rijknop b{display:block}.clubkaart p{margin:0;padding:3px 0;font-size:.92rem;display:flex;gap:10px}.clubkaart p>span:first-child{flex:none;width:76px;color:var(--zacht)}.clubkaart .chips{padding:10px 0 0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -18px;padding-inline:18px}
+.chips a.chip{display:flex;align-items:center;flex:none;text-decoration:none;color:var(--inkt)}.linkrij{margin-left:0}.linkveld{display:flex;gap:8px;padding:12px 0 14px;align-items:center}.linkveld input{flex:1;min-width:0;margin:0}.linkveld .chip{flex:none}
 .zlijst{list-style:none;margin:0 0 4px;padding:6px 0}.zlijst li{display:flex;gap:10px;align-items:baseline;padding:5px 0;font-size:.9rem}.zlijst .zn{flex:none}.zlijst small{display:block;color:var(--zacht)}
 .kaart.zuitleg{margin-top:10px}.zuitleg p{font-size:.84rem;padding:0 0 10px;margin:0}
 .stand td{padding:0 0 0 7px;text-align:right;white-space:nowrap}
@@ -1347,7 +1349,41 @@ function ploegCijfers(team){
     (b.m ? `${(o => o.length ? `<h2>Opvallend</h2><div class="kaart">${opvallendRijen(o)}</div>` : "")(opvallend(l, team))}<h2>Cijfers dit seizoen</h2><div class="kaart"><div class="info">${ic("grafiek")}<span>Laatste vijf${volg ? `<small class="stil" style="display:block">en volgende match</small>` : ""}</span>${vormRij(b.vorm, volg)}</div>${c("kalender","Matchen gespeeld",b.m)}${c("beker","Gewonnen, gelijk, verloren",wgv(b))}${c("bal","Doelpunten voor en tegen",`${b.vo} - ${b.te}`)}${c("plek","Thuis",wgv(h))}${c("plek","Uit",wgv(a))}</div>` : "");
 }
 /* Clubgegevens: terrein, website, stamnummer en kleuren */
-const clubInfo = {};
+const clubInfo = {}, infoGevraagd = new Set();
+/* Rechtstreekse links naar de officiële pagina's van een club, nagekeken in december 2026. Andere clubs krijgen de website die de bond kent, en links die je zelf toevoegt. */
+const BSITE = "https://www.kfcberendrechtsport.be/?oid=33953&pid=";
+const CLUBLINKS = {"1797":{links:[["Nieuws", BSITE + "102258"], ["Trainingen", BSITE + "102934"], ["Kalender", BSITE + "102243"], ["Foto's", BSITE + "102253"], ["Facebook", "https://www.facebook.com/BerendrechtSport/"], ["Facebook damesploeg", "https://www.facebook.com/DamesKFCB"], ["Twizzit", "https://app.twizzit.com/"], ["Lid worden", BSITE + "102616"], ["Formulieren", BSITE + "102927"], ["Contact", BSITE + "102940"]], web:"https://www.kfcberendrechtsport.be/", mail:"info@kfcberendrechtsport.be", tel:"+32 3 568 02 79"}};
+function schoonLink(s){ s = String(s ?? "").trim().slice(0, 300); try { const u = new URL(/^https?:/i.test(s) ? s : "https://" + s); return s && /^https?:$/.test(u.protocol) && /^[^.\s]+(\.[^.\s]+)+$/.test(u.hostname) && !u.username ? u.href : ""; } catch { return ""; } }
+const linkNaam = u => { const h = new URL(u).hostname.replace(/^www\./, ""); return {"facebook.com":"Facebook", "instagram.com":"Instagram", "tiktok.com":"TikTok", "youtube.com":"YouTube", "x.com":"X"}[h.replace(/^m\./, "")] || h; };
+const eigenLinks = id => inst.links?.[id] || [], clubWeb = id => CLUBLINKS[id]?.web || clubInfo[id]?.web || "";
+const clubLinks = id => [...(clubWeb(id) ? [["Website", clubWeb(id)]] : []), ...(CLUBLINKS[id]?.links || []), ...eigenLinks(id).map(u => [linkNaam(u), u])];
+/* Het weekend loopt van vrijdag tot en met zondag */
+function clubWeekend(id){
+  const l = kalenders["c" + id]?.l; if (!l) return null;
+  const nu = vandaag(), toon = zichtbaar(), x = l.filter(m => toon(m) && !m.st || m.hg !== null).map(metEigen).sort(opMoment), klaar = m => m.d < nu || m.hg !== null && !m.live, week = (y, d) => y.filter(m => maandag(m.d) === maandag(d) && m.d >= plusDagen(maandag(d), 4));
+  const straks = x.filter(m => !klaar(m) && m.d >= plusDagen(maandag(m.d), 4)), voorbij = x.filter(m => klaar(m) && m.hg !== null && m.d >= plusDagen(maandag(m.d), 4));
+  return {straks:straks.length ? week(straks, straks[0].d) : [], voorbij:voorbij.length ? week(voorbij, voorbij.at(-1).d) : []};
+}
+const weekendNaam = d => { const v = plusDagen(maandag(d), 4), z = plusDagen(v, 2), k = s => datum(s, {day:"numeric", month:"short"}); return v.slice(0, 7) === z.slice(0, 7) ? `${dag(v).getDate()} - ${k(z)}` : `${k(v)} - ${k(z)}`; };
+function clubStrook(id){
+  const w = clubWeekend(id), links = clubLinks(id), thuis = w?.straks.filter(m => m.h.c === id) || [], b = {W:0, G:0, V:0}; w?.voorbij.forEach(m => { const u = uitslagVan(m, "c" + id); if (u) b[u]++; });
+  const waar = l => { const t = l.filter(m => m.h.c === id).length; return t === l.length ? "thuis" : !t ? "uit" : `${t} thuis en ${l.length - t} uit`; };
+  return (w?.straks.length ? `<p><span>${weekendNaam(w.straks[0].d)}</span><span>${aantal(w.straks.length, "match", "matchen")}, ${waar(w.straks)}${w.straks.length === 1 ? `<small class="stil" style="display:block">${datum(w.straks[0].d, {weekday:"long"})} om ${esc(w.straks[0].u)} tegen ${esc(w.straks[0].h.c === id ? w.straks[0].a.n : w.straks[0].h.n)}</small>` : ""}${thuis.length && w.straks.length > 1 ? `<small class="stil" style="display:block">Eerste thuismatch ${datum(thuis[0].d, {weekday:"long"})} om ${esc(thuis[0].u)}</small>` : ""}</span></p>` : "") +
+    (b.W + b.G + b.V ? `<p><span>${weekendNaam(w.voorbij[0].d)}</span><span><b>${b.W}</b> gewonnen, <b>${b.G}</b> gelijk, <b>${b.V}</b> verloren</span></p>` : "") +
+    `<div class="chips">${links.slice(0, 5).map(([n, u]) => `<a class="chip" target="_blank" rel="noopener noreferrer" href="${esc(u)}">${esc(n)}</a>`).join("")}<button class="chip" data-act="clubmeer" data-id="${esc(id)}">${links.length ? "Meer" : "Link toevoegen"}</button></div>`;
+}
+/* Kaart van elke favoriete club, bovenaan bij Favorieten */
+function clubKaarten(){
+  for (const c of favs.clubs) if (!clubInfo[c] && !infoGevraagd.has(c)) { infoGevraagd.add(c); laadInfo(c).then(() => { if (document.querySelector("#app .clubkaart")) teken(); }); }
+  return favs.clubs.length ? `<main style="padding-bottom:0">${favs.clubs.slice(0, 3).map(c => `<div class="kaart clubkaart"><button class="rijknop" data-act="club" data-id="${esc(c)}">${embleem(c)}<span><b>${esc(clubMet.get(c)?.naam || "Club")}</b><span class="stil">Alle ploegen en uitslagen</span></span>${ic("rechts")}</button>${clubStrook(c)}</div>`).join("")}</main>` : "";
+}
+function linksDeel(id){
+  const eigen = eigenLinks(id), vast = clubLinks(id).filter(x => !eigen.includes(x[1])), k = CLUBLINKS[id], a = ([n, u], weg) => `${weg ? `<div class="teamrij linkrij">` : ""}<a class="rijknop" target="_blank" rel="noopener noreferrer" href="${esc(u)}">${ic("tekst")}<span>${esc(n)}<small class="stil" style="display:block">${esc(new URL(u).hostname.replace(/^www\./, ""))}</small></span>${weg ? "" : ic("rechts")}</a>${weg ? `<button class="chip" data-act="linkweg" data-id="${esc(id)}" data-w="${esc(u)}" aria-label="Link naar ${esc(n)} weghalen">Weg</button></div>` : ""}`;
+  return `<h2>Links van de club</h2><div class="kaart">${vast.map(x => a(x)).join("")}${eigen.map(u => a([linkNaam(u), u], true)).join("")}
+    ${k?.mail ? `<a class="rijknop" href="mailto:${esc(k.mail)}">${ic("deel")}<span>Mail de club<small class="stil" style="display:block">${esc(k.mail)}</small></span>${ic("rechts")}</a>` : ""}${k?.tel ? `<a class="rijknop" href="tel:${esc(k.tel.replace(/\s/g, ""))}">${ic("ploeg")}<span>Bel de club<small class="stil" style="display:block">${esc(k.tel)}</small></span>${ic("rechts")}</a>` : ""}
+    <div class="linkveld"><input id="linkin" type="url" inputmode="url" autocapitalize="off" autocorrect="off" placeholder="Eigen webadres" aria-label="Eigen link voor deze club"><button class="chip" data-act="linkbij" data-id="${esc(id)}">Toevoegen</button></div></div>
+    <p class="stil bron">De links openen in je browser. Eigen links blijven op dit toestel en gaan mee in je reservekopie.</p>`;
+}
 async function laadInfo(id){
   if (clubInfo[id]) return;
   try {
@@ -1360,8 +1396,8 @@ async function laadInfo(id){
 }
 function infoDeel(id){
   const i = clubInfo[id];
-  if (!i) return `<p class="leeg">${i === undefined ? "Even geduld, de gegevens komen binnen" : "De clubgegevens ophalen is niet gelukt"}</p>`;
-  return `<div class="kaart">${i.adres ? routeRij(i.adres, i.terrein) : ""}${i.web ? `<a class="rijknop" target="_blank" rel="noopener noreferrer" href="${esc(i.web)}">${ic("tekst")}<span>Website<small class="stil" style="display:block">${esc(new URL(i.web).hostname)}</small></span>${ic("rechts")}</a>` : ""}${i.stam ? `<div class="info">${ic("beker")}<span>Stamnummer</span><b>${esc(i.stam)}</b></div>` : ""}</div>
+  if (!i) return `<p class="leeg">${i === undefined ? "Even geduld, de gegevens komen binnen" : "De clubgegevens ophalen is niet gelukt"}</p>${linksDeel(id)}`;
+  return `${linksDeel(id)}<h2>Terrein en stamnummer</h2><div class="kaart">${i.adres ? routeRij(i.adres, i.terrein) : ""}${i.stam ? `<div class="info">${ic("beker")}<span>Stamnummer</span><b>${esc(i.stam)}</b></div>` : ""}</div>
     ${i.kits.length ? `<h2>Clubkleuren</h2><div class="kaart">${i.kits.map(k => `<div class="info">${ic("ploeg")}<span>${k.naam}<small class="stil" style="display:block">${esc(k.delen.join(", "))}</small></span></div>`).join("")}</div>` : ""}`;
 }
 /* ---------- Favorieten: sterretje bij een ploeg of bij één wedstrijd ---------- */
@@ -1480,7 +1516,7 @@ function favorieten(){
   const leeg = geen
     ? `<main><div class="kaart" style="padding:26px 18px;text-align:center"><p style="margin-bottom:16px">Zet een sterretje bij je favoriete reeksen, clubs en teams. Al hun wedstrijden en uitslagen komen dan hier samen.</p><button class="groot" data-act="favplus">Club of team toevoegen</button></div></main>`
     : `<p class="leeg">${bezig ? "Even geduld, de kalender komt binnen" : f === "nu" ? "Geen match bezig" : "Geen wedstrijden om te tonen"}</p>`;
-  return kop + gevondenKaart() + (favs.eigen.length ? `<main style="padding-bottom:0">${eigenBlok()}</main>` : "") + leeftijdRij() + `<div class="filters" role="group" aria-label="Welke wedstrijden">${[["tijdlijn","Tijdlijn"],["nu",`Nu bezig (${l.filter(isNu).length})`],["uitslagen","Uitslagen"],["programma","Programma"]].map(([w, t]) => `<button class="chip" data-act="fav" data-w="${w}" aria-pressed="${f === w}">${t}</button>`).join("")}</div>${toon.length ? `<p class="sorteerrij">${sorteerKnop()}</p>` : ""}${perDag(toon, volgende) || leeg}${geenScore(toon)}${geen ? "" : bijgewerkt()}`;
+  return kop + gevondenKaart() + clubKaarten() + (favs.eigen.length ? `<main style="padding-bottom:0">${eigenBlok()}</main>` : "") + leeftijdRij() + `<div class="filters" role="group" aria-label="Welke wedstrijden">${[["tijdlijn","Tijdlijn"],["nu",`Nu bezig (${l.filter(isNu).length})`],["uitslagen","Uitslagen"],["programma","Programma"]].map(([w, t]) => `<button class="chip" data-act="fav" data-w="${w}" aria-pressed="${f === w}">${t}</button>`).join("")}</div>${toon.length ? `<p class="sorteerrij">${sorteerKnop()}</p>` : ""}${perDag(toon, volgende) || leeg}${geenScore(toon)}${geen ? "" : bijgewerkt()}`;
 }
 const clubTeams = {};                         // ploegen per club, enkel zolang de app openstaat
 async function laadClub(id){
@@ -2347,11 +2383,11 @@ function standVan(r, fav){
 /* ---------- Widget en meldingen ----------
    Een webapp mag op de iPhone zelf geen widget tonen, en meldingen vragen normaal een server. De gratis app Scriptable kan het wel, met het script in widget.js.
    De favorieten gaan via een link van app naar app: ze blijven op het toestel. */
-const MELD = [["avond","De avond ervoor"],["kort","2 uur ervoor"],["uitslag","Uitslagen"],["wijzig","Verplaatst of afgelast"]];
-const meldKeuze = () => ({avond:true, kort:true, uitslag:true, wijzig:true, wie:favs.teams.length || favs.los.length || events.some(e => !e.off) ? "ploegen" : "alles", ...inst.meld});
+const MELD = [["avond","De avond ervoor"],["kort","2 uur ervoor"],["uitslag","Uitslagen"],["wijzig","Verplaatst of afgelast"],["club","Weekend van mijn club"]];
+const meldKeuze = () => ({avond:true, kort:true, uitslag:true, wijzig:true, club:true, wie:favs.teams.length || favs.los.length || events.some(e => !e.off) ? "ploegen" : "alles", ...inst.meld});
 function widgetGegevens(){
   const st = getComputedStyle(document.documentElement), hex = n => { const v = st.getPropertyValue(n).trim(); return /^#[0-9a-f]{3}$/i.test(v) ? "#" + [...v.slice(1)].map(x => x + x).join("") : v; };
-  return {v:1, clubs:favs.clubs, teams:favs.teams.map(t => t.id), reeksen:favs.reeksen.map(x => x.id).filter(x => !isOefen(x)), los:favs.los, uit:favs.uit, leeftijd:inst.leeftijd?.length ? gekozenLeeftijden(leeftijden()) : [],
+  return {v:2, clubs:favs.clubs, clubinfo:favs.clubs.slice(0, 3).map(c => ({id:c, n:clubMet.get(c)?.naam || "Club", web:clubWeb(c) || eigenLinks(c)[0] || ""})), teams:favs.teams.map(t => t.id), reeksen:favs.reeksen.map(x => x.id).filter(x => !isOefen(x)), los:favs.los, uit:favs.uit, leeftijd:inst.leeftijd?.length ? gekozenLeeftijden(leeftijden()) : [],
     events:events.filter(e => !e.off && e.datum >= vandaag() && !e.status).sort(opTijd).slice(0, 25).map(e => ({id:e.id, d:e.datum, u:e.uur || "", s:e.samen || "", t:titel(e), p:e.plaats || ""})), kleur:{vlak:hex("--van"), tekst:hex("--op")}, meld:meldKeuze()};
 }
 const doorLink = () => "scriptable:///run/Voetbalboekje?gegevens=" + encodeURIComponent(JSON.stringify(widgetGegevens()));
@@ -2360,9 +2396,10 @@ function toonWidget(){
   const m = meldKeuze(), d = $("#widgetdlg"), y = d.scrollTop, knop = (w, x, aan) => `<button class="chip" data-act="meldkeuze" data-w="${w}" aria-pressed="${aan}">${x}</button>`;
   d.innerHTML = `<div class="inhoud">${lichteKop("Widget en meldingen", "", `<button class="rond" data-act="sluit" aria-label="Sluiten">${ic("links")}</button>`)}
     <p class="stil wuitleg">Zet je volgende wedstrijd op je beginscherm en krijg een melding voor de match. Apple laat dat niet toe in een webapp. Daarom werkt het via de gratis app Scriptable. Je stelt het één keer in.</p>
-    <h2>Welke meldingen?</h2><div class="kaart wkeuze"><div class="chips">${MELD.map(([w, x]) => knop(w, x, m[w])).join("")}</div>
+    <h2>Welke meldingen?</h2><div class="kaart wkeuze"><div class="chips">${MELD.filter(x => x[0] !== "club" || favs.clubs.length).map(([w, x]) => knop(w, x, m[w])).join("")}</div>
       <p class="stil">Voor welke wedstrijden?</p><div class="chips">${knop("ploegen", "Mijn ploegen", m.wie === "ploegen")}${knop("alles", "Al mijn favorieten", m.wie === "alles")}</div>
-      <p class="stil">${m.wie === "alles" ? "Ook elke wedstrijd van je favoriete clubs en reeksen. Dat kunnen er veel zijn." : "Ploegen en wedstrijden met een ster, en wat je zelf toevoegde. Clubs en reeksen niet."}</p></div>
+      <p class="stil">${m.wie === "alles" ? "Ook elke wedstrijd van je favoriete clubs en reeksen. Dat kunnen er veel zijn." : "Ploegen en wedstrijden met een ster, en wat je zelf toevoegde. Clubs en reeksen niet."}</p>${favs.clubs.length ? `<p class="stil"><b>Weekend van mijn club:</b> vrijdag om 17 uur hoeveel matchen er zijn en wanneer de eerste thuismatch begint, en na zondagavond hoeveel er gewonnen zijn.</p>` : ""}</div>
+    <h2>Gebruik je de widget al?</h2><div class="kaart wkeuze"><p class="stil">Het script is vernieuwd met info over je club. Kopieer het opnieuw, open Voetbalboekje in Scriptable, vervang alle oude tekst en stuur daarna je favorieten door.</p><div class="chips"><button class="chip" data-act="widgetkopie">Script kopiëren</button><a class="chip" data-door href="${esc(doorLink())}">Favorieten doorsturen</a></div></div>
     <h2>Eén keer instellen</h2><div class="kaart"><ol class="stappen wstap">
       <li>Installeer de gratis app Scriptable.<a class="chip" href="https://apps.apple.com/be/app/scriptable/id1405459188" target="_blank" rel="noopener">Naar de App Store</a></li>
       <li>Kopieer het script.<button class="chip" data-act="widgetkopie">Script kopiëren</button></li>
@@ -2370,7 +2407,7 @@ function toonWidget(){
       <li>Tik bovenaan op de naam, noem het script precies <b>Voetbalboekje</b> en tik op Done of Gereed.</li>
       <li>Kom terug naar hier en stuur je favorieten door. Vraagt je iPhone of meldingen mogen? Kies Sta toe.<a class="chip" data-door href="${esc(doorLink())}">Favorieten doorsturen</a></li>
       <li>Houd je vinger op een lege plek van je beginscherm. Tik op Wijzig, dan op Voeg widget toe, en zoek Scriptable.</li>
-      <li>Tik op de nieuwe widget terwijl alles nog beweegt, en kies bij Script <b>Voetbalboekje</b>.</li></ol></div>
+      <li>Tik op de nieuwe widget terwijl alles nog beweegt, en kies bij Script <b>Voetbalboekje</b>.</li>${favs.clubs.length ? `<li>Liever een widget over je club? Typ bij Parameter het woord <b>club</b>.</li>` : ""}</ol></div>
     <h2>Later iets gewijzigd?</h2><div class="kaart wkeuze"><p class="stil">Andere favorieten, andere meldingen of een zelf toegevoegde wedstrijd? Stuur ze dan opnieuw door. De kalender en de uitslagen haalt de widget zelf op.</p><div class="chips"><a class="chip" data-door href="${esc(doorLink())}">Favorieten doorsturen</a></div></div>
     <p class="stil bron">Herinneringen komen op tijd, ook zonder internet. Uitslagen en wijzigingen kunnen later komen: je iPhone beslist zelf wanneer een widget ververst. Alles blijft op je toestel.</p></div>`;
   if (!d.open) d.showModal(); d.scrollTop = y;
@@ -3163,7 +3200,7 @@ function leesKopie(tekst){
   });
   const fotos = b.fotos.filter(f => s(f.id) && s(f.eventId) && /^data:image\/jpeg;base64,/.test(f.data)).map(({id,eventId,data}) => ({id,eventId,data}));
   const getip = Object.fromEntries(Object.entries(b.tips && typeof b.tips === "object" && !Array.isArray(b.tips) ? b.tips : {}).filter(([id, x]) => isNr(id) && ["h","g","a"].includes(x?.k) && /^\d{4}-\d\d-\d\d$/.test(x.d)).map(([id, x]) => [id, {k:x.k, d:x.d, u:uur(x.u), h:s(x.h), a:s(x.a), s:Array.isArray(x.s) && x.s.length === 2 && x.s.every(v => n(v) !== null) ? x.s : null}]));
-  return {ev, fotos, tips:getip, inst:{...(b.inst && "naam" in b.inst && {naam:"", team:isNr(b.inst.team) ? b.inst.team : "", teamNaam:s(b.inst.teamNaam), cat:s(b.inst.cat)}), ploeg:s(b.inst?.ploeg), club:club(b.inst?.club), kleur:/^(#[0-9a-f]{6}|\d{1,12}|standaard)$/.test(b.inst?.kleur) ? b.inst.kleur : "", wissel:b.inst?.wissel === true, thema:["licht","donker","auto"].includes(b.inst?.thema) ? b.inst.thema : "", sorteer:b.inst?.sorteer === "uur" ? "uur" : "", stand:isReeks(b.inst?.stand) ? b.inst.stand : "", standFav:s(b.inst?.standFav), mijn:s(b.inst?.mijn), leeftijd:lijst(b.inst?.leeftijd).filter(x => /^(U\d{1,2}|Volwassenen)$/.test(x))},
+  return {ev, fotos, tips:getip, inst:{...(b.inst && "naam" in b.inst && {naam:"", team:isNr(b.inst.team) ? b.inst.team : "", teamNaam:s(b.inst.teamNaam), cat:s(b.inst.cat)}), ploeg:s(b.inst?.ploeg), club:club(b.inst?.club), kleur:/^(#[0-9a-f]{6}|\d{1,12}|standaard)$/.test(b.inst?.kleur) ? b.inst.kleur : "", wissel:b.inst?.wissel === true, thema:["licht","donker","auto"].includes(b.inst?.thema) ? b.inst.thema : "", sorteer:b.inst?.sorteer === "uur" ? "uur" : "", stand:isReeks(b.inst?.stand) ? b.inst.stand : "", standFav:s(b.inst?.standFav), mijn:s(b.inst?.mijn), links:Object.fromEntries(Object.entries(b.inst?.links && typeof b.inst.links === "object" ? b.inst.links : {}).filter(([c]) => isNr(c)).slice(0, 20).map(([c, l]) => [c, [...new Set(lijst(l).map(schoonLink).filter(Boolean))].slice(0, 6)])), leeftijd:lijst(b.inst?.leeftijd).filter(x => /^(U\d{1,2}|Volwassenen)$/.test(x))},
     favs:{reeksen:lijst(b.favs?.reeksen).filter(r => isReeks(r?.id)).slice(0, MAX_REEKSEN).map(r => ({id:r.id, naam:s(r.naam)})), clubs:[...new Set(lijst(b.favs?.clubs).filter(c => clubMet.has(c)))].slice(0, MAX_CLUBS), teams:lijst(b.favs?.teams).filter(t => isNr(t?.id)).slice(0, MAX_TEAMS).map(t => ({id:t.id, club:club(t.club), naam:s(t.naam)})), los:lijst(b.favs?.los).filter(l => isNr(l?.id) && isNr(l?.team)).map(({id, team}) => ({id, team})), uit:lijst(b.favs?.uit).filter(isNr), eigen:lijst(b.favs?.eigen).filter(x => clubMet.has(x?.club) && JEUGD.includes(x?.cat)).slice(0, MAX_EIGEN).map(x => ({id:`${x.club}-${x.cat}`, club:x.club, cat:x.cat, t:0}))}};
 }
 $("#backupkies").addEventListener("change", async ev => {
@@ -3227,6 +3264,16 @@ const acties = {
   },
   wed(b){ const e = events.find(x => x.off === b.dataset.id); return e ? open(e.id) : stap({wed:b.dataset.id}); },
   club(b){ return stap({club:b.dataset.id}, {clubdeel:"programma"}); },
+  async clubmeer(b){ await stap({club:b.dataset.id}, {clubdeel:"info"}); return laadInfo(b.dataset.id); },
+  async linkbij(b){
+    const id = b.dataset.id, u = schoonLink($("#linkin").value), l = eigenLinks(id); if (!u) return meld("Dat lijkt geen geldig webadres");
+    if (l.includes(u) || clubLinks(id).some(x => x[1] === u)) return meld("Die link staat er al"); if (l.length > 5) return meld("Je kunt 6 eigen links per club bewaren");
+    inst = {...inst, links:{...inst.links, [id]:[...l, u]}}; await metaPut("inst", inst); await teken(); meld("Link toegevoegd");
+  },
+  async linkweg(b){
+    const id = b.dataset.id, oud = inst.links; inst = {...inst, links:{...oud, [id]:eigenLinks(id).filter(u => u !== b.dataset.w)}}; await metaPut("inst", inst); await teken();
+    meld("Link weggehaald", async () => { inst = {...inst, links:oud}; await metaPut("inst", inst); });
+  },
   clubdeel(b){ scherm.clubdeel = b.dataset.w; scherm.week = ""; if (b.dataset.w === "info") laadInfo(scherm.club); return teken().then(naarTabbegin); },
   reeks(b){ return stap({reeks:b.dataset.id}, {reeksdeel:"stand", week:"", ronde:null, soort:""}); },
   async icoonlink(b){
@@ -3384,10 +3431,12 @@ const acties = {
   widget(){                                       // het script al klaarzetten: kopiëren mag op de iPhone enkel meteen na een tik
     if (!widgetScript) fetch("widget.js").then(async a => { if (a.ok) widgetScript = await a.text(); }).catch(console.warn);
     mengen(); toonWidget();
+    Promise.all(favs.clubs.slice(0, 3).map(laadInfo)).then(() => { if ($("#widgetdlg").open) toonWidget(); });      // de website van de club gaat mee
   },
-  async widgetkopie(){
-    if (!widgetScript) { acties.widget(); $("[data-act=widgetkopie]").textContent = "Nog even laden, tik opnieuw"; return; }
-    const k = $("[data-act=widgetkopie]");       // een berichtje onderaan zou achter dit venster verdwijnen
+  async widgetkopie(b){
+    const n = [...document.querySelectorAll("[data-act=widgetkopie]")].indexOf(b);
+    if (!widgetScript) { acties.widget(); document.querySelectorAll("[data-act=widgetkopie]")[n].textContent = "Nog even laden, tik opnieuw"; return; }
+    const k = b;       // een berichtje onderaan zou achter dit venster verdwijnen
     try { await navigator.clipboard.writeText(widgetScript); } catch (x) { console.warn(x); k.textContent = "Niet gelukt, tik opnieuw"; return; }
     k.textContent = "Gekopieerd";
   },
