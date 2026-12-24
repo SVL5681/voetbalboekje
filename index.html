@@ -645,6 +645,7 @@ function goalMinuten(l){
     ${voor.map((x, i) => { const y = tegen[i], w = v => v / top * 100; return `<div class="vglrij"><div><b class="${x > y ? "top" : ""}">${x}</b><span>${i * stap + 1}' tot ${(i + 1) * stap}'</span><b class="${y > x ? "top" : ""}">${y}</b></div><div class="vglbalk" aria-hidden="true"><i><u class="${x > y ? "top" : ""}" style="width:${w(x)}%"></u></i><i><u class="${y > x ? "top" : ""}" style="width:${w(y)}%"></u></i></div></div>`; }).join("")}</div>
     ${eerst ? `<div class="kaart">${eerst}</div>` : ""}<p class="stil bron">Uit ${goals.length} goals in ${matchen} ${matchen === 1 ? "match" : "matchen"} waar de klok liep.</p>`;
 }
+const eigenVormRij = g => `<span class="vorm" role="group" aria-label="Laatste matchen">${g.slice(-5).map(y => `<button data-act="open" data-id="${esc(y.e.id)}" aria-label="${esc(`${VORM[y.u]}, ${y.wij} - ${y.zij} tegen ${y.tegen || "onbekende ploeg"}`)}"><i class="v${y.u}">${y.u}</i></button>`).join("")}</span>`;
 let cijferNu = null;                               // wat er nu op Cijfers staat, om te delen
 function eigenCijfers(x, eigen = eigenEvents(x)){
   const nu = vandaag(), sz = seizoenVan(nu), l = eigen.filter(e => seizoenVan(e.datum) === sz && !e.status).sort(opTijd);
@@ -660,7 +661,7 @@ function eigenCijfers(x, eigen = eigenEvents(x)){
   const per = new Map(); for (const y of g) { const k = tegenSleutel(y.tegen); if (!k) continue; if (!per.has(k)) per.set(k, []); per.get(k).push(y); }
   const ooit = eigenMatchen(eigen.filter(e => !e.status).sort(opTijd));      // ook vorige seizoenen, voor de onderlinge duels
   const ploegen = [...per.values()].sort((a, z) => z.length - a.length || a[0].tegen.localeCompare(z[0].tegen, "nl"));
-  return `${nog}<h2>Cijfers dit seizoen</h2><div class="kaart"><div class="info">${ic("grafiek")}<span>${b.m < 5 ? "Vorm" : "Laatste vijf"}</span><span class="vorm" role="group" aria-label="Laatste matchen">${g.slice(-5).map(y => `<button data-act="open" data-id="${esc(y.e.id)}" aria-label="${esc(`${VORM[y.u]}, ${y.wij} - ${y.zij} tegen ${y.tegen || "onbekende ploeg"}`)}"><i class="v${y.u}">${y.u}</i></button>`).join("")}</span></div>
+  return `${nog}<h2>Cijfers dit seizoen</h2><div class="kaart"><div class="info">${ic("grafiek")}<span>${b.m < 5 ? "Vorm" : "Laatste vijf"}</span>${eigenVormRij(g)}</div>
     ${c("kalender", "Matchen gespeeld", b.m)}${c("beker", "Gewonnen, gelijk, verloren", wgv(b))}${c("bal", "Doelpunten voor en tegen", `${b.vo} - ${b.te}`)}${c("bal", "Gemiddeld per match", `${gem(b.vo)} - ${gem(b.te)}`)}${waar("h", "Thuis")}${waar("a", "Uit")}${waar("t", "Op tornooien")}${rij("deelcijfers","deel","Seizoen delen")}</div>
     ${goed.length ? `<h2>Opvallend</h2><div class="kaart">${opvallendRijen(goed.map(y => [true, y]))}</div>` : ""}
     ${goalMinuten(g)}
@@ -674,13 +675,23 @@ function eigenCijfers(x, eigen = eigenEvents(x)){
     }).join("")}</div>` : ""}
     <p class="stil bron">Berekend uit de scores die je zelf invulde, sinds 1 juli ${sz}. De score van je eigen ploeg staat altijd eerst.</p>`;
 }
+/* Overzicht van een zelf bijgehouden ploeg, zoals bij de ploegen van de bond: vorm, volgende match, laatste uitslagen en wat erna komt */
+function eigenOverzicht(x, l, straks, voorbij){
+  const nu = vandaag(), sz = seizoenVan(nu), g = eigenMatchen(l.filter(e => seizoenVan(e.datum) === sz && !e.status)), tel = u => g.filter(y => y.u === u).length, som = k => g.reduce((n, y) => n + y[k], 0);
+  const kaart = volgendeKaart(nu, l), eerst = /data-id="([^"]*)"/.exec(kaart)?.[1], heeft = e => e.games.some(gespeeld), gedaan = e => e.id !== eerst && e.datum === nu && !!e.uur && Date.now() - new Date(`${nu}T${e.uur}`) > 72e5;      // vandaag al gespeeld
+  const terug = [...straks.filter(gedaan).reverse(), ...voorbij], af = terug.filter(heeft), leeg = terug.filter(e => !heeft(e) && !e.status && seizoenVan(e.datum) === sz), daarna = straks.filter(e => e.id !== eerst && !gedaan(e));
+  const naar = (w, tekst) => `<button class="link meer" data-act="blad" data-w="${w}">${tekst}</button>`, lijst = (kop, rijen, w, meer) => rijen.length ? `<h2>${kop}</h2><div class="lijst">${rijen.slice(0, 3).map(e => regel(e, {metDatum:true})).join("")}</div>${rijen.length > 3 ? naar(w, meer) : ""}` : "";
+  return (g.length ? `<main style="padding-bottom:0"><div class="kaart"><div class="info">${ic("beker")}<span>Gewonnen, gelijk, verloren</span><b>${tel("W")}-${tel("G")}-${tel("V")}</b></div><div class="info">${ic("bal")}<span>Doelpunten voor en tegen</span><b>${som("wij")} - ${som("zij")}</b></div><div class="info">${ic("grafiek")}<span>${g.length === 1 ? "Laatste match" : `Laatste ${Math.min(5, g.length)}`}</span>${eigenVormRij(g)}</div></div></main>` : "") + kaart +
+    (kaart ? "" : `<p class="leeg">${l.length ? "Niets meer gepland" : "Nog niets gepland. Voeg hieronder de eerste wedstrijd of het eerste tornooi toe."}</p>`) +
+    lijst("Score nog invullen", leeg, "uitslagen", `Alle ${leeg.length} zonder score`) + lijst("Laatste uitslagen", af, "uitslagen", "Alle uitslagen") + lijst("Daarna", daarna, "programma", "Heel het programma");
+}
 function eigenScherm(x){
-  const l = eigenEvents(x).sort(opTijd), nu = vandaag(), klaar = e => e.datum < nu || e.type === "wedstrijd" && gespeeld(e.games[0]) && !isBezig(e.games[0]), straks = l.filter(e => !klaar(e)), voorbij = l.filter(klaar).reverse(), uit = scherm.blad === "uitslagen", cijf = scherm.blad === "cijfers";
+  const l = eigenEvents(x).sort(opTijd), nu = vandaag(), klaar = e => e.datum < nu || e.type === "wedstrijd" && gespeeld(e.games[0]) && !isBezig(e.games[0]), straks = l.filter(e => !klaar(e)), voorbij = l.filter(klaar).reverse(), uit = scherm.blad === "uitslagen", cijf = scherm.blad === "cijfers", prog = scherm.blad === "programma", over = !uit && !cijf && !prog;
   const g = voorbij.flatMap(e => e.games).filter(y => gespeeld(y) && !isBezig(y)), tel = f => g.filter(f).length, som = k => g.reduce((n, y) => n + y[k], 0), rijen = uit ? voorbij : straks;
   const moment = x.t ? new Intl.DateTimeFormat("nl-BE", {day:"numeric", month:"short", hour:"2-digit", minute:"2-digit"}).format(x.t) : "";
   return lichteKop(clubMet.get(x.club)?.naam || "Ploeg", x.cat, `<button class="rond" data-act="terug" aria-label="Terug">${ic("links")}</button>`, ster(true, "stereigen", x.id, eigenNaam(x))) +
-    `<main style="padding-bottom:0"><div class="keuze" role="group" aria-label="Wat tonen"><button data-act="blad" data-w="programma" aria-pressed="${!uit && !cijf}">Programma</button><button data-act="blad" data-w="uitslagen" aria-pressed="${uit}">Uitslagen</button><button data-act="blad" data-w="cijfers" aria-pressed="${cijf}">Cijfers</button></div>${cijf ? eigenCijfers(x) : ""}</main>
-    ${cijf ? "" : `<div class="lijst">${uit && g.length ? somTekst(tel(y => y.wij > y.zij), tel(y => y.wij === y.zij), tel(y => y.wij < y.zij), som("wij"), som("zij")) : ""}${rijen.map(e => regel(e, {metDatum:true})).join("") || `<p class="leeg">${uit ? "Nog niets gespeeld" : "Nog niets gepland"}</p>`}</div>`}
+    `<main style="padding-bottom:0"><div class="keuze veel" role="group" aria-label="Wat tonen"><button data-act="blad" data-w="overzicht" aria-pressed="${over}">Overzicht</button><button data-act="blad" data-w="programma" aria-pressed="${prog}">Programma</button><button data-act="blad" data-w="uitslagen" aria-pressed="${uit}">Uitslagen</button><button data-act="blad" data-w="cijfers" aria-pressed="${cijf}">Cijfers</button></div>${cijf ? eigenCijfers(x) : ""}</main>
+    ${over ? eigenOverzicht(x, l, straks, voorbij) : cijf ? "" : `<div class="lijst">${uit && g.length ? somTekst(tel(y => y.wij > y.zij), tel(y => y.wij === y.zij), tel(y => y.wij < y.zij), som("wij"), som("zij")) : ""}${rijen.map(e => regel(e, {metDatum:true})).join("") || `<p class="leeg">${uit ? "Nog niets gespeeld" : "Nog niets gepland"}</p>`}</div>`}
     <main style="padding-top:18px">${uit || cijf ? "" : agendaKnop(agendaLijst()?.l.length)}<div class="kaart"><button class="rijknop" data-act="nieuweigen" data-id="${esc(x.id)}">${ic("plus")}<span>Wedstrijd of tornooi toevoegen</span></button><button class="rijknop" data-act="kalenderbij" data-id="${esc(x.id)}">${ic("tekst")}<span>Hele kalender toevoegen</span></button><button class="rijknop" data-act="club" data-id="${esc(x.club)}">${embleem(x.club)}<span>Hele club bekijken</span>${ic("rechts")}</button></div>
     <p class="stil bron" style="padding-top:0">De bond toont nog geen ${esc(x.cat)} bij deze club. Als je de app opent, kijkt ze elke dag opnieuw. Zodra de ploeg er staat, komen de matchen vanzelf binnen.${moment ? ` Laatst gekeken ${moment}.` : ""} <button class="link" data-act="kijkeigen">Kijk nu</button></p></main>`;
 }
@@ -842,11 +853,11 @@ function torOverzicht(e){
     (k.length ? `<div class="info">${ic("beker")}<span>Gewonnen, gelijk, verloren<small class="stil" style="display:block">${k.length} van ${e.games.length} ${e.games.length === 1 ? "match" : "matchen"} gespeeld</small></span><b>${tel("W")}-${tel("G")}-${tel("V")}</b></div><div class="info">${ic("bal")}<span>Doelpunten voor en tegen</span><b>${som("wij")} - ${som("zij")}</b></div>` : "");
   return h ? `<h2>Overzicht</h2><div class="kaart">${h}</div>` : "";
 }
-function volgendeKaart(gekozen){
+function volgendeKaart(gekozen, evs = events){       // evs: enkel de afspraken van één ploeg, dan tellen de favorieten niet mee
   const toon = zichtbaar(), nu = vandaag(), vanaf = gekozen > nu ? gekozen : nu, voorbij = (d, u) => d === nu && u && Date.now() - new Date(`${d}T${u}`) > 72e5;
-  const loopt = vanaf === nu && events.find(e => e.datum === nu && !e.status && e.games.some(isBezig)), g = loopt && loopt.games.find(isBezig), stand = g && (loopt.type === "tornooi" || loopt.thuis ? [g.wij, g.zij] : [g.zij, g.wij]);
-  const e = loopt || events.filter(e => e.datum >= vanaf && !e.status && (e.type !== "wedstrijd" || !voorbij(e.datum, e.uur) && !(e.datum === nu && e.games.some(gespeeld))) && !(e.type === "tornooi" && e.datum === nu && e.games.length && e.games.every(gespeeld))).sort(opTijd)[0];
-  const m = !e && [...alleMatchen().values()].filter(m => m.d >= vanaf && !m.st && m.hg === null && toon(m) && !voorbij(m.d, m.u)).sort(opMoment)[0];
+  const loopt = vanaf === nu && evs.find(e => e.datum === nu && !e.status && e.games.some(isBezig)), g = loopt && loopt.games.find(isBezig), stand = g && (loopt.type === "tornooi" || loopt.thuis ? [g.wij, g.zij] : [g.zij, g.wij]);
+  const e = loopt || evs.filter(e => e.datum >= vanaf && !e.status && (e.type !== "wedstrijd" || !voorbij(e.datum, e.uur) && !(e.datum === nu && e.games.some(gespeeld))) && !(e.type === "tornooi" && e.datum === nu && e.games.length && e.games.every(gespeeld))).sort(opTijd)[0];
+  const m = !e && evs === events && [...alleMatchen().values()].filter(m => m.d >= vanaf && !m.st && m.hg === null && toon(m) && !voorbij(m.d, m.u)).sort(opMoment)[0];
   if (!e && !m) return "";
   const d = e ? e.datum : m.d, u = e ? e.uur || "" : m.u, tornooi = e && e.type !== "wedstrijd", st = tornooi && !loopt && d === nu && vanaf === nu && torNu(e).straks;
   const ik = mijnPloeg(e), zij = e && {c:e.club, n:e.titel}, [h, a] = m ? [m.h, m.a] : e.thuis ? [ik, zij] : [zij, ik];
