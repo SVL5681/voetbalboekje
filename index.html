@@ -276,6 +276,7 @@ button.reeks .ic{width:16px;height:16px}
 .inzet table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:.9rem;font-variant-numeric:tabular-nums;margin-top:6px}.inzet th,.inzet td{padding:9px 0 9px 6px;text-align:center;vertical-align:top}.inzet thead th{font-size:.78rem;font-weight:600;color:var(--zacht);padding-top:6px}
 .inzet tbody tr{border-top:1px solid var(--rand)}.inzet tbody th{text-align:left;font-weight:500;padding-left:0;line-height:22px}.inzet thead td{width:62px}.inzet thead th span{display:block;line-height:1.2;margin-top:4px;color:var(--inkt)}.inzet .embleem{width:26px;height:26px;margin:0 auto}.inzet td{font-weight:600;line-height:22px}
 .inzet small.op,.inzet small.neer{display:block;font-size:.68rem;line-height:1.2;margin-top:2px;font-weight:700}
+.stand td.slot{position:relative}.ster1{position:absolute;right:-7px;top:50%;margin-top:-.9em}.straf{margin-bottom:0}
 .zlijst{list-style:none;margin:0 0 4px;padding:6px 0}.zlijst li{display:flex;gap:10px;align-items:baseline;padding:5px 0;font-size:.9rem}.zlijst .zn{flex:none}.zlijst small{display:block;color:var(--zacht)}
 .kaart.zuitleg{margin-top:10px}.zuitleg p{font-size:.84rem;padding:0 0 10px;margin:0}
 .stand td{padding:0 0 0 7px;text-align:right;white-space:nowrap}
@@ -918,13 +919,15 @@ function eigenPlaatsen(r){
 }
 /* Voorlopige stand: uitslagen die de bond nog niet in de stand verwerkte, en matchen die bezig zijn, tellen al mee.
    Voor elke ploeg moeten onze oudere uitslagen exact de officiële cijfers geven. Klopt er iets niet, dan blijft de officiële stand staan. */
+const strafVan = x => [x.pt, x.w, x.g].some(v => v === null || v === undefined) ? 0 : x.pt - 3 * x.w - x.g;      // punten die de bond aftrok (min) of toekende (plus)
+const strafTekst = rijen => { const l = rijen.filter(strafVan); return l.length ? `<p class="stil uitleg straf"><b>* Punten aangepast door de bond.</b> ${l.map(x => { const n = Math.abs(strafVan(x)); return `${esc(x.n)}: ${n} ${n === 1 ? "punt" : "punten"} ${strafVan(x) < 0 ? "afgetrokken" : "erbij"}`; }).join(". ")}.</p>` : ""; };
 function metVoorlopig(r){
   const alg = r.stand && r.standen.find(s => s.soort === "generalRanking"); if (r.voorlopig || !alg || !alg.rijen.length) return r;      // geen stand, zoals bij de jongste ploegen, de beker en vriendschappelijk
   const extra = new Map(), per = new Map();
   for (const x of alg.rijen) {
     if ([x.op, x.pt, x.m, x.w, x.g, x.v, x.vo, x.te].some(v => v === null)) return r;
     const l = r.l.filter(m => m.hg !== null && (m.h.id === x.id || m.a.id === x.id)).sort(opMoment), af = l.filter(m => !m.live), nieuw = [...af.slice(x.m), ...l.filter(m => m.live)];
-    const b = balans(af.slice(0, x.m), x.id); if (["m","w","g","v","vo","te","pt"].some(k => b[k] !== x[k])) return r;
+    const b = balans(af.slice(0, x.m), x.id); if (["m","w","g","v","vo","te"].some(k => b[k] !== x[k])) return r;      // niet op punten: een puntenaftrek blijft gewoon meetellen
     if (nieuw.length) per.set(x.id, nieuw); nieuw.forEach(m => extra.set(m.id, m));
   }
   if (!extra.size || [...extra.values()].some(m => [m.h.id, m.a.id].some(id => !per.get(id)?.includes(m)))) return r;
@@ -990,7 +993,7 @@ const verloopBij = new WeakMap();
 function verloop(r){
   if (!r?.stand) return null; if (verloopBij.has(r)) return verloopBij.get(r);
   const alg = r.standen.find(s => s.soort === "generalRanking"), g = alg ? r.l.filter(m => m.hg !== null && !m.live).sort(opMoment) : []; let uit = null;
-  const klopt = r.voorlopig || alg?.rijen.every(x => { const b = balans(g, x.id); return ["m","w","g","v","vo","te","pt"].every(k => b[k] === x[k]); });
+  const klopt = r.voorlopig || alg?.rijen.every(x => { const b = balans(g, x.id); return ["m","w","g","v","vo","te"].every(k => b[k] === x[k]); });
   const weken = [...new Set(g.map(m => maandag(m.d)))];
   if (klopt && weken.length > 1) {
     const per = new Map(alg.rijen.map(x => [x.id, []])), som = alg.rijen.map(x => ({id:x.id, n:x.n, pt:0, w:0, ds:0, vo:0}));
@@ -1119,7 +1122,7 @@ function tabel(koppen, rijen, cat, bew, zn){
   tabelNu = {koppen:koppen.map(k => k[0]), rijen};
   const w = scherm.wed && alleMatchen().get(scherm.wed), duo = w ? [w.h.id, w.a.id] : [];
   return `<div class="kaart stand"><table><thead><tr><th scope="col"><span class="weg">Plaats</span></th><th scope="col" class="ploeg">Ploeg</th>${koppen.map(([k, uit]) => `<th scope="col"><abbr title="${uit}">${k}</abbr></th>`).join("")}</tr></thead><tbody>
-    ${rijen.map(([x, cijfers], i) => `<tr${x.id === scherm.ploeg?.id || duo.includes(x.id) || isFavTeam(x.id) || isFavClub(x.c) ? ` class="eigen"` : ""}><td>${(v => v ? `<i class="zn z-${v[0]}" title="${esc(v[1])}">${x.p ?? i + 1}<span class="weg">, ${esc(v[1])}</span></i>` : x.p ?? i + 1)(zn?.per.get(x.id))}${bew ? pijl(bew.per.get(x.id)) : ""}</td><th scope="row"><button data-act="ploegvan" data-id="${esc(x.id)}" data-club="${esc(x.c)}" data-naam="${esc(cat)}">${embleem(x.c)}<span>${esc(x.n)}</span></button></th>${cijfers.map((c, j) => `<td${j === cijfers.length - 1 ? ` class="slot"` : ""}>${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+    ${rijen.map(([x, cijfers], i) => `<tr${x.id === scherm.ploeg?.id || duo.includes(x.id) || isFavTeam(x.id) || isFavClub(x.c) ? ` class="eigen"` : ""}><td>${(v => v ? `<i class="zn z-${v[0]}" title="${esc(v[1])}">${x.p ?? i + 1}<span class="weg">, ${esc(v[1])}</span></i>` : x.p ?? i + 1)(zn?.per.get(x.id))}${bew ? pijl(bew.per.get(x.id)) : ""}</td><th scope="row"><button data-act="ploegvan" data-id="${esc(x.id)}" data-club="${esc(x.c)}" data-naam="${esc(cat)}">${embleem(x.c)}<span>${esc(x.n)}</span></button></th>${cijfers.map((c, j) => `<td${j === cijfers.length - 1 ? ` class="slot"` : ""}>${c}${zn !== undefined && j === cijfers.length - 1 && strafVan(x) ? `<span aria-hidden="true" class="ster1">*</span>` : ""}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
 }
 function standDeel(r){
   const alg = r.standen.find(s => s.soort === "generalRanking") || r.standen[0], keuzes = [];
@@ -1167,7 +1170,7 @@ function standDeel(r){
   else {
     const eigen = k === "officieel" || PERIODE[k], bew = eigen ? null : beweging(r), dm = s => datum(s, {day:"numeric", month:"long"});
     const bron = eigen ? r.standen.find(s => s.soort === k) : alg, zn = PERIODE[k] ? null : zones(r, bron.rijen);
-    t = tabel(STAND, bron.rijen.map(rijStand), r.cat, bew, zn) + zoneUitleg(zn);
+    t = tabel(STAND, bron.rijen.map(rijStand), r.cat, bew, PERIODE[k] ? undefined : zn) + (PERIODE[k] ? "" : strafTekst(bron.rijen)) + zoneUitleg(zn);
     uitleg += gelijk(eigen ? r.standen.find(s => s.soort === k) : alg);
     if (bew && [...bew.per.values()].some(Boolean)) uitleg += ` De pijltjes tonen hoeveel plaatsen een ploeg steeg of daalde door de matchen van ${bew.van === bew.tot ? dm(bew.van) : `${dm(bew.van)} tot ${dm(bew.tot)}`}, berekend door de app.`;
   }
@@ -2252,7 +2255,7 @@ function standVan(r, fav){
     if (!x?.m && !vorm.length && !volg) return "";
     return `<div class="kaart mijn"><div class="mijnkop">${embleem(t.c)}<b>${esc(t.n)}</b>${x?.p && x.m ? `<strong>${bew ? pijl(bew.per.get(t.id)) : ""}${x.p}e<small> van ${alg.rijen.length}</small></strong>` : ""}</div>
       ${verschil ? `<p class="stil">${esc(verschil[0].toUpperCase() + verschil.slice(1))}</p>` : ""}
-      ${x?.m ? (q => q ? `<p class="stil">${esc(q)}</p>` : "")(zoneAfstand(zones(r, alg.rijen), alg.rijen, t.id)) : ""}
+      ${x?.m && strafVan(x) ? `<p class="stil">${esc((n => `${Math.abs(n)} ${Math.abs(n) === 1 ? "punt" : "punten"} ${n < 0 ? "afgetrokken" : "toegekend"} door de bond`)(strafVan(x)))}</p>` : ""}${x?.m ? (q => q ? `<p class="stil">${esc(q)}</p>` : "")(zoneAfstand(zones(r, alg.rijen), alg.rijen, t.id)) : ""}
       ${vorm.length ? `<div class="mijnvorm"><span class="stil">Laatste ${vorm.length === 1 ? "match" : vorm.length}</span>${vorm.map(m => `<button data-act="wed" data-id="${esc(m.id)}" aria-label="${esc(`${VORM[uitslag(m)]}, ${m.h.n} ${m.hg} - ${m.ag} ${m.a.n}`)}"><i class="v${uitslag(m)}">${uitslag(m)}</i></button>`).join("")}</div>` : ""}
       ${volg ? `<button class="rijknop" data-act="wed" data-id="${esc(volg.id)}">${embleem((volg.h.id === t.id ? volg.a : volg.h).c)}<span><small class="stil">Volgende, ${volg.h.id === t.id ? "thuis" : "uit"}</small>${esc((volg.h.id === t.id ? volg.a : volg.h).n)}</span><b>${datum(volg.d, {weekday:"short", day:"numeric", month:"short"})}<small class="stil">${esc(volg.u)}</small></b></button>` : ""}</div>`;
   }).join("")}</main>`;
