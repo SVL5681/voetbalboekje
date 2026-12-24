@@ -549,9 +549,28 @@ function eigenRij(x){
 }
 const eigenBlok = () => favs.eigen.length ? `<h2>Zelf bijgehouden</h2><div class="kaart">${favs.eigen.map(eigenRij).join("")}</div>` : "";
 /* Cijfers van een zelf bijgehouden ploeg, enkel uit de scores die je zelf invulde. Een seizoen begint op 1 juli. */
+/* Alle gespeelde matchen uit je eigen afspraken, die van een tornooi elk apart en op uur */
+const eigenMatchen = l => l.flatMap(e => (e.type === "tornooi" ? opUur(e.games) : e.games).filter(gespeeld).map(y => ({e, wij:y.wij, zij:y.zij, u:y.wij > y.zij ? "W" : y.wij < y.zij ? "V" : "G", waar:e.type === "tornooi" ? "t" : e.thuis ? "h" : "a", tegen:e.type === "tornooi" ? y.tegen || "" : e.titel, club:(e.type === "tornooi" ? y.club : e.club) || ""})));
+/* "FC Essen" en "FC Essen U6" zijn dezelfde tegenstander: je ploeg speelt altijd tegen haar eigen leeftijd */
+const tegenSleutel = s => vlak(String(s || "").replace(/\bu\s?\d{1,2}\b/gi, " ")) || vlak(String(s || ""));
+/* Vorige tegenstanders als suggestie bij het typen, de recentste eerst */
+function tegenLijst(){
+  const uit = new Map();
+  for (const e of events.filter(e => e.type && !e.off).sort(opTijd).reverse()) for (const y of e.type === "tornooi" ? e.games : [{tegen:e.titel, club:e.club}]) { const k = tegenSleutel(y.tegen); if (!k) continue; if (!uit.has(k)) uit.set(k, {n:y.tegen, c:y.club || ""}); else if (!uit.get(k).c) uit.get(k).c = y.club || ""; }
+  return uit;
+}
+const tegenKeuzes = () => `<datalist id="tegenkeuzes">${[...tegenLijst().values()].slice(0, 60).map(x => `<option value="${esc(x.n)}"></option>`).join("")}</datalist>`;
+/* Onderlinge matchen bij een zelf ingevoerde wedstrijd of een tornooi: alle andere keren tegen dezelfde ploeg, ook in vorige seizoenen */
+function eigenDuels(e){
+  if (e.off || !e.type) return "";
+  const ploeg = vlak(mijnPloeg(e).n), alle = eigenMatchen(events.filter(y => y.type && !y.off && y.id !== e.id && !y.status && vlak(mijnPloeg(y).n) === ploeg).sort(opTijd)).reverse();
+  const tegen = new Map((e.type === "tornooi" ? opUur(e.games).map(y => y.tegen) : [e.titel]).filter(Boolean).map(n => [tegenSleutel(n), n]));
+  const deel = [...tegen].map(([k, n]) => [n, alle.filter(y => tegenSleutel(y.tegen) === k)]).filter(x => x[1].length), tel = (l, u) => l.filter(y => y.u === u).length;
+  return deel.length ? `<h2>Onderlinge matchen</h2>${deel.map(([n, l]) => `<div class="kaart"><div class="info">${ic("grafiek")}<span>Tegen ${esc(n)}<small class="stil" style="display:block">${[[tel(l, "W"), "gewonnen"], [tel(l, "G"), "gelijk"], [tel(l, "V"), "verloren"]].filter(x => x[0]).map(x => x.join(" ")).join(", ")}</small></span></div>${l.slice(0, 5).map(y => `<button class="kortrij" data-act="open" data-id="${esc(y.e.id)}"><span class="stil">${datum(y.e.datum, {day:"numeric", month:"short"})}<small>${y.e.datum.slice(0, 4)}</small></span><span>${y.waar === "t" ? esc(y.e.titel) : y.waar === "h" ? "Thuis" : "Uit"}</span><b>${y.wij} - ${y.zij}</b><i class="v${y.u}" role="img" aria-label="${VORM[y.u]}">${y.u}</i></button>`).join("")}${l.length > 5 ? `<p class="stil" style="padding:10px 0;font-size:.88rem">En nog ${l.length - 5} oudere</p>` : ""}</div>`).join("")}<p class="stil bron" style="padding-top:0">Uit je eigen ingevulde scores. De score van je eigen ploeg staat eerst.</p>` : "";
+}
 function eigenCijfers(x){
   const nu = vandaag(), sz = seizoenVan(nu), l = eigenEvents(x).filter(e => seizoenVan(e.datum) === sz && !e.status).sort(opTijd);
-  const g = l.flatMap(e => (e.type === "tornooi" ? opUur(e.games) : e.games).filter(gespeeld).map(y => ({e, wij:y.wij, zij:y.zij, u:y.wij > y.zij ? "W" : y.wij < y.zij ? "V" : "G", waar:e.type === "tornooi" ? "t" : e.thuis ? "h" : "a", tegen:e.type === "tornooi" ? y.tegen || "" : e.titel, club:(e.type === "tornooi" ? y.club : e.club) || ""})));
+  const g = eigenMatchen(l);
   const open = l.filter(e => e.datum < nu && (e.type === "wedstrijd" ? !gespeeld(e.games[0]) : !e.games.some(gespeeld))).reverse();
   const tel = z => ({m:z.length, w:z.filter(y => y.u === "W").length, g:z.filter(y => y.u === "G").length, v:z.filter(y => y.u === "V").length, vo:z.reduce((n, y) => n + y.wij, 0), te:z.reduce((n, y) => n + y.zij, 0)}), wgv = b => `${b.w}-${b.g}-${b.v}`;
   const nog = open.length ? `<h2>Score nog invullen</h2><div class="kaart">${open.slice(0, 5).map(e => regel(e, {metDatum:true})).join("")}</div>${open.length > 5 ? `<p class="stil bron">En nog ${open.length - 5}, bij Uitslagen</p>` : ""}` : "";
@@ -560,7 +579,7 @@ function eigenCijfers(x){
   let rij = 0, zonder = 0; for (const y of [...g].reverse()) { if (y.u !== "W") break; rij++; } for (const y of [...g].reverse()) { if (y.u === "V") break; zonder++; }
   const top = g.filter(y => y.u === "W").sort((a, z) => (z.wij - z.zij) - (a.wij - a.zij) || z.wij - a.wij)[0], nul = g.filter(y => !y.zij).length;
   const goed = [rij > 1 && `${rij} matchen na elkaar gewonnen`, zonder > 2 && zonder > rij && `Al ${zonder} matchen niet verloren`, top && `Mooiste zege: ${top.wij} - ${top.zij} tegen ${esc(top.tegen || "onbekende ploeg")}`, nul && `${nul === 1 ? "Eén match" : `${nul} matchen`} zonder tegendoelpunt`].filter(Boolean);
-  const per = new Map(); for (const y of g) { const k = vlak(y.tegen); if (!k) continue; if (!per.has(k)) per.set(k, []); per.get(k).push(y); }
+  const per = new Map(); for (const y of g) { const k = tegenSleutel(y.tegen); if (!k) continue; if (!per.has(k)) per.set(k, []); per.get(k).push(y); }
   const ploegen = [...per.values()].sort((a, z) => z.length - a.length || a[0].tegen.localeCompare(z[0].tegen, "nl"));
   return `${nog}<h2>Cijfers dit seizoen</h2><div class="kaart"><div class="info">${ic("grafiek")}<span>${b.m < 5 ? "Vorm" : "Laatste vijf"}</span><span class="vorm" role="group" aria-label="Laatste matchen">${g.slice(-5).map(y => `<button data-act="open" data-id="${esc(y.e.id)}" aria-label="${esc(`${VORM[y.u]}, ${y.wij} - ${y.zij} tegen ${y.tegen || "onbekende ploeg"}`)}"><i class="v${y.u}">${y.u}</i></button>`).join("")}</span></div>
     ${c("kalender", "Matchen gespeeld", b.m)}${c("beker", "Gewonnen, gelijk, verloren", wgv(b))}${c("bal", "Doelpunten voor en tegen", `${b.vo} - ${b.te}`)}${c("bal", "Gemiddeld per match", `${gem(b.vo)} - ${gem(b.te)}`)}${waar("h", "Thuis")}${waar("a", "Uit")}${waar("t", "Op tornooien")}</div>
@@ -1875,6 +1894,7 @@ async function detail(e){
     ${opUur(e.games).map(g => wedstrijdBlok(e, g)).join("")}
     ${e.off ? `<p class="stil bron" style="padding-top:0">${e.games[0].off ? "Officiële uitslag." : e.toon ? "De officiële uitslag verschijnt hier zodra de bond ze publiceert." : "De bond publiceert voor deze reeks bewust geen scores. Wat je hier invult, zie alleen jij."}</p>` : ""}
     ${e.type === "tornooi" ? `<div class="kaart">${rij("match","plus","Match toevoegen")}</div>` : ""}
+    ${eigenDuels(e)}
     <h2>Foto's</h2><div class="kaart">
     ${fotos.length ? `<div class="fotos">${fotos.map((f,i) => `<button data-act="foto" data-id="${esc(f.id)}" aria-label="Foto ${i+1} openen"><img src="${esc(f.data)}" alt=""></button>`).join("")}</div>` : ""}
     ${rij("fotoplus","foto","Foto's toevoegen")}</div>
@@ -2269,7 +2289,7 @@ function eventForm(e, eigen){
   const t = e?.type || "wedstrijd", w = k => esc(e?.[k]);
   $("#formdlg").innerHTML = `<form data-form="event" data-id="${w("id")}">${formKop(e ? "Wijzigen" : "Nieuwe afspraak")}<div class="inhoud">
     <fieldset ${e ? "hidden" : ""} aria-label="Soort"><label><input type="radio" name="type" value="wedstrijd" ${t === "wedstrijd" ? "checked" : ""}><span>Wedstrijd</span></label><label><input type="radio" name="type" value="tornooi" ${t === "tornooi" ? "checked" : ""}><span>Tornooi</span></label></fieldset>
-    <div class="kaart"><label>Je ploeg<input name="ploeg" maxlength="80" value="${esc(ploeg)}" autocomplete="off"></label>${favs.eigen.length ? `<div class="chips">${favs.eigen.map(x => `<button type="button" class="chip" data-act="vulploeg" data-w="${esc(eigenNaam(x))}">${esc(eigenNaam(x))}</button>`).join("")}</div>` : ""}<label><span id="titellabel"></span><input name="titel" required maxlength="80" value="${w("titel")}" autocomplete="off"></label>${kiesVeld(e?.club)}<a id="tornooizoek" class="rijknop" target="_blank" rel="noopener noreferrer" href="https://www.voetbaltornooien.vlaanderen/nl/tornooi-zoeken">${ic("beker")}<span>Tornooi zoeken<small class="stil" style="display:block">Opent voetbaltornooien.vlaanderen</small></span>${ic("rechts")}</a>
+    <div class="kaart"><label>Je ploeg<input name="ploeg" maxlength="80" value="${esc(ploeg)}" autocomplete="off"></label>${favs.eigen.length ? `<div class="chips">${favs.eigen.map(x => `<button type="button" class="chip" data-act="vulploeg" data-w="${esc(eigenNaam(x))}">${esc(eigenNaam(x))}</button>`).join("")}</div>` : ""}<label><span id="titellabel"></span><input name="titel" required maxlength="80" value="${w("titel")}" autocomplete="off"></label>${tegenKeuzes()}${kiesVeld(e?.club)}<a id="tornooizoek" class="rijknop" target="_blank" rel="noopener noreferrer" href="https://www.voetbaltornooien.vlaanderen/nl/tornooi-zoeken">${ic("beker")}<span>Tornooi zoeken<small class="stil" style="display:block">Opent voetbaltornooien.vlaanderen</small></span>${ic("rechts")}</a>
     <fieldset id="thuisuit" style="justify-content:flex-start" aria-label="Thuis of uit"><label><input type="radio" name="thuis" value="1" ${e && !e.thuis ? "" : "checked"}><span>Thuis</span></label><label><input type="radio" name="thuis" value="" ${e && !e.thuis ? "checked" : ""}><span>Uit</span></label></fieldset></div>
     <div class="kaart"><label>Datum<input type="date" name="datum" required value="${w("datum") || scherm.dag}"></label>
     <div class="duo"><label>Start om<input type="time" name="uur" value="${w("uur")}"></label><label>Aanwezig om<input type="time" name="samen" value="${w("samen")}"></label></div>
@@ -2291,12 +2311,13 @@ function offForm(e){
 function soortTonen(){
   const f = $("#formdlg form"), t = f.elements.type.value === "tornooi";
   $("#titellabel").textContent = t ? "Naam van het tornooi" : "Tegenstander";
+  f.elements.titel.toggleAttribute("list", !t); if (!t) f.elements.titel.setAttribute("list", "tegenkeuzes");
   $("#thuisuit").hidden = f.querySelector(".kiesveld").hidden = t;
   $("#tornooizoek").hidden = !t;
 }
 function matchForm(g){
   $("#formdlg").innerHTML = `<form data-form="match" data-id="${esc(g?.id)}">${formKop(g ? "Match wijzigen" : "Nieuwe match")}<div class="inhoud">
-    <div class="kaart"><label>Tegenstander<input name="tegen" required maxlength="80" value="${esc(g?.tegen)}" autocomplete="off"></label>${kiesVeld(g?.club)}
+    <div class="kaart"><label>Tegenstander<input name="tegen" required maxlength="80" value="${esc(g?.tegen)}" autocomplete="off" list="tegenkeuzes"></label>${tegenKeuzes()}${kiesVeld(g?.club)}
     <div class="duo"><label>Uur<input type="time" name="uur" value="${esc(g?.uur)}"></label><label>Veld<input name="veld" maxlength="30" value="${esc(g?.veld)}" autocomplete="off"></label></div></div>
     ${g ? `<div class="kaart"><button type="button" class="rijknop gevaar" data-act="matchweg" data-id="${esc(g.id)}">${ic("bak")}<span>Match verwijderen</span></button></div>` : ""}</div>
     <div class="voet"><button class="groot">Opslaan</button></div></form>`;
@@ -2322,6 +2343,7 @@ addEventListener("submit", async ev => {
       const e = huidig(); Object.assign(e, {samen:d.samen, notitie:d.notitie});
       await bewaar(e); $("#formdlg").close(); return teken();
     }
+    if (!d.club && (f.dataset.form === "match" || d.type === "wedstrijd")) d.club = tegenLijst().get(tegenSleutel(d.tegen || d.titel))?.c || "";      // embleem van een vorige keer
     if (f.dataset.form === "event") {
       if (!d.titel) return meld("Vul eerst een naam in");
       const oud = events.find(e => e.id === f.dataset.id);
