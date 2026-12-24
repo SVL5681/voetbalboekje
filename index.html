@@ -1156,6 +1156,15 @@ function vaakst(af){
   const n = new Map(); af.forEach(m => n.set(`${m.hg}-${m.ag}`, (n.get(`${m.hg}-${m.ag}`) || 0) + 1));
   return [...n].filter(x => x[1] > 1).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 3);
 }
+/* Verwante tabellen zitten samen onder één knop, met een tweede rij om te kiezen. Zo blijft de rij bovenaan kort. */
+const standGroep = w => ["officieel","thuis","uit"].includes(w) ? "stand" : w === "meer" ? "doel" : PERIODE[w] ? "periode" : w;
+function soortKnoppen(r, keuzes, k){
+  const groepen = new Map(); keuzes.forEach(x => { const g = standGroep(x[0]); groepen.set(g, [...(groepen.get(g) || []), x]); });
+  const periode = r.standen.filter(s => PERIODE[s.soort] && s.rijen.some(x => x.m)).at(-1)?.soort, nu = groepen.get(standGroep(k)), naam = {stand:"Alles", doel:"Voor en tegen"};
+  const boven = [...groepen].map(([g, l]) => `<button class="chip" data-act="soort" data-w="${g === "periode" && periode || l[0][0]}" aria-pressed="${l === nu}">${g === "periode" ? "Periodes" : l[0][1]}</button>`).join("");
+  const onder = nu.length < 2 ? "" : `<main style="padding-bottom:0"><div class="vormkeuze"><div role="group" aria-label="Welke tabel">${nu.map(([w, x]) => `<button class="chip" data-act="soort" data-w="${w}" aria-pressed="${w === k}">${naam[w] || x}</button>`).join("")}</div></div></main>`;
+  return `<div class="filters" role="group" aria-label="Soort stand">${boven}</div>${onder}`;
+}
 function standDeel(r){
   const alg = r.standen.find(s => s.soort === "generalRanking") || r.standen[0], keuzes = [];
   if (r.stand && alg) keuzes.push(["stand","Stand"], ["doel","Doelpunten"], ["meer","Meer of minder"], ["thuis","Thuis"], ["uit","Uit"], ["vorm","Vorm"], ...(verloop(r) ? [["perweek","Per week"]] : []), ...r.standen.filter(s => PERIODE[s.soort]).map(s => [s.soort, PERIODE[s.soort]]));
@@ -1224,7 +1233,7 @@ function standDeel(r){
   const c = (i, a, b) => `<div class="info">${ic(i)}<span>${a}</span><b>${b}</b></div>`;
   const wat = k === "vorm" ? `Vorm, laatste ${scherm.vormN || 5}${scherm.vormKant ? scherm.vormKant === "h" ? " thuis" : " uit" : ""}` : {stand:!r.voorlopig ? "Stand" : r.voorlopig.live ? "Live stand" : "Voorlopige stand", officieel:"Officiële stand", meer:`Matchen met ${scherm.meerN || 3} of meer doelpunten`, thuis:"Stand thuismatchen", uit:"Stand uitmatchen", perweek:`Stand na ${k === "perweek" ? datum((v => v.weken[Math.min(scherm.standWk ?? v.weken.length - 2, v.weken.length - 1)])(verloop(r)).d, {day:"numeric", month:"long"}) : ""}`}[k] || keuzes.find(x => x[0] === k)[1];
   standBeeld = {...tabelNu, kern:k === "doel" || k === "meer" ? 1 : -1, wat, naam:r.naam, cat:r.cat, t:r.t};
-  return `<div class="filters" role="group" aria-label="Soort stand">${keuzes.map(([w, x]) => `<button class="chip" data-act="soort" data-w="${w}" aria-pressed="${w === k}">${x}</button>`).join("")}</div><main style="padding-bottom:0">${k === "cijfers" ? "" : `${t}<p class="stil uitleg">${uitleg}</p>`}${k === "schutters" || k === "cijfers" ? "" : `<div class="kaart">${rij("deelstand","deel",k === "meer" ? "Tabel delen" : `${wat.split(",")[0]} delen`)}</div>`}${onder}
+  return `${soortKnoppen(r, keuzes, k)}<main style="padding-bottom:0">${k === "cijfers" ? "" : `${t}<p class="stil uitleg">${uitleg}</p>`}${k === "schutters" || k === "cijfers" ? "" : `<div class="kaart">${rij("deelstand","deel",k === "meer" ? "Tabel delen" : `${wat.split(",")[0]} delen`)}</div>`}${onder}
     ${k === "cijfers" ? `<h2>Cijfers van de reeks</h2><div class="kaart">${c("kalender","Matchen gespeeld",`${af.length} van ${r.l.length}`)}${c("bal","Doelpunten",goals)}${c("grafiek","Gemiddeld per match",(goals / af.length).toFixed(1).replace(".", ","))}${reeksAfloop(af)}${(v => v.length ? `<div class="info">${ic("bal")}<span>Vaakst gevallen uitslagen<small class="stil" style="display:block">${v.map(x => `${x[0]} (${x[1]} keer)`).join(", ")}</small></span></div>` : "")(vaakst(af))}${groot.hg !== groot.ag ? `<button class="rijknop" data-act="wed" data-id="${esc(groot.id)}">${ic("beker")}<span>Grootste verschil: ${groot.hg}-${groot.ag}<small class="stil" style="display:block">${esc(groot.h.n)} tegen ${esc(groot.a.n)}</small></span>${ic("rechts")}</button>` : ""}</div>${reeksRecords(r, alg.rijen, af)}<p class="stil uitleg">${uitleg} Tik op een ploeg voor al haar matchen.</p>` : ""}</main>`;
 }
 function reeksScherm(id){
