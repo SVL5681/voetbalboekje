@@ -361,6 +361,8 @@ small.op{color:var(--omhoog)!important}small.neer{color:var(--rood)!important}.m
 .verloop{padding-top:14px;padding-bottom:14px}.vltekst{min-height:82px}.vltekst p{margin:0;display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}.vltekst p b{font-size:1.15rem}.vltekst p span{font-size:.88rem}
 .vlwed{display:grid;grid-template-columns:26px 1fr auto;gap:10px;align-items:center;width:100%;min-height:44px;text-align:left;font-size:.93rem}div.vlwed{display:flex}.vlwed i{font-style:normal;font-weight:700;font-size:.78rem;width:24px;height:24px;border-radius:7px;display:grid;place-items:center;color:#fff}.vlwed b{font-variant-numeric:tabular-nums}
 .vlvlak{touch-action:pan-y;cursor:pointer;border-radius:12px;user-select:none;-webkit-user-select:none}.vlvlak svg{display:block;width:100%;height:auto}.vlvlak text{font-size:11.5px;fill:var(--zacht)}.vlvlak line{stroke:var(--rand);stroke-width:1}.vlvlak .wijzer{stroke:var(--zacht)}.vlvlak polyline{fill:none;stroke:var(--lijn);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}.vlvlak circle{fill:var(--lijn)}.vlvlak .nu{stroke:var(--kaart);stroke-width:2}
+.vl1 polyline{stroke:var(--zacht)!important;stroke-dasharray:5 5}.vlvlak circle.vl1{fill:var(--zacht)}.staal{width:26px;height:8px;flex:none}.staal polyline{fill:none;stroke:var(--lijn);stroke-width:2.5;stroke-linecap:round}
+.tweeling .vltekst{min-height:98px}.duokop{padding-bottom:4px}.vltekst .duokop b{font-size:1rem}.duorij{display:flex;align-items:center;gap:10px;min-height:32px;font-size:.95rem}.duorij span{flex:1;min-width:0}.duorij b{font-variant-numeric:tabular-nums}.tweeling>.stil{margin:8px 0 0;padding-top:12px;border-top:1px solid var(--rand);font-size:.88rem;line-height:1.4}
 .vluit{display:grid;grid-template-columns:1fr 1fr;margin:8px 0 0;padding-top:12px;border-top:1px solid var(--rand);text-align:center;font-size:.92rem}.vluit small{display:block;margin-top:2px}
 .spn{font:inherit;color:inherit;text-align:inherit;display:inline;padding:7px 0;margin:-7px 0;overflow-wrap:anywhere}.elftal .spn{padding:11px 0;margin:-11px 0}.spn:active{opacity:.55}
 .skcijfers{display:grid;grid-template-columns:repeat(4,1fr);text-align:center;padding-top:14px;padding-bottom:14px}.skcijfers p{margin:0}.skcijfers b{display:block;font-size:1.6rem;font-variant-numeric:tabular-nums}.skcijfers span{font-size:.84rem;color:var(--zacht)}
@@ -783,7 +785,7 @@ function eigenPlaatsen(r){
 /* Voorlopige stand: uitslagen die de bond nog niet in de stand verwerkte, en matchen die bezig zijn, tellen al mee.
    Voor elke ploeg moeten onze oudere uitslagen exact de officiële cijfers geven. Klopt er iets niet, dan blijft de officiële stand staan. */
 function metVoorlopig(r){
-  const alg = r.stand && r.standen.find(s => s.soort === "generalRanking"); if (r.voorlopig || !alg?.rijen.length) return r;
+  const alg = r.stand && r.standen.find(s => s.soort === "generalRanking"); if (r.voorlopig || !alg || !alg.rijen.length) return r;      // geen stand, zoals bij de jongste ploegen, de beker en vriendschappelijk
   const extra = new Map(), per = new Map();
   for (const x of alg.rijen) {
     if ([x.op, x.pt, x.m, x.w, x.g, x.v, x.vo, x.te].some(v => v === null)) return r;
@@ -864,7 +866,7 @@ function verloop(r){
       [...som].sort((a, b) => b.pt - a.pt || b.w - a.w || opSaldo(a, b)).forEach((x, i) => per.get(x.id).push(i + 1));
       return {d:l.at(-1).d, l};
     });
-    if (r.voorlopig?.live || alg.rijen.every(x => per.get(x.id).at(-1) === x.p)) uit = {weken:w, per, n:alg.rijen.length};
+    if (r.voorlopig?.live || alg.rijen.every(x => per.get(x.id).at(-1) === x.p)) uit = {weken:w, per, n:alg.rijen.length, naam:new Map(alg.rijen.map(x => [x.id, x.n]))};
   }
   verloopBij.set(r, uit); return uit;
 }
@@ -874,27 +876,40 @@ function verloopTekst(v, team, i){
   return `<p><b>${per[i]}e plaats</b><span class="stil">na ${datum(w.d, {day:"numeric", month:"short"})}${i ? `, ${d > 0 ? pl(d) + " gestegen" : d < 0 ? pl(-d) + " gezakt" : "zelfde plaats"}` : ""}</span></p>
     ${l.map(m => { const thuis = m.h.id === team, u = uitslagVan(m, team); return `<button class="vlwed" data-act="wed" data-id="${esc(m.id)}"><i class="v${u}" aria-label="${VORM[u]}">${u}</i><span>${thuis ? "Thuis tegen" : "Uit bij"} ${esc((thuis ? m.a : m.h).n)}</span><b>${m.hg} - ${m.ag}</b></button>`; }).join("") || `<div class="vlwed stil">Deze week niet gespeeld</div>`}`;
 }
+const verloopZeg = (v, teams, i) => `${teams.map(t => `${teams.length > 1 ? (v.naam.get(t) || "") + " " : ""}${v.per.get(t)[i]}e plaats`).join(", ")} na ${datum(v.weken[i].d, {day:"numeric", month:"long"})}`;
+/* Het tekenvlak, voor één ploeg of voor twee. De tweede lijn is grijs én gestippeld, zodat je ze ook zonder kleur uit elkaar houdt. */
+function verloopVlak(r, v, teams, i){
+  const n = v.weken.length, lijnen = [...new Set([1, Math.round((v.n + 1) / 2), v.n])], dagen = [...new Set([0, Math.round((n - 1) / 2), n - 1])];
+  return `<div class="vlvlak" role="slider" tabindex="0" aria-label="Speelweek" aria-valuemin="1" aria-valuemax="${n}" aria-valuenow="${i + 1}" aria-valuetext="${esc(verloopZeg(v, teams, i))}" data-t="${esc(teams.join(","))}" data-r="${esc(Object.keys(reeksen).find(x => reeksen[x] === r))}"><svg viewBox="0 0 ${VL.b} ${VL.h}" aria-hidden="true">
+      ${lijnen.map(p => `<line class="rooster" x1="${VL.l}" x2="${VL.r}" y1="${vlY(p, v.n)}" y2="${vlY(p, v.n)}"/><text x="${VL.l - 10}" y="${vlY(p, v.n) + 4}" text-anchor="end">${p}e</text>`).join("")}
+      <line class="wijzer" x1="${vlX(i, n)}" x2="${vlX(i, n)}" y1="${VL.o}" y2="${VL.u}"/>
+      ${teams.map((t, k) => { const xy = v.per.get(t).map((p, j) => [vlX(j, n).toFixed(1), vlY(p, v.n).toFixed(1)]); return `<g class="vl${k}"><polyline points="${xy.map(q => q.join()).join(" ")}"/>${n <= 20 && teams.length < 2 ? xy.map(([x, y]) => `<circle r="2.5" cx="${x}" cy="${y}"/>`).join("") : ""}</g>`; }).reverse().join("")}
+      ${teams.map((t, k) => `<circle class="nu vl${k}" r="6" cx="${vlX(i, n)}" cy="${vlY(v.per.get(t)[i], v.n)}"/>`).reverse().join("")}
+      ${dagen.map((j, k) => `<text x="${vlX(j, n)}" y="${VL.h - 8}" text-anchor="${k ? k === dagen.length - 1 ? "end" : "middle" : "start"}">${datum(v.weken[j].d, {day:"numeric", month:"short"})}</text>`).join("")}</svg></div>`;
+}
+/* Twee ploegen samen, bij Vergelijk. Je favoriet krijgt de clubkleur, anders de thuisploeg. */
+const duoTekst = (v, teams, i) => `<p class="duokop"><b>Na ${datum(v.weken[i].d, {day:"numeric", month:"long"})}</b></p>${[...teams].sort((a, b) => v.per.get(a)[i] - v.per.get(b)[i]).map(t => `<div class="duorij"><svg class="staal vl${teams.indexOf(t)}" viewBox="0 0 26 8" aria-hidden="true"><polyline points="1,4 25,4"/></svg><span>${esc(v.naam.get(t))}</span><b>${v.per.get(t)[i]}e</b></div>`).join("")}`;
+function verloopDuo(m){
+  const r = reeksen[m.ri], v = verloop(r), fav = x => isFavTeam(x.id) || isFavClub(x.c), teams = (fav(m.a) && !fav(m.h) ? [m.a, m.h] : [m.h, m.a]).map(x => x.id); if (!v || !teams.every(t => v.per.has(t))) return "";
+  const n = v.weken.length, sleutel = teams.join(","), i = scherm.wk?.t === sleutel && scherm.wk.i < n ? scherm.wk.i : n - 1, [a, b] = teams.map(t => v.per.get(t)), voor = a.filter((p, j) => p < b[j]).length;
+  return `<h2>Verloop in de stand</h2><div class="kaart verloop tweeling"><div class="vltekst" aria-live="polite">${duoTekst(v, teams, i)}</div>${verloopVlak(r, v, teams, i)}
+    <p class="stil">${voor === n ? `${esc(v.naam.get(teams[0]))} stond het hele seizoen hoger` : !voor ? `${esc(v.naam.get(teams[1]))} stond het hele seizoen hoger` : voor * 2 === n ? "Allebei stonden ze even vaak het hoogst" : `${esc(v.naam.get(teams[voor * 2 > n ? 0 : 1]))} stond in ${Math.max(voor, n - voor)} van de ${n} speelweken hoger`}. Tik op de grafiek of schuif erover voor een andere week.</p></div>`;
+}
 function verloopBlok(r, team){
   const v = verloop(r), per = v?.per.get(team); if (!per) return "";
   const n = per.length, i = scherm.wk?.t === team && scherm.wk.i < n ? scherm.wk.i : n - 1, best = Math.min(...per), slecht = Math.max(...per), wanneer = p => datum(v.weken[per.lastIndexOf(p)].d, {day:"numeric", month:"short"});
-  const lijnen = [...new Set([1, Math.round((v.n + 1) / 2), v.n])], punt = per.map((p, j) => `${vlX(j, n).toFixed(1)},${vlY(p, v.n).toFixed(1)}`), dagen = [...new Set([0, Math.round((n - 1) / 2), n - 1])];
   return `<h2>Verloop van de plaats</h2><div class="kaart verloop"><div class="vltekst" aria-live="polite">${verloopTekst(v, team, i)}</div>
-    <div class="vlvlak" role="slider" tabindex="0" aria-label="Speelweek" aria-valuemin="1" aria-valuemax="${n}" aria-valuenow="${i + 1}" aria-valuetext="${per[i]}e plaats na ${datum(v.weken[i].d, {day:"numeric", month:"long"})}" data-t="${esc(team)}" data-r="${esc(Object.keys(reeksen).find(x => reeksen[x] === r))}"><svg viewBox="0 0 ${VL.b} ${VL.h}" aria-hidden="true">
-      ${lijnen.map(p => `<line class="rooster" x1="${VL.l}" x2="${VL.r}" y1="${vlY(p, v.n)}" y2="${vlY(p, v.n)}"/><text x="${VL.l - 10}" y="${vlY(p, v.n) + 4}" text-anchor="end">${p}e</text>`).join("")}
-      <line class="wijzer" x1="${vlX(i, n)}" x2="${vlX(i, n)}" y1="${VL.o}" y2="${VL.u}"/>
-      <polyline points="${punt.join(" ")}"/>${n <= 20 ? punt.map(q => `<circle class="klein" r="2.5" cx="${q.split(",")[0]}" cy="${q.split(",")[1]}"/>`).join("") : ""}
-      <circle class="nu" r="6" cx="${vlX(i, n)}" cy="${vlY(per[i], v.n)}"/>
-      ${dagen.map((j, k) => `<text x="${vlX(j, n)}" y="${VL.h - 8}" text-anchor="${k ? k === dagen.length - 1 ? "end" : "middle" : "start"}">${datum(v.weken[j].d, {day:"numeric", month:"short"})}</text>`).join("")}</svg></div>
+    ${verloopVlak(r, v, [team], i)}
     <p class="vluit"><span>Hoogste <b>${best}e</b><small class="stil">${wanneer(best)}</small></span><span>Laagste <b>${slecht}e</b><small class="stil">${wanneer(slecht)}</small></span></p></div>`;
 }
 /* Tik of schuif met je vinger over de lijn. We passen enkel de aanduiding aan, zodat het vlot blijft. */
 function verloopKies(el, i){
-  const v = verloop(reeksen[el.dataset.r]), per = v?.per.get(el.dataset.t); if (!per) return;
-  const n = per.length; i = Math.max(0, Math.min(n - 1, i)); if (+el.getAttribute("aria-valuenow") === i + 1) return;
-  scherm.wk = {t:el.dataset.t, i}; const x = vlX(i, n), lijn = el.querySelector(".wijzer"), nu = el.querySelector(".nu");
-  lijn.setAttribute("x1", x); lijn.setAttribute("x2", x); nu.setAttribute("cx", x); nu.setAttribute("cy", vlY(per[i], v.n));
-  el.setAttribute("aria-valuenow", i + 1); el.setAttribute("aria-valuetext", `${per[i]}e plaats na ${datum(v.weken[i].d, {day:"numeric", month:"long"})}`);
-  el.parentElement.querySelector(".vltekst").innerHTML = verloopTekst(v, el.dataset.t, i);
+  const v = verloop(reeksen[el.dataset.r]), teams = el.dataset.t.split(","), per = teams.map(t => v?.per.get(t)); if (per.some(x => !x)) return;
+  const n = v.weken.length; i = Math.max(0, Math.min(n - 1, i)); if (+el.getAttribute("aria-valuenow") === i + 1) return;
+  scherm.wk = {t:el.dataset.t, i}; const x = vlX(i, n), lijn = el.querySelector(".wijzer");
+  lijn.setAttribute("x1", x); lijn.setAttribute("x2", x); per.forEach((p, k) => { const nu = el.querySelector(".nu.vl" + k); nu.setAttribute("cx", x); nu.setAttribute("cy", vlY(p[i], v.n)); });
+  el.setAttribute("aria-valuenow", i + 1); el.setAttribute("aria-valuetext", verloopZeg(v, teams, i));
+  el.parentElement.querySelector(".vltekst").innerHTML = teams.length > 1 ? duoTekst(v, teams, i) : verloopTekst(v, teams[0], i);
 }
 function verloopWijs(ev){
   const el = ev.target.closest?.(".vlvlak"); if (!el || ev.type === "pointermove" && ev.pointerType === "mouse" && !ev.buttons) return;
@@ -1248,7 +1263,7 @@ function vergelijk(m){
       const top = Math.max(x, y) || 1, w = v => t === "Plaats" ? (n - v + 1) / n * 100 : v / top * 100, beter = x === y ? 0 : (x > y) !== !!laag ? 1 : 2;
       return `<div class="vglrij"><div><b class="${beter === 1 ? "top" : ""}">${f(x)}</b><span>${t}</span><b class="${beter === 2 ? "top" : ""}">${f(y)}</b></div><div class="vglbalk" aria-hidden="true"><i><u class="${beter === 1 ? "top" : ""}" style="width:${w(x)}%"></u></i><i><u class="${beter === 2 ? "top" : ""}" style="width:${w(y)}%"></u></i></div></div>`; }).join("")}
     <div class="vglvorm">${vorm[0]}<span class="stil">Vorm</span>${vorm[1]}</div></div>
-    <p class="stil bron" style="padding-top:0">De gekleurde balk is de sterkste van de twee. Berekend uit de officiële stand en uitslagen van deze reeks. Tik op een vormblokje om die wedstrijd te openen.</p>
+    <p class="stil bron" style="padding-top:0">De gekleurde balk is de sterkste van de twee. Berekend uit de officiële stand en uitslagen van deze reeks. Tik op een vormblokje om die wedstrijd te openen.</p>${verloopDuo(m)}
     ${(o => o.some(x => x[1].length) ? `<h2>Opvallend op dit moment</h2>${o.filter(x => x[1].length).map(([t, x]) => `<div class="kaart"><div class="opvkop">${embleem(t.c)}<b>${esc(t.n)}</b></div>${opvallendRijen(x)}</div>`).join("")}` : "")([m.h, m.a].map(t => [t, opvallend(r.l, t.id)]))}`;
 }
 /* Hoe deden beide ploegen het in deze reeks tegen dezelfde tegenstanders? De bond geeft geen vorige seizoenen, dus zo valt er toch iets te vergelijken. */
