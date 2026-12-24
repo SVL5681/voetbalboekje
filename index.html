@@ -624,7 +624,7 @@ function eigenScherm(x){
   return lichteKop(clubMet.get(x.club)?.naam || "Ploeg", x.cat, `<button class="rond" data-act="terug" aria-label="Terug">${ic("links")}</button>`, ster(true, "stereigen", x.id, eigenNaam(x))) +
     `<main style="padding-bottom:0"><div class="keuze" role="group" aria-label="Wat tonen"><button data-act="blad" data-w="programma" aria-pressed="${!uit && !cijf}">Programma</button><button data-act="blad" data-w="uitslagen" aria-pressed="${uit}">Uitslagen</button><button data-act="blad" data-w="cijfers" aria-pressed="${cijf}">Cijfers</button></div>${cijf ? eigenCijfers(x) : ""}</main>
     ${cijf ? "" : `<div class="lijst">${uit && g.length ? somTekst(tel(y => y.wij > y.zij), tel(y => y.wij === y.zij), tel(y => y.wij < y.zij), som("wij"), som("zij")) : ""}${rijen.map(e => regel(e, {metDatum:true})).join("") || `<p class="leeg">${uit ? "Nog niets gespeeld" : "Nog niets gepland"}</p>`}</div>`}
-    <main style="padding-top:18px">${uit || cijf ? "" : agendaKnop(agendaLijst()?.l.length)}<div class="kaart"><button class="rijknop" data-act="nieuweigen" data-id="${esc(x.id)}">${ic("plus")}<span>Wedstrijd of tornooi toevoegen</span></button><button class="rijknop" data-act="club" data-id="${esc(x.club)}">${embleem(x.club)}<span>Hele club bekijken</span>${ic("rechts")}</button></div>
+    <main style="padding-top:18px">${uit || cijf ? "" : agendaKnop(agendaLijst()?.l.length)}<div class="kaart"><button class="rijknop" data-act="nieuweigen" data-id="${esc(x.id)}">${ic("plus")}<span>Wedstrijd of tornooi toevoegen</span></button><button class="rijknop" data-act="kalenderbij" data-id="${esc(x.id)}">${ic("tekst")}<span>Hele kalender toevoegen</span></button><button class="rijknop" data-act="club" data-id="${esc(x.club)}">${embleem(x.club)}<span>Hele club bekijken</span>${ic("rechts")}</button></div>
     <p class="stil bron" style="padding-top:0">De bond toont nog geen ${esc(x.cat)} bij deze club. Als je de app opent, kijkt ze elke dag opnieuw. Zodra de ploeg er staat, komen de matchen vanzelf binnen.${moment ? ` Laatst gekeken ${moment}.` : ""} <button class="link" data-act="kijkeigen">Kijk nu</button></p></main>`;
 }
 const mijnPloeg = e => ({n:e?.ploeg || inst.mijn || inst.ploeg || "Mijn ploeg", c:e?.ploeg && e.ploegClub !== undefined ? e.ploegClub : inst.club});
@@ -2511,6 +2511,61 @@ function leesProgramma(tekst, e){
   }
   return uit;
 }
+/* ---------- Hele kalender van een zelf bijgehouden ploeg in één keer ---------- */
+const MAANDEN = ["jan","feb","maa","apr","mei","jun","jul","aug","sep","okt","nov","dec"], MWOORD = "jan(?:uari)?|feb(?:ruari)?|maart|mrt|apr(?:il)?|mei|juni?|juli?|aug(?:ustus)?|sept?(?:ember)?|okt(?:ober)?|nov(?:ember)?|dec(?:ember)?";
+const DATUMS = [[/\b(\d{4})-(\d{1,2})-(\d{1,2})\b/, [3, 2, 1]], [/\b(\d{1,2})[-.\/](\d{1,2})[-.\/](\d{4}|\d{2})\b/, [1, 2, 3]], [/\b(\d{1,2})\s?\/\s?(\d{1,2})(?![\d\/])/, [1, 2, 3]], [new RegExp(`\\b(\\d{1,2})e?\\s+(${MWOORD})\\b\\.?(?:\\s+(\\d{4})\\b)?`, "i"), [1, 2, 3]], [/^(\d{1,2})-(\d{1,2})(?=[\s;|,:]|$)/, [1, 2, 3]]];
+const VRIJAF = /^(?:vrij|bye|verlof|rust(?:dag|weekend)?|\w*vakantie|geen\b.*)$|\btraining/i, BIJZAAK = /^(?:vriendschappelijk\w*|oefen(?:match|wedstrijd)|competitie\w*|match|wedstrijd)$/i;
+/* Zonder jaartal: de datum die het dichtst bij vandaag ligt */
+function leesDatum(s){
+  for (const [re, [a, b, c]] of DATUMS) {
+    const m = re.exec(s); if (!m) continue;
+    const d = +m[a], mnd = /\d/.test(m[b]) ? +m[b] : MAANDEN.indexOf(m[b].toLowerCase().replace("mrt", "maa").slice(0, 3)) + 1, nu = +vandaag().slice(0, 4), j = m[c] ? [m[c].length === 2 ? 2000 + +m[c] : +m[c]] : [nu - 1, nu, nu + 1];
+    const kan = j.map(y => `${y}-${String(mnd).padStart(2, "0")}-${String(d).padStart(2, "0")}`).filter(x => { const q = new Date(x + "T12:00:00Z"); return !isNaN(q) && q.toISOString().slice(0, 10) === x; });
+    if (kan.length) return {d:kan.sort((x, y) => Math.abs(dag(x) - dag(vandaag())) - Math.abs(dag(y) - dag(vandaag())))[0], rest:s.slice(0, m.index) + " \t " + s.slice(m.index + m[0].length)};
+  }
+  return null;
+}
+function leesKalender(tekst, x){
+  const ik = mijnWoord({ploeg:eigenNaam(x), ploegClub:x.club}), uit = [], al = new Set(eigenEvents(x).map(e => e.datum + "|" + tegenSleutel(e.titel))); let kop = "";
+  for (const ruwe of String(tekst).split(/\r?\n/).map(y => y.trim()).filter(Boolean).slice(0, 80)) {
+    let s = ruwe.replace(/[\u2013\u2014]/g, "-").replace(/^(?:ma|di|wo|do|vr|za|zo|maandag|dinsdag|woensdag|donderdag|vrijdag|zaterdag|zondag)\b\.?,?\s*/i, ""), uur = "", kant = "";
+    const dt = leesDatum(s); if (dt) s = dt.rest;
+    s = s.replace(PUUR, (_, u, m, m2) => { uur ||= `${u.padStart(2, "0")}:${m || m2 || "00"}`; return " \t "; });
+    s = s.replace(/(^|[\s(\t;|,])(thuis|uit)(?:match|wedstrijd)?(?=$|[\s)\t;|,:])/i, (_, v, w) => { kant = w.toLowerCase(); return v + " \t "; });
+    if (!kant) s = s.replace(/\(([tuh])\)|(?:^|\t|;|\|)\s*([tuh])\s*(?=\t|;|\||$)|(?:^|\s)(@)\s/i, (_, a, b, c) => { kant = c || /u/i.test(a || b) ? "uit" : "thuis"; return " \t "; });
+    const tor = /to(?:e)?rnooi/i.test(s), delen = s.split(/\t|;|\||\s+-\s+|\s+(?:vs\.?|tegen|bij)\s+/i).map(y => y.replace(/^\s*(?:(?:vriendschappelijk\w*|oefen(?:match|wedstrijd)|competitie(?:match|wedstrijd)?)\b[\s:]*)?(?:(?:tegen|bij)\s+)?/i, "").replace(/^[\s,:.()-]+|[\s,:(-]+$/g, "")).filter(y => /\p{L}/u.test(y) && vlak(y.replace(CATWOORD, "")) && !BIJZAAK.test(y));
+    if (!delen.length && dt) { kop = dt.d; if (!uur && !kant) continue; }       // een datum als titel boven de matchen
+    const i = delen.findIndex(y => vlak(y).includes(ik)), ander = delen.filter((_, j) => ik ? j !== i : true), d = dt?.d || kop;
+    const y = {ruwe, d, uur, type:tor ? "tornooi" : "wedstrijd", tegen:((tor ? ander.join(" - ") || delen[0] : ander[0]) || "").slice(0, 80), thuis:kant ? kant === "thuis" : tor || i < 0 || i === 0, gok:!kant && !tor && i < 0};
+    y.fout = delen.length === 1 && VRIJAF.test(delen[0]) || delen.some(q => /\btraining/i.test(q)) ? "geen match" : !d ? "geen datum gevonden" : !y.tegen ? "geen tegenstander gevonden" : !tor && ik && i < 0 && delen.length > 1 && /\s(?:-|vs\.?)\s/i.test(ruwe.replace(/[\u2013\u2014]/g, "-")) ? "niet jouw ploeg" : "";
+    if (!y.fout) { const k = d + "|" + tegenSleutel(y.tegen); if (al.has(k)) y.fout = "staat er al"; else al.add(k); }
+    uit.push(y);
+  }
+  return uit;
+}
+function kalenderForm(x){
+  $("#formdlg").innerHTML = `<form data-form="kalender" data-id="${esc(x.id)}">${formKop("Hele kalender")}<div class="inhoud">
+    <div class="kaart"><label>Eén match of tornooi per regel<textarea name="lijst" rows="7" maxlength="8000" autocomplete="off" placeholder="za 9/1 10:00 thuis FC Essen&#10;za 16/1 9:30 uit KFC Meer&#10;zo 24 januari 10u tornooi Zandvliet"></textarea></label>
+    <p class="stil" style="font-size:.88rem;padding:4px 0 12px">Plak de kalender van je club of typ ze over. Een datum en een tegenstander volstaan. Het adres zoekt de app daarna zelf op.</p></div>
+    <div id="progvoorbeeld" role="status"></div></div>
+    <div class="voet"><button class="groot" disabled>Toevoegen</button></div></form>`;
+  $("#formdlg").showModal();
+}
+function kalenderTonen(f){
+  const l = leesKalender(f.elements.lijst.value, favs.eigen.find(x => x.id === f.dataset.id)), n = l.filter(x => !x.fout).length, k = f.querySelector(".voet button");
+  k.disabled = !n; k.textContent = n ? `${n} toevoegen` : "Toevoegen";
+  $("#progvoorbeeld").innerHTML = l.length ? `<h2>Zo komt het erin</h2><div class="kaart">${l.map(x => x.fout ? `<div class="info stil">${ic("tekst")}<span>${esc(x.ruwe)}<small style="display:block">Overgeslagen: ${esc(x.fout)}</small></span></div>` : `<div class="info">${x.type === "tornooi" ? ic("beker") : (c => c ? embleem(c) : ic("bal"))(clubVanTegen(x.tegen))}<span>${esc(titel({type:x.type, thuis:x.thuis, titel:x.tegen[0].toUpperCase() + x.tegen.slice(1)}))}<small class="stil" style="display:block">${esc(datum(x.d, {weekday:"short", day:"numeric", month:"long", year:"numeric"}))}${x.gok ? ". Thuis of uit stond er niet bij" : ""}</small></span><b>${esc(x.uur) || "Geen uur"}</b></div>`).join("")}</div>` : "";
+}
+/* Adressen aanvullen na het bewaren: één keer per club, en nooit over iets heen wat je zelf al invulde */
+async function adressenBij(ids){
+  for (const id of ids) {
+    const e = events.find(y => y.id === id); if (!e || e.plaats || e.type !== "wedstrijd" || e.datum < vandaag()) continue;
+    const c = e.thuis ? e.ploegClub : e.club; if (!clubMet.has(c)) continue;
+    let a = vorigAdres(c, e.thuis, id); if (!a) { if (!clubInfo[c]) await laadInfo(c); a = (clubInfo[c]?.adres || "").slice(0, 160); }
+    const nu = events.find(y => y.id === id); if (a && nu && !nu.plaats) { nu.plaats = a; await bewaar(nu); }
+  }
+  hertekenen();
+}
 function programmaForm(){
   $("#formdlg").innerHTML = `<form data-form="programma">${formKop("Heel programma")}<div class="inhoud">
     <div class="kaart"><label>Eén match per regel<textarea name="lijst" rows="7" maxlength="6000" autocomplete="off" placeholder="10:00 FC Essen veld 2&#10;10:30 KFC Meer veld 1&#10;11:15 Zandvliet Sport veld 2"></textarea></label>
@@ -2540,6 +2595,7 @@ addEventListener("input", ev => {
   const f = ev.target.form;
   if (f?.elements.club?.value && ["titel","tegen"].includes(ev.target.name)) { f.elements.club.value = ""; f.querySelector(".kiesveld i").innerHTML = schild; }
   if (f?.dataset.form === "programma") programmaTonen(f);
+  if (f?.dataset.form === "kalender") kalenderTonen(f);
   if (f?.dataset.form === "event") { if (ev.target.name === "ploeg") ploegNaarCat(f); if (ev.target.name === "plaats") { f.adresNr = (f.adresNr || 0) + 1; adresStart(f); } }
 });
 addEventListener("submit", async ev => {
@@ -2566,6 +2622,14 @@ addEventListener("submit", async ev => {
       $("#formdlg").close();
       navigator.storage?.persist?.();
       return oud ? teken() : open(e.id);
+    }
+    if (f.dataset.form === "kalender") {
+      const x = favs.eigen.find(y => y.id === f.dataset.id), l = x ? leesKalender(d.lijst, x).filter(y => !y.fout) : []; if (!l.length) return meld("Geen matchen gevonden");
+      if (f.klaar) return; f.klaar = true;
+      const nieuw = l.map(y => ({id:nieuwId(), type:y.type, titel:y.tegen[0].toUpperCase() + y.tegen.slice(1), thuis:y.thuis, datum:y.d, samen:"", uur:y.uur, plaats:"", notitie:"", club:y.type === "tornooi" ? "" : clubVanTegen(y.tegen), ploeg:eigenNaam(x), ploegClub:x.club, games:y.type === "tornooi" ? [] : [leegMatch()]}));
+      try { for (const e of nieuw) await bewaar(e); } finally { f.klaar = false; mengen(); }
+      $("#formdlg").close(); navigator.storage?.persist?.(); await teken(); adressenBij(nieuw.filter((e, i) => !l[i].gok).map(e => e.id)).catch(console.warn);
+      return meld(`${l.length} ${l.length === 1 ? "afspraak" : "afspraken"} toegevoegd`);
     }
     if (f.dataset.form === "programma") {
       const e = huidig(), l = leesProgramma(d.lijst, e).filter(x => !x.fout); if (!l.length) return meld("Geen matchen gevonden");
@@ -3055,6 +3119,7 @@ const acties = {
     if (!events.some(e => e.off === m.id)) { if (!kanZelf(m)) return; await bewaar(alsAfspraak(m, mijnKant(m).id)); mengen(); }
     return open("off-" + m.id);
   },
+  kalenderbij(b){ const x = favs.eigen.find(y => y.id === b.dataset.id); if (x) kalenderForm(x); },
   programma(){ programmaForm(); },
   naarmatch(b){ document.getElementById("m-" + b.dataset.id)?.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block:"start"}); },
   deeldag(){ return openDagDelen(); },
