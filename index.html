@@ -379,6 +379,20 @@ small.op{color:var(--omhoog)!important}small.neer{color:var(--rood)!important}.m
 /* Formulieren op volledig scherm */
 dialog{border:0;padding:0;color:var(--inkt);background:var(--grond)}
 dialog::backdrop{background:#1d2126a6}
+/* Scorebord op volledig scherm */
+#borddlg{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;overflow:hidden}
+.bord{height:100%;display:flex;flex-direction:column;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.bordkop{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;text-align:center;padding:calc(6px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) 6px calc(8px + env(safe-area-inset-left))}
+.bordkop b{font-size:1.7rem;font-variant-numeric:tabular-nums}
+.bordvak{flex:1;min-height:0;display:flex;flex-direction:column}
+.bordploeg{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:8px 16px;text-align:center;overflow:hidden}
+.bordploeg strong{font-size:min(30vh,42vw);line-height:1;font-weight:800;font-variant-numeric:tabular-nums}
+.bordploeg span{font-size:1.15rem;font-weight:650;line-height:1.2;overflow-wrap:anywhere}
+.bordploeg:active{filter:brightness(.9)}.bordploeg:disabled{opacity:1}
+.bordvoet{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;padding:10px 12px calc(12px + env(safe-area-inset-bottom))}
+.bordlaatst{flex-basis:100%;text-align:center;margin:0;font-size:.95rem;min-height:1.4em}
+@media (orientation:landscape){.bordvak{flex-direction:row}.bordploeg strong{font-size:min(46vh,24vw)}.bordkop{padding-top:calc(2px + env(safe-area-inset-top));padding-bottom:2px}.bordvoet{padding-top:6px}.bordlaatst{flex-basis:auto;align-self:center}}
+@media (prefers-reduced-motion:no-preference){.bordploeg.raak strong{animation:raak .5s}@keyframes raak{40%{transform:scale(1.18)}}}
 #formdlg,#kiesdlg,#spelerdlg,#tipsdlg,#widgetdlg{width:100%;max-width:620px;height:100dvh;max-height:none}
 #formdlg form{min-height:100%;display:flex;flex-direction:column}
 #kiesdlg .inhoud,#spelerdlg .inhoud,#tipsdlg .inhoud,#widgetdlg .inhoud{padding:0 14px}
@@ -432,6 +446,7 @@ fieldset input:focus-visible+span{outline:3px solid var(--focus);outline-offset:
 <dialog id="deeldlg" aria-label="Wedstrijd delen"></dialog>
 <dialog id="agendadlg" aria-label="Matchen in je agenda zetten"></dialog>
 <dialog id="spelerdlg" aria-label="Speler"></dialog>
+<dialog id="borddlg" aria-label="Scorebord"></dialog>
 <dialog id="tipsdlg" aria-label="Mijn tips"></dialog>
 <dialog id="widgetdlg" aria-label="Widget en meldingen"></dialog>
 <input type="file" id="fotokies" accept="image/*" multiple hidden>
@@ -1784,7 +1799,7 @@ const vormen = {
   grafiek:'<path d="M5 20v-7M12 20V5M19 20v-10"/>',
   omlaag:'<path d="M6 9l6 6 6-6"/>', omhoog:'<path d="M6 15l6-6 6 6"/>',
   deel:'<path d="M12 15V4M8 7.500L12 3.500l4 4M7 11H5v9.500h14V11h-2"/>',
-  vink:'<path d="M5 12.500l4.500 4.500L19 7.500"/>',
+  groot:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>', vink:'<path d="M5 12.500l4.500 4.500L19 7.500"/>',
   links:'<path d="M15 5l-7 7 7 7"/>', rechts:'<path d="M9 5l7 7-7 7"/>',
   kalender:'<path d="M4 6h16v14H4zM4 10.500h16M8.500 3.500v4M15.500 3.500v4"/>',
   klok:'<circle cx="12" cy="12" r="8.500"/><path d="M12 7v5l3.500 2"/>',
@@ -1915,6 +1930,28 @@ function klokBlok(e, g){
   if (g.klok) return Date.now() - g.klok.start < KLOKMAX ? `<div class="chips" style="padding:4px 0 10px">${knop("verder", "Toch nog bezig")}</div>` : "";
   return e.datum === vandaag() && !e.status && !gespeeld(g) ? `<button class="rijknop" data-act="klok" data-w="start" data-id="${esc(g.id)}">${ic("klok")}<span>Aftrap<small class="stil" style="display:block">Start de klok, dan krijgt elke goal een minuut</small></span></button>` : "";
 }
+/* ---------- Scorebord: groot, om langs het veld op te tikken ----------
+   De thuisploeg staat eerst. Zolang het bord open is, vraagt de app je toestel om het scherm aan te houden. */
+let bordMatch = "", bordTik = 0, schermAan = null;
+async function schermWakker(){ try { if (!schermAan || schermAan.released) schermAan = await navigator.wakeLock?.request("screen"); if (!$("#borddlg").open) schermSlaap(); } catch (x) { console.warn(x); } }
+function schermSlaap(){ schermAan?.release().catch(() => {}); schermAan = null; }
+const bordKan = (e, g) => !g.off && !e.status && e.datum === vandaag();
+function bordKleuren(e, g){
+  const kl = c => clubMet.get(c)?.kleuren || [], ik = kl(mijnPloeg(e).c), zij = kl(e.type === "tornooi" ? g.club : e.club), a = ik[0] || STANDAARD[0];
+  const ver = (x, y) => rgb(x).reduce((n, v, i) => n + Math.abs(v - rgb(y)[i]), 0) > 140;
+  return {wij:a, zij:[...zij, "3a414b", "e6e8ed"].find(x => ver(x, a))};
+}
+function toonBord(raak){
+  const e = huidig(), g = e?.games.find(x => x.id === bordMatch), d = $("#borddlg"); if (!g) return d.close();
+  const bezig = isBezig(g), kan = bezig || gespeeld(g) && !g.klok, k = bordKleuren(e, g), l = verloopStanden(g).at(-1), naam = {wij:mijnPloeg(e).n, zij:(e.type === "tornooi" ? g.tegen : e.titel) || "Tegenstander"};
+  const vak = w => `<button class="bordploeg${raak === w ? " raak" : ""}" data-act="bordgoal" data-w="${w}" style="background:#${k[w]};color:${licht(k[w]) > .18 ? "#1d2126" : "#fff"}" ${kan ? "" : "disabled"} aria-label="${esc(`${naam[w]}: ${g[w] ?? 0}.${kan ? " Tik voor een goal" : ""}`)}"><strong>${g[w] ?? 0}</strong><span>${esc(naam[w])}</span></button>`;
+  const knop = (w, a, groot) => `<button class="${groot ? "groot" : "chip"}" data-act="klok" data-w="${w}" data-id="${esc(g.id)}">${a}</button>`;
+  const orde = e.type === "tornooi" || e.thuis ? ["wij", "zij"] : ["zij", "wij"];
+  d.innerHTML = `<div class="bord"><div class="bordkop"><button class="rond" data-act="sluit" aria-label="Scorebord sluiten">${ic("links")}</button>${bezig ? matchKlok(e, g) : `<b>${g.klok ? "Afgelopen" : gespeeld(g) ? "Score" : "Scorebord"}</b>`}<i></i></div>
+    <div class="bordvak">${orde.map(vak).join("")}</div>
+    <div class="bordvoet"><p class="bordlaatst stil" role="status">${l ? `Laatste goal: ${l.m ? l.m + "' " : ""}${esc(naam[l.w])}` : kan ? "Tik op een ploeg voor een goal" : g.klok ? "" : "Tik op Aftrap om te beginnen"}</p>
+    ${bezig ? (g.klok.van ? knop("pauze", "Pauze") : knop("verder", "Verder spelen")) + knop("eind", "Einde") : g.klok ? (Date.now() - g.klok.start < KLOKMAX ? knop("verder", "Toch nog bezig") : "") : gespeeld(g) ? "" : knop("start", "Aftrap", true)}${l && kan ? `<button class="chip" data-act="bordweg">Laatste goal weg</button>` : ""}</div></div>`;
+}
 /* Doelpunten met de stand erbij. Wat er al stond voor de aftrap, telt gewoon mee in de stand. */
 function verloopStanden(g){
   if (!g || g.off || !g.loop?.length || !gespeeld(g)) return [];
@@ -1930,7 +1967,7 @@ function wedstrijdBlok(e, g){
   const kop = e.type === "tornooi"
     ? `<div class="wedkop"><div><b>Tegen ${esc(g.tegen)}</b><div class="stil">${[g.uur, veldTekst(g.veld)].filter(Boolean).map(esc).join(", ")}</div></div><button class="chip" data-act="match" data-id="${esc(g.id)}">Wijzig</button></div>` : "";
   return `<div class="kaart" id="m-${esc(g.id)}" style="scroll-margin-top:110px">${kop}${teller(g,"wij",mijnPloeg(e).n, mijnPloeg(e).c)}${teller(g,"zij",e.type === "tornooi" ? g.tegen : e.titel, e.type === "tornooi" ? g.club : e.club)}
-    ${klokBlok(e, g)}${verloopLijst(e, g)}
+    ${klokBlok(e, g)}${bordKan(e, g) ? `<button class="rijknop" data-act="bord" data-id="${esc(g.id)}">${ic("groot")}<span>Groot scorebord</span>${ic("rechts")}</button>` : ""}${verloopLijst(e, g)}
     ${gespeeld(g) && !g.off ? `<div class="wis"><button class="chip" data-act="wis" data-id="${esc(g.id)}">Score wissen</button></div>` : ""}</div>`;
 }
 const rij = (act, icoon, tekst, extra = "") => `<button class="rijknop ${extra}" data-act="${act}">${ic(icoon)}<span>${esc(tekst)}</span>${ic("rechts")}</button>`;
@@ -2765,6 +2802,8 @@ $("#backupkies").addEventListener("change", async ev => {
 });
 
 /* ---------- Knoppen ---------- */
+$("#borddlg").addEventListener("close", schermSlaap);
+document.addEventListener("visibilitychange", () => { if (!document.hidden && $("#borddlg").open) schermWakker(); });
 const acties = {
   boven(){ scrollTo({top:0, behavior:scrollY > 5000 || matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth"}); },
   tab(b){
@@ -2982,8 +3021,14 @@ const acties = {
       if (d > 0) l.push({w:v, m:isBezig(g) ? klokMin(g.klok) : null}); else if (i >= 0) l.splice(i, 1);
       g.loop = l;
     }
-    await bewaar(e); return teken();
+    await bewaar(e); await teken(); if ($("#borddlg").open) toonBord(d > 0 ? v : "");
   },
+  bord(b){ bordMatch = b.dataset.id; bordTik = 0; toonBord(); $("#borddlg").showModal(); return schermWakker(); },
+  bordgoal(b){                                    // twee keer vlak na elkaar tikken telt als één goal
+    if (Date.now() - bordTik < 700) return; bordTik = Date.now();
+    return acties.score({dataset:{id:bordMatch, veld:b.dataset.w, d:1}});
+  },
+  bordweg(){ const l = huidig()?.games.find(x => x.id === bordMatch)?.loop?.at(-1); if (l) return acties.score({dataset:{id:bordMatch, veld:l.w, d:-1}}); },
   async klok(b){
     const e = huidig(), g = e?.games.find(x => x.id === b.dataset.id), w = b.dataset.w, nu = Date.now(); if (!g) return;
     if (w === "start") { if (g.klok) return; g.klok = {start:nu, van:nu, acc:0, eind:false}; if (!gespeeld(g)) g.wij = g.zij = g.eigen = 0; }
@@ -2994,7 +3039,7 @@ const acties = {
       if (w === "min" || w === "plus") k.acc = w === "plus" ? k.acc + 6e4 : k.acc - Math.min(6e4, kloktijd(k));
       g.klok = k;
     }
-    await bewaar(e); return teken();
+    await bewaar(e); await teken(); if ($("#borddlg").open) toonBord();
   },
   async wis(b){
     if (!confirm("De score van deze match wissen?")) return;
