@@ -273,6 +273,7 @@ button.reeks .ic{width:16px;height:16px}
 .zn{display:inline-block;box-sizing:border-box;min-width:22px;height:22px;line-height:22px;padding:0 3px;border-radius:6px;text-align:center;font-style:normal;font-weight:700;font-size:.8rem;color:#fff;background:var(--zk)}
 .z-op{--zk:#0c7a45}.z-cl{--zk:#1d4f91}.z-clv{--zk:#3a6fc4}.z-el{--zk:#b4540a}.z-ecl{--zk:#0b7285}.z-po{--zk:#6a4bb5}.z-af{--zk:#b3261e}
 .z-afr,.z-mog{background:none;color:var(--rood);border:2px solid currentColor;line-height:18px;padding:0 1px}.z-mog{border-style:dashed}
+.vblik{padding:14px 18px 8px}.vblik p{margin:0;display:flex;gap:12px;align-items:flex-start}.vblik p small{display:block;margin-top:3px}.vblik .embleem{flex:none;width:30px;height:30px}.vstaven{display:flex;gap:2px;align-items:flex-end;height:104px;margin-top:8px}.vstaven>div{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end}.vstaven i{width:100%;max-width:24px;border-radius:4px 4px 0 0;background:var(--zacht);opacity:.45}.vstaven i.in{background:var(--fel);opacity:1}.vstaven b{font-size:.78rem;margin-bottom:3px;white-space:nowrap}.vstaven small{font-size:.68rem;color:var(--zacht);border-top:1px solid var(--rand);width:100%;text-align:center;padding-top:3px;font-variant-numeric:tabular-nums}.vblik .vas{justify-content:center;font-size:.8rem;padding:4px 0}
 .kansen{padding:14px 18px 12px}.kansen>p{margin:0}.kdrie{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:12px 0 10px;text-align:center}.kdrie>div{min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px;border-radius:12px}.kdrie b{font-size:1.45rem;line-height:1.1;font-variant-numeric:tabular-nums}.kdrie span{font-size:.84rem;line-height:1.2;overflow-wrap:anywhere}.kdrie i{font-style:normal;width:28px;height:28px;display:grid;place-items:center;font-size:1.3rem}.kdrie .embleem{width:28px;height:28px}.kdrie .uitk{box-shadow:inset 0 0 0 2px var(--inkt)}
 .kbalk{display:flex;gap:2px;height:10px;border-radius:5px;overflow:hidden}.kbalk i{min-width:3px}.kbalk i:nth-child(1){background:var(--fel)}.kbalk i:nth-child(2){background:var(--zacht);opacity:.45}.kbalk i:nth-child(3){background:var(--inkt)}
 .inzet table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:.9rem;font-variant-numeric:tabular-nums;margin-top:6px}.inzet th,.inzet td{padding:9px 0 9px 6px;text-align:center;vertical-align:top}.inzet thead th{font-size:.78rem;font-weight:600;color:var(--zacht);padding-top:6px}
@@ -1171,7 +1172,7 @@ function soortKnoppen(r, keuzes, k){
 }
 function standDeel(r){
   const alg = r.standen.find(s => s.soort === "generalRanking") || r.standen[0], keuzes = [];
-  if (r.stand && alg) keuzes.push(["stand","Stand"], ["doel","Doelpunten"], ["meer","Meer of minder"], ["thuis","Thuis"], ["uit","Uit"], ["vorm","Vorm"], ...(verloop(r) ? [["perweek","Per week"]] : []), ...r.standen.filter(s => PERIODE[s.soort]).map(s => [s.soort, PERIODE[s.soort]]));
+  if (r.stand && alg) keuzes.push(["stand","Stand"], ["doel","Doelpunten"], ["meer","Meer of minder"], ["thuis","Thuis"], ["uit","Uit"], ["vorm","Vorm"], ...(eindKans(r) ? [["vooruit","Vooruitblik"]] : []), ...(verloop(r) ? [["perweek","Per week"]] : []), ...r.standen.filter(s => PERIODE[s.soort]).map(s => [s.soort, PERIODE[s.soort]]));
   if (r.stand && r.voorlopig) { keuzes[0][1] = r.voorlopig.live ? "Live stand" : "Voorlopig"; keuzes.splice(1, 0, ["officieel","Officieel"]); }
   if (alg && magReeks(r)) keuzes.splice(keuzes.findIndex(x => x[0] === "doel"), 0, ["schutters","Topschutters"]);
   if (r.stand && alg && r.l.some(m => m.hg !== null && !m.live)) keuzes.splice(keuzes.findIndex(x => x[0] === "doel"), 0, ["cijfers","Cijfers"]);
@@ -1183,6 +1184,7 @@ function standDeel(r){
   let t, onder = "", uitleg = "M: gespeeld, W: gewonnen, G: gelijk, V: verloren, +/-: doelpuntensaldo.";
   const gelijk = s => s.rijen.some((x, i) => i && x.op !== null && x.op === s.rijen[i - 1].op) ? " Bij evenveel punten en zeges beslist het doelpuntensaldo." : "";
   if (k === "doel") { t = tabel([["M","Matchen gespeeld"],["Voor","Doelpunten voor"],["Tegen","Doelpunten tegen"],["+/-","Doelpuntensaldo"]], [...alg.rijen].sort((a, b) => b.vo - a.vo).map(x => [{...x, p:null}, [n(x.m), n(x.vo), n(x.te), plus(x.ds)]]), r.cat); uitleg = "Gerangschikt op het aantal gemaakte doelpunten."; }
+  else if (k === "vooruit") ({t, uitleg} = vooruitDeel(r));
   else if (k === "cijfers") { t = ""; uitleg = "Berekend door de app uit de officiële uitslagen."; }
   else if (k === "fair") { t = tabel([["Fairplay","Fairplay in procent"]], [...alg.rijen].sort((a, b) => (b.fp ?? -1) - (a.fp ?? -1)).map(x => [{...x, p:null}, [x.fp === null ? "-" : x.fp + "%"]]), r.cat); uitleg = `Hoe hoger, hoe sportiever.${r.stand ? "" : " Voor deze leeftijd toont de bond bewust geen punten of scores."}`; }
   else if (k === "schutters") {                  // topschutters van de hele reeks, enkel bij eerste elftallen
@@ -1235,7 +1237,7 @@ function standDeel(r){
   }
   const af = r.l.filter(m => m.hg !== null && !m.live).sort(opMoment), goals = af.reduce((s, m) => s + m.hg + m.ag, 0), groot = [...af].sort((a, b) => Math.abs(b.hg - b.ag) - Math.abs(a.hg - a.ag))[0];
   const c = (i, a, b) => `<div class="info">${ic(i)}<span>${a}</span><b>${b}</b></div>`;
-  const wat = k === "vorm" ? `Vorm, laatste ${scherm.vormN || 5}${scherm.vormKant ? scherm.vormKant === "h" ? " thuis" : " uit" : ""}` : {stand:!r.voorlopig ? "Stand" : r.voorlopig.live ? "Live stand" : "Voorlopige stand", officieel:"Officiële stand", meer:`Matchen met ${scherm.meerN || 3} of meer doelpunten`, thuis:"Stand thuismatchen", uit:"Stand uitmatchen", perweek:`Stand na ${k === "perweek" ? datum((v => v.weken[Math.min(scherm.standWk ?? v.weken.length - 2, v.weken.length - 1)])(verloop(r)).d, {day:"numeric", month:"long"}) : ""}`}[k] || keuzes.find(x => x[0] === k)[1];
+  const wat = k === "vorm" ? `Vorm, laatste ${scherm.vormN || 5}${scherm.vormKant ? scherm.vormKant === "h" ? " thuis" : " uit" : ""}` : {vooruit:"Vooruitblik, verwachte punten", stand:!r.voorlopig ? "Stand" : r.voorlopig.live ? "Live stand" : "Voorlopige stand", officieel:"Officiële stand", meer:`Matchen met ${scherm.meerN || 3} of meer doelpunten`, thuis:"Stand thuismatchen", uit:"Stand uitmatchen", perweek:`Stand na ${k === "perweek" ? datum((v => v.weken[Math.min(scherm.standWk ?? v.weken.length - 2, v.weken.length - 1)])(verloop(r)).d, {day:"numeric", month:"long"}) : ""}`}[k] || keuzes.find(x => x[0] === k)[1];
   standBeeld = {...tabelNu, kern:k === "doel" || k === "meer" ? 1 : -1, wat, naam:r.naam, cat:r.cat, t:r.t};
   return `${soortKnoppen(r, keuzes, k)}<main style="padding-bottom:0">${k === "cijfers" ? "" : `${t}<p class="stil uitleg">${uitleg}</p>`}${k === "schutters" || k === "cijfers" ? "" : `<div class="kaart">${rij("deelstand","deel",k === "meer" ? "Tabel delen" : `${wat.split(",")[0]} delen`)}</div>`}${onder}
     ${k === "cijfers" ? `<h2>Cijfers van de reeks</h2><div class="kaart">${c("kalender","Matchen gespeeld",`${af.length} van ${r.l.length}`)}${c("bal","Doelpunten",goals)}${c("grafiek","Gemiddeld per match",(goals / af.length).toFixed(1).replace(".", ","))}${reeksAfloop(af)}${(v => v.length ? `<div class="info">${ic("bal")}<span>Vaakst gevallen uitslagen<small class="stil" style="display:block">${v.map(x => `${x[0]} (${x[1]} keer)`).join(", ")}</small></span></div>` : "")(vaakst(af))}${groot.hg !== groot.ag ? `<button class="rijknop" data-act="wed" data-id="${esc(groot.id)}">${ic("beker")}<span>Grootste verschil: ${groot.hg}-${groot.ag}<small class="stil" style="display:block">${esc(groot.h.n)} tegen ${esc(groot.a.n)}</small></span>${ic("rechts")}</button>` : ""}</div>${reeksRecords(r, alg.rijen, af)}<p class="stil uitleg">${uitleg} Tik op een ploeg voor al haar matchen.</p>` : ""}</main>`;
@@ -1859,16 +1861,61 @@ function toonTips(){
 }
 /* Kansen vooraf, enkel uit de uitslagen van deze reeks vóór de matchdag: hoeveel maakt en krijgt elke ploeg tegenover het gemiddelde, thuis en uit apart geteld.
    K trekt ploegen met weinig matchen naar het gemiddelde, SPREIDING laat ruimte voor uitschieters. Nagerekend op 2.760 gespeelde matchen: bij een kans van 75% gebeurde het ook in ongeveer 3 op de 4 gevallen. */
+const SPREIDING = 6;
+function krachten(l){
+  const K = 4, gem = k => l.reduce((s, x) => s + x[k], 0) / l.length, H = gem("hg"), A = gem("ag"); if (l.length < 10 || !H || !A) return null;
+  return {H, A, van:id => { let n = 0, voor = 0, tegen = 0; for (const x of l) if (x.h.id === id) { n++; voor += x.hg / H; tegen += x.ag / A; } else if (x.a.id === id) { n++; voor += x.ag / A; tegen += x.hg / H; } return {n, w:n + K, voor:(voor + K) / (n + K), tegen:(tegen + K) / (n + K)}; }};
+}
 function kansVan(m){
-  const r = m.ri?.startsWith("CHP_") && reeksen[m.ri], K = 4, SPREIDING = 6, MAX = 40; if (!r || m.st) return null;
-  const l = r.l.filter(x => x.id !== m.id && x.d < m.d && x.hg !== null && !x.live && !x.st), gem = k => l.reduce((s, x) => s + x[k], 0) / l.length, H = gem("hg"), A = gem("ag"); if (l.length < 10 || !H || !A) return null;
-  const kracht = id => { let n = 0, voor = 0, tegen = 0; for (const x of l) if (x.h.id === id) { n++; voor += x.hg / H; tegen += x.ag / A; } else if (x.a.id === id) { n++; voor += x.ag / A; tegen += x.hg / H; } return {n, voor:(voor + K) / (n + K), tegen:(tegen + K) / (n + K)}; };
-  const h = kracht(m.h.id), a = kracht(m.a.id); if (h.n < 4 || a.n < 4) return null;
+  const r = m.ri?.startsWith("CHP_") && reeksen[m.ri], MAX = 40; if (!r || m.st) return null;
+  const l = r.l.filter(x => x.id !== m.id && x.d < m.d && x.hg !== null && !x.live && !x.st), kr = krachten(l); if (!kr) return null;
+  const {H, A} = kr, h = kr.van(m.h.id), a = kr.van(m.a.id); if (h.n < 4 || a.n < 4) return null;
   const goals = mu => { const uit = []; let p = Math.pow(SPREIDING / (SPREIDING + mu), SPREIDING); for (let i = 0; i < MAX; i++) { uit.push(p); p *= (SPREIDING + i) / (i + 1) * mu / (mu + SPREIDING); } return uit; };
   const P = goals(Math.max(.15, H * h.voor * a.tegen)), Q = goals(Math.max(.15, A * a.voor * h.tegen)), k = [0, 0, 0]; P.forEach((p, i) => Q.forEach((q, j) => { k[i > j ? 0 : i === j ? 1 : 2] += p * q; }));
   const som = k[0] + k[1] + k[2], juist = k.map(x => x / som * 100), pct = juist.map(Math.floor);      // samen altijd precies 100
   juist.map((x, i) => [x - pct[i], i]).sort((x, y) => y[0] - x[0]).slice(0, 100 - pct[0] - pct[1] - pct[2]).forEach(([, i]) => pct[i]++);
   return {pct, n:l.length};
+}
+/* Vooruitblik: speelt de rest van het seizoen 2.000 keer na, vertrekkend van de stand van nu. De kracht van elke ploeg schommelt per keer wat mee, want die kennen we niet exact.
+   Nagerekend: met de uitslagen tot in het najaar 2026 de stand van eind december voorspeld in 40 reeksen. Een kans van 75% kwam in ongeveer 3 op de 4 gevallen uit.
+   De toevalsgetallen vertrekken altijd van hetzelfde punt, zodat de cijfers enkel wijzigen als er nieuwe uitslagen zijn. */
+const eindMap = new WeakMap(), KEREN = 2000;
+function eindKans(r){
+  if (!eindMap.has(r)) eindMap.set(r, eindReken(r)); return eindMap.get(r);
+}
+function eindReken(r){
+  const alg = r.stand && r.standen.find(s => s.soort === "generalRanking")?.rijen, id = Object.keys(reeksen).find(x => reeksen[x] === r); if (!alg || alg.length < 4 || !id?.startsWith("CHP_") || alg.some(x => [x.pt, x.w, x.vo, x.te].some(v => v === null))) return null;
+  const kr = krachten(r.l.filter(m => m.hg !== null && !m.live && !m.st)); if (!kr) return null;
+  const N = alg.length, nr = new Map(alg.map((x, i) => [x.id, i])), k = alg.map(x => kr.van(x.id)), open = r.l.filter(m => m.hg === null && !m.live && m.st !== "Forfait" && nr.has(m.h.id) && nr.has(m.a.id));
+  const rest = open.filter(m => !m.st || !open.some(x => !x.st && x.h.id === m.h.id && x.a.id === m.a.id)).map(m => [nr.get(m.h.id), nr.get(m.a.id)]);      // een uitgestelde match die al een nieuwe datum kreeg, telt één keer
+  if (!rest.length || k.some(x => x.n < 4)) return null;
+  let z = 20262027; const los = () => (z = z * 48271 % 2147483647) / 2147483647, klok = () => Math.sqrt(-2 * Math.log(los())) * Math.cos(2 * Math.PI * los()), midden = Math.sqrt((kr.H + kr.A) / 2);
+  const trek = mu => { const f = mu / (mu + SPREIDING); let u = los(), p = Math.pow(1 - f, SPREIDING), i = 0; while (u > p && i < 40) { u -= p; p *= (SPREIDING + i) / (i + 1) * f; i++; } return i; };
+  const tel = alg.map(() => new Array(N).fill(0)), som = new Array(N).fill(0);
+  for (let s = 0; s < KEREN; s++) {
+    const nu = alg.map((x, i) => { const sd = 1 / Math.sqrt(k[i].w) / midden, schud = () => Math.exp(sd * klok() - sd * sd / 2); return {i, pt:x.pt, w:x.w, vo:x.vo, te:x.te, v:k[i].voor * schud(), g:k[i].tegen * schud()}; });
+    for (const [h, a] of rest) { const x = nu[h], y = nu[a], g = trek(Math.max(.15, kr.H * x.v * y.g)), q = trek(Math.max(.15, kr.A * y.v * x.g)); x.vo += g; x.te += q; y.vo += q; y.te += g; if (g > q) { x.pt += 3; x.w++; } else if (g < q) { y.pt += 3; y.w++; } else { x.pt++; y.pt++; } }
+    nu.forEach(x => { som[x.i] += x.pt; });
+    nu.sort((a, b) => b.pt - a.pt || b.w - a.w || b.vo - b.te - a.vo + a.te || b.vo - a.vo || a.i - b.i).forEach((x, p) => tel[x.i][p]++);
+  }
+  const rijen = alg.map((x, i) => ({x, tel:tel[i], pt:som[i] / KEREN, gem:tel[i].reduce((s, n, p) => s + n * (p + 1), 0) / KEREN})).sort((a, b) => a.gem - b.gem || b.pt - a.pt);
+  return {rijen, rest:rest.length};
+}
+const kansPct = n => { const p = n / KEREN * 100; return !n ? "-" : p < 1 ? "<1%" : p > 99 ? ">99%" : Math.round(p) + "%"; };
+/* De kleinste aaneengesloten groep plaatsen die samen minstens 80% kans heeft */
+function plaatsTussen(tel){
+  let best = [0, tel.length - 1]; for (let a = 0; a < tel.length; a++) { let s = 0; for (let b = a; b < tel.length; b++) { s += tel[b]; if (s >= KEREN * .8) { if (b - a < best[1] - best[0]) best = [a, b]; break; } } }
+  return best;
+}
+function vooruitDeel(r){
+  const e = eindKans(r), N = e.rijen.length, id = Object.keys(reeksen).find(x => reeksen[x] === r), z = zoneRegel(id, r), past = z && N >= z.n[0] && N <= z.n[1] ? z.vak : [], plek = n => n < 0 ? N + n : n - 1, af = past.find(v => v[0] === "af"), po = past.find(v => v[0] === "po"), in_ = (x, v) => x.tel.slice(plek(v[1]), plek(v[2]) + 1).reduce((s, n) => s + n, 0);
+  const extra = af ? [["Zakt", "Kans om bij de zekere dalers te eindigen"], af] : po ? [["Play-off", `Kans op plaats ${po[1]} tot ${po[2]}`], po] : null;
+  const mijn = e.rijen.filter(({x}) => isFavTeam(x.id) || isFavClub(x.c)).slice(0, 2);
+  const blok = ({x, tel, pt}) => { const [a, b] = plaatsTussen(tel), top = Math.max(...tel), beste = tel.indexOf(top), n = tel.slice(a, b + 1).reduce((s, v) => s + v, 0);
+    return `<div class="kaart vblik"><p>${embleem(x.c)}<span><b>${esc(x.n)}</b> eindigt wellicht ${a === b ? `op plaats ${a + 1}` : `tussen plaats ${a + 1} en ${b + 1}`}<small class="stil">Kans daarop: ${kansPct(n)}. Nu ${x.p}e met ${aantal(x.pt, "punt", "punten")}.</small></span></p>
+      <div class="vstaven" role="img" aria-label="Kans per plaats, het hoogst voor plaats ${beste + 1}: ${Math.round(top / KEREN * 100)}%">${tel.map((v, i) => `<div>${i === beste ? `<b>${Math.round(v / KEREN * 100)}%</b>` : ""}<i class="${i >= a && i <= b ? "in" : ""}" style="height:${v ? Math.max(2, v / top * 64).toFixed(1) : 0}px"></i><small>${i + 1}</small></div>`).join("")}</div><p class="stil vas">Kans per plaats in de eindstand</p></div>`; };
+  const t = mijn.map(blok).join("") + tabel([["1e", "Kans om eerste te eindigen"], ...(extra ? [extra[0]] : []), ["Ptn", "Verwacht aantal punten op het einde"]], e.rijen.map(y => [{...y.x, p:null}, [kansPct(y.tel[0]), ...(extra ? [kansPct(in_(y, extra[1]))] : []), Math.round(y.pt)]]), r.cat);
+  return {t, uitleg:`Zo kan de reeks eindigen. De app speelt de ${e.rest} resterende matchen ${KEREN.toLocaleString("nl-BE")} keer na, op basis van de uitslagen tot nu. 1e: kans op de eerste plaats. ${af ? `Zakt: kans op ${N - plek(af[1]) === 1 ? "de laatste plaats" : `de laatste ${N - plek(af[1])} plaatsen`}, er kunnen nog dalers bijkomen. ` : extra ? `Play-off: ${extra[0][1].toLowerCase()}. ` : ""}Ptn: verwacht aantal punten. Een streepje betekent zo goed als uitgesloten. Het is een schatting: blessures, transfers${po && !af ? ", play-offs" : ""} en puntenaftrek die nog komt, tellen niet mee.`};
 }
 function kansBlok(m){
   const k = kansVan(m); if (!k) return "";
