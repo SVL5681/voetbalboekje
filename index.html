@@ -273,6 +273,7 @@ button.reeks .ic{width:16px;height:16px}
 .zn{display:inline-block;box-sizing:border-box;min-width:22px;height:22px;line-height:22px;padding:0 3px;border-radius:6px;text-align:center;font-style:normal;font-weight:700;font-size:.8rem;color:#fff;background:var(--zk)}
 .z-op{--zk:#0c7a45}.z-cl{--zk:#1d4f91}.z-clv{--zk:#3a6fc4}.z-el{--zk:#b4540a}.z-ecl{--zk:#0b7285}.z-po{--zk:#6a4bb5}.z-af{--zk:#b3261e}
 .z-afr,.z-mog{background:none;color:var(--rood);border:2px solid currentColor;line-height:18px;padding:0 1px}.z-mog{border-style:dashed}
+.kijker+.kijker{border-top:1px solid var(--rand)}.kijkr{margin:0;padding:11px 16px 0 48px;font-size:.86rem;line-height:1.3}.kijkr b{font-weight:650}.kijkr small{display:block;font-size:.8rem;color:var(--zacht)}.kijker .wed>button:last-child{padding-top:6px}
 .vblik{padding:14px 18px 8px}.vblik p{margin:0;display:flex;gap:12px;align-items:flex-start}.vblik p small{display:block;margin-top:3px}.vblik .embleem{flex:none;width:30px;height:30px}.vstaven{display:flex;gap:2px;align-items:flex-end;height:104px;margin-top:8px}.vstaven>div{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end}.vstaven i{width:100%;max-width:24px;border-radius:4px 4px 0 0;background:var(--zacht);opacity:.45}.vstaven i.in{background:var(--fel);opacity:1}.vstaven b{font-size:.78rem;margin-bottom:3px;white-space:nowrap}.vstaven small{font-size:.68rem;color:var(--zacht);border-top:1px solid var(--rand);width:100%;text-align:center;padding-top:3px;font-variant-numeric:tabular-nums}.vblik .vas{justify-content:center;font-size:.8rem;padding:4px 0}
 .kansen{padding:14px 18px 12px}.kansen>p{margin:0}.kdrie{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:12px 0 10px;text-align:center}.kdrie>div{min-width:0;display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px;border-radius:12px}.kdrie b{font-size:1.45rem;line-height:1.1;font-variant-numeric:tabular-nums}.kdrie span{font-size:.84rem;line-height:1.2;overflow-wrap:anywhere}.kdrie i{font-style:normal;width:28px;height:28px;display:grid;place-items:center;font-size:1.3rem}.kdrie .embleem{width:28px;height:28px}.kdrie .uitk{box-shadow:inset 0 0 0 2px var(--inkt)}
 .kbalk{display:flex;gap:2px;height:10px;border-radius:5px;overflow:hidden}.kbalk i{min-width:3px}.kbalk i:nth-child(1){background:var(--fel)}.kbalk i:nth-child(2){background:var(--zacht);opacity:.45}.kbalk i:nth-child(3){background:var(--inkt)}
@@ -1296,6 +1297,36 @@ function schemaDeel(id){
     <p class="stil bron">Schuif opzij voor de volgende ronde. De bond geeft geen rondes door: dit schema is afgeleid uit de kalender. Nieuwe wedstrijden verschijnen zodra de bond ze publiceert.</p>`;
 }
 /* Wedstrijden van een reeks per speelweek (maandag tot zondag). De bond geeft geen nummer van de speeldag, dus tonen we de echte datums. */
+/* In de kijker: de hoogstens drie opvallendste matchen van een dag of speelweek, met de reden erbij.
+   Nog te spelen: op basis van de stand en de kansen van nu. Gespeeld: hoe onverwacht was het? Grote nederlagen van jeugdploegen zetten we niet in de kijker. */
+function kijkReden(m){
+  const r = m.ri?.startsWith("CHP_") && reeksen[m.ri]; if (!r || m.st || m.live || isNu(m)) return null;
+  const k = kansVan(m), naam = x => esc(x.n);
+  if (m.hg !== null) {
+    if (k) { const [h, , a] = k.pct, nr = m.hg > m.ag ? 0 : m.hg === m.ag ? 1 : 2; if (nr === 1 ? Math.max(h, a) >= 60 : k.pct[nr] < 25) return [200 - k.pct[nr], nr === 1 ? "Verrassend gelijkspel" : "Verrassing", nr === 1 ? `${naam(h > a ? m.h : m.a)} had vooraf ${Math.max(h, a)}% kans om te winnen` : `${naam(nr ? m.a : m.h)} had vooraf maar ${k.pct[nr]}% kans om te winnen`]; }
+    const g = m.hg + m.ag, v = Math.abs(m.hg - m.ag); if (g >= 7 && v <= 2) return [90 + g, "Spektakel", `${g} doelpunten, ${v ? `en maar ${v} verschil` : "en toch gelijk"}`];
+    return magCat(r.cat) && v >= 5 ? [60 + v, "Ruimste zege", `${naam(m.hg > m.ag ? m.h : m.a)} won met ${v} doelpunten verschil`] : null;
+  }
+  if (m.d < vandaag()) return null;
+  const alg = r.stand ? r.standen.find(s => s.soort === "generalRanking")?.rijen : null, x = alg?.find(q => q.id === m.h.id), y = alg?.find(q => q.id === m.a.id);
+  if (x && y && x.m > 2 && y.m > 2 && x.pt !== null && y.pt !== null) {
+    const z = zones(r, alg), rood = q => z ? ["af","afr","mog"].includes(z.per.get(q.id)?.[0]) : q.p > alg.length - 3, top = Math.max(3, Math.round(alg.length / 4)), d = Math.abs(x.pt - y.pt), punten = d ? `${aantal(d, "punt", "punten")} verschil` : "evenveel punten", wie = `Nu ${x.p}e tegen ${y.p}e, ${punten}`;
+    if (x.p <= top && y.p <= top) return [200 - 6 * (x.p + y.p) - d, "Topper", wie];
+    if (rood(x) && rood(y) || (rood(x) || rood(y)) && d <= 3 && Math.min(x.p, y.p) > alg.length / 2) return [120 - 3 * d, z ? "Belangrijk om erin te blijven" : "Onderaan in de stand", wie];
+    if (d <= 2 && Math.abs(x.p - y.p) <= 2) return [90 - 5 * d - Math.min(x.p, y.p), "Buren in de stand", wie];
+  }
+  return k && Math.max(...k.pct) <= 42 ? [70 - Math.max(...k.pct), "Aan elkaar gewaagd", `${k.pct[0]}% thuis, ${k.pct[1]}% gelijk, ${k.pct[2]}% uit`] : null;
+}
+function kijker(l, metReeks){
+  if (l.length < 4) return ""; const x = l.map(m => [kijkReden(m), m]).filter(y => y[0]).sort((a, b) => b[0][0] - a[0][0] || opMoment(a[1], b[1])).slice(0, 3);
+  return x.length ? `<h2>In de kijker</h2><div class="lijst">${x.map(([w, m]) => `<div class="kijker"><p class="kijkr"><b>${w[1]}</b><small>${metReeks ? esc(m.r) + ". " : ""}${w[2]}</small></p>${matchRij(m, !metReeks)}</div>`).join("")}</div>` : "";
+}
+/* Voor de Agenda zijn de reeksen van die dag nodig. Hoogstens zes per dag, elke reeks één keer, volwassenen eerst. */
+const kijkGevraagd = new Set();
+function laadKijker(l){
+  if (l.length < 4) return; const n = [...new Set([...l].sort((a, b) => catOrde(b.cat) - catOrde(a.cat)).filter(m => m.toon && m.ri?.startsWith("CHP_") && !m.st).map(m => m.ri))].slice(0, 6).filter(id => !reeksen[id] && !kijkGevraagd.has(id));
+  n.forEach(id => kijkGevraagd.add(id)); (async () => { for (const id of n) await laadReeks(id); })().catch(console.warn);
+}
 function perWeek(l, leeg, som = weekSom, van){
   if (!l.length) return `<p class="leeg">${leeg}</p>`;
   const w = new Map(); for (const m of l) { const k = maandag(m.d); w.has(k) ? w.get(k).push(m) : w.set(k, [m]); }
@@ -1305,6 +1336,7 @@ function perWeek(l, leeg, som = weekSom, van){
   const chip = (k, t) => `<button class="chip" data-act="week" data-w="${k}" aria-pressed="${k === keuze}">${t}</button>`, toon = keuze === "alles" ? l : w.get(keuze);
   return `<div class="filters" role="group" aria-label="Speelweek">${chip("alles", "Alles")}${[...w].map(([k, x]) => chip(k, naam(x))).join("")}</div>${som(toon)}${perDag(toon, null, van)}`;
 }
+const weekKijk = l => { const k = l.length && maandag(l[0].d) === maandag(l.at(-1).d) ? kijker(l) : ""; return k && k + "<h2>Alle matchen</h2>"; };
 function weekSom(l){
   const g = l.filter(m => m.hg !== null && !m.live), n = g.reduce((s, m) => s + m.hg + m.ag, 0), c = x => x.toLocaleString("nl-BE", {maximumFractionDigits:1});
   return g.length ? `<p class="stil weeksom">${g.length} ${g.length === 1 ? "uitslag" : "uitslagen"}, ${n} ${n === 1 ? "goal" : "goals"}${g.length > 1 ? `, gemiddeld ${c(n / g.length)} per match` : ""}</p>` : "";
@@ -1317,7 +1349,7 @@ function reeksInhoud(id, fav){
   return `<main style="padding-bottom:0"><div class="keuze${oefen ? " twee" : schema ? " vier" : ""}" role="group" aria-label="Wat tonen">${schema ? knop("schema", "Schema") : oefen ? "" : knop("stand", r && !r.toonStand && !r.fair ? "Ploegen" : "Stand")}${knop("uitslagen", "Uitslagen")}${knop("programma", "Programma")}${schema ? knop("ploegen", "Ploegen") : ""}</div></main>` +
     (oefen ? `<p class="stil bron" style="padding-top:0">Alle vriendschappelijke matchen van deze leeftijd in heel het land.</p>` : "") +
     (!r ? `<p class="leeg">${laden ? "Even geduld, de reeks komt binnen" : fout ? "De reeks ophalen is niet gelukt" : ""}</p>`
-      : d === "schema" ? schemaDeel(id) : d === "stand" || d === "ploegen" ? (mijnIn(r, fav).length > 1 ? standDeel(r) + standVan(r, fav) : standVan(r, fav) + standDeel(r) + (x => x ? `<main style="padding-bottom:0">${verloopBlok(r, x.id)}</main>` : "")(mijnIn(r, fav)[0])) : d === "uitslagen" ? perWeek(voorbij, "Nog niets gespeeld") : perWeek(straks, "Geen wedstrijden meer gepland")) + (r && d !== "stand" && d !== "ploegen" ? geenScore(r.l) : "") +
+      : d === "schema" ? schemaDeel(id) : d === "stand" || d === "ploegen" ? (mijnIn(r, fav).length > 1 ? standDeel(r) + standVan(r, fav) : standVan(r, fav) + standDeel(r) + (x => x ? `<main style="padding-bottom:0">${verloopBlok(r, x.id)}</main>` : "")(mijnIn(r, fav)[0])) : d === "uitslagen" ? perWeek(voorbij, "Nog niets gespeeld", x => weekSom(x) + weekKijk(x)) : perWeek(straks, "Geen wedstrijden meer gepland", x => weekSom(x) + weekKijk(x))) + (r && d !== "stand" && d !== "ploegen" ? geenScore(r.l) : "") +
     `<p class="stil bron">${laden ? "Gegevens worden opgehaald…" : fout ? `Ophalen is niet gelukt. ${uur ? `Je ziet de gegevens van ${uur}.` : foutTekst()}` : uur ? `Bron: Voetbal Vlaanderen / KBVB, opgehaald ${uur}.` : ""} <button class="link" data-act="ververs">Vernieuwen</button></p>`;
 }
 /* Opvallend: lopende reeksen van een ploeg, geteld vanaf de laatste match. Ontbreekt er een uitslag, dan stopt de telling daar. */
@@ -2267,6 +2299,7 @@ function agenda(){
   }
   const per = scherm.maand ? "maand" : "week";
   const vanDag = events.filter(e => e.datum === s), msDag = ms.filter(m => m.d === s), opDag = dagNu = dagFilter(vanDag, msDag), uurNu = nu + new Date().toTimeString().slice(0, 5);
+  laadKijker(msDag);
   const volgend = events.filter(e => e.datum >= nu && !e.status).sort(opTijd)[0]?.id || ms.find(m => m.d + m.u >= uurNu && !m.st)?.id;
   const terug = scherm.deel === "voorbij", past = d => terug ? d < nu : d >= nu, alleN = events.length + ms.length, voorbijN = som(d => d < nu);
   const lijst = dagen(events.filter(e => past(e.datum)), ms.filter(m => past(m.d)), volgend, terug);
@@ -2279,7 +2312,7 @@ function agenda(){
     <div class="week${scherm.maand ? " maand" : ""}">${["MA","DI","WO","DO","VR","ZA","ZO"].map(d => `<span aria-hidden="true">${d}</span>`).join("")}${knoppen}</div>
     <button class="greep" data-act="maand" tabindex="-1" aria-hidden="true"></button></header>
     ${tip()}${gevondenKaart()}${leeftijdRij()}${s >= nu ? volgendeKaart(s) : ""}${s === nu && !scherm.maand ? nieuwsBlok() : ""}${vanDag.length && msDag.length || meerReeksen(msDag) ? `<div class="nieuwskop"><h2>${langeDatum(s)}</h2>${sorteerKnop()}</div>` : `<h2>${langeDatum(s)}</h2>`}
-    ${opDag.rij}<div class="lijst">${dagInhoud(opDag.evs, opDag.ms, volgend) || `<p class="leeg">Geen voetbal op deze dag</p>`}</div>
+    ${(k => k && k + "<h2>Alle matchen van de dag</h2>")(opDag.keuze ? "" : kijker(msDag, true))}${opDag.rij}<div class="lijst">${dagInhoud(opDag.evs, opDag.ms, volgend) || `<p class="leeg">Geen voetbal op deze dag</p>`}</div>
     ${(k => k > 1 ? `<main style="padding:14px 14px 0"><div class="kaart">${rij("deeldag","deel",opDag.keuze ? `Deel deze ${k} matchen` : "Deel deze speeldag")}</div></main>` : "")(opDag.evs.length + opDag.ms.length)}
     ${geenFavs() && !events.length ? `<main style="padding:16px 14px 0">${welkom()}</main>` : ""}
     <div class="nieuwskop" id="allewed"><h2>Alle wedstrijden</h2>${ms.length ? sorteerKnop() : ""}</div><main style="padding-bottom:0">${zoekKnop}<div class="keuze twee" role="group" aria-label="Wanneer"><button data-act="periode" data-w="komend" aria-pressed="${!terug}">Komend (${alleN - voorbijN})</button><button data-act="periode" data-w="voorbij" aria-pressed="${terug}">Voorbij (${voorbijN})</button></div></main>
