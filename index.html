@@ -567,7 +567,7 @@ function eigenRij(x){
 const eigenBlok = () => favs.eigen.length ? `<h2>Zelf bijgehouden</h2><div class="kaart">${favs.eigen.map(eigenRij).join("")}</div>` : "";
 /* Cijfers van een zelf bijgehouden ploeg, enkel uit de scores die je zelf invulde. Een seizoen begint op 1 juli. */
 /* Alle gespeelde matchen uit je eigen afspraken, die van een tornooi elk apart en op uur */
-const eigenMatchen = l => l.flatMap(e => (e.type === "tornooi" ? opUur(e.games) : e.games).filter(y => gespeeld(y) && !isBezig(y)).map(y => ({e, wij:y.wij, zij:y.zij, u:y.wij > y.zij ? "W" : y.wij < y.zij ? "V" : "G", waar:e.type === "tornooi" ? "t" : e.thuis ? "h" : "a", tegen:e.type === "tornooi" ? y.tegen || "" : e.titel, club:(e.type === "tornooi" ? y.club : e.club) || ""})));
+const eigenMatchen = l => l.flatMap(e => (e.type === "tornooi" ? opUur(e.games) : e.games).filter(y => gespeeld(y) && !isBezig(y)).map(y => ({e, g:y, wij:y.wij, zij:y.zij, u:y.wij > y.zij ? "W" : y.wij < y.zij ? "V" : "G", waar:e.type === "tornooi" ? "t" : e.thuis ? "h" : "a", tegen:e.type === "tornooi" ? y.tegen || "" : e.titel, club:(e.type === "tornooi" ? y.club : e.club) || ""})));
 /* "FC Essen" en "FC Essen U6" zijn dezelfde tegenstander: je ploeg speelt altijd tegen haar eigen leeftijd */
 const tegenSleutel = s => vlak(String(s || "").replace(/\bu\s?\d{1,2}\b/gi, " ")) || vlak(String(s || ""));
 /* Vorige tegenstanders als suggestie bij het typen, de recentste eerst */
@@ -585,6 +585,18 @@ function eigenDuels(e){
   const deel = [...tegen].map(([k, n]) => [n, alle.filter(y => tegenSleutel(y.tegen) === k)]).filter(x => x[1].length), tel = (l, u) => l.filter(y => y.u === u).length;
   return deel.length ? `<h2>Onderlinge matchen</h2>${deel.map(([n, l]) => `<div class="kaart"><div class="info">${ic("grafiek")}<span>Tegen ${esc(n)}<small class="stil" style="display:block">${[[tel(l, "W"), "gewonnen"], [tel(l, "G"), "gelijk"], [tel(l, "V"), "verloren"]].filter(x => x[0]).map(x => x.join(" ")).join(", ")}</small></span></div>${l.slice(0, 5).map(y => `<button class="kortrij" data-act="open" data-id="${esc(y.e.id)}"><span class="stil">${datum(y.e.datum, {day:"numeric", month:"short"})}<small>${y.e.datum.slice(0, 4)}</small></span><span>${y.waar === "t" ? esc(y.e.titel) : y.waar === "h" ? "Thuis" : "Uit"}</span><b>${y.wij} - ${y.zij}</b><i class="v${y.u}" role="img" aria-label="${VORM[y.u]}">${y.u}</i></button>`).join("")}${l.length > 5 ? `<p class="stil" style="padding:10px 0;font-size:.88rem">En nog ${l.length - 5} oudere</p>` : ""}</div>`).join("")}<p class="stil bron" style="padding-top:0">Uit je eigen ingevulde scores. De score van je eigen ploeg staat eerst.</p>` : "";
 }
+/* Wanneer vallen de goals? Enkel uit matchen waar de klok liep, want alleen dan is de minuut bekend. l = uit eigenMatchen */
+function goalMinuten(l){
+  const goals = l.flatMap(y => y.g.off ? [] : (y.g.loop || []).filter(q => q.m > 0)); if (goals.length < 3) return "";
+  const max = Math.max(...goals.map(q => q.m)), stap = max <= 30 ? 5 : max <= 60 ? 10 : 15, n = Math.ceil(max / stap), per = w => Array.from({length:n}, (_, i) => goals.filter(q => q.w === w && Math.ceil(q.m / stap) === i + 1).length);
+  const voor = per("wij"), tegen = per("zij"), top = Math.max(...voor, ...tegen), matchen = l.filter(y => !y.g.off && y.g.loop?.some(q => q.m > 0)).length;
+  /* Wie scoorde eerst? Dat weten we enkel als alle goals van die match in het verloop staan */
+  const vol = l.filter(y => !y.g.off && y.g.loop?.length && y.g.loop.length === y.wij + y.zij), rij = (w, i, a) => { const z = vol.filter(y => y.g.loop[0].w === w), tel = u => z.filter(y => y.u === u).length; return z.length ? `<div class="info">${ic(i)}<span>${a}<small class="stil" style="display:block">${z.length} ${z.length === 1 ? "match" : "matchen"}: gewonnen, gelijk, verloren</small></span><b>${tel("W")}-${tel("G")}-${tel("V")}</b></div>` : ""; };
+  const eerst = rij("wij", "omhoog", "Als wij eerst scoren") + rij("zij", "omlaag", "Als zij eerst scoren");
+  return `<h2>Wanneer vallen de goals?</h2><div class="kaart vgl"><div class="vglkop"><span><b>Voor</b></span><span><b>Tegen</b></span></div>
+    ${voor.map((x, i) => { const y = tegen[i], w = v => v / top * 100; return `<div class="vglrij"><div><b class="${x > y ? "top" : ""}">${x}</b><span>${i * stap + 1}' tot ${(i + 1) * stap}'</span><b class="${y > x ? "top" : ""}">${y}</b></div><div class="vglbalk" aria-hidden="true"><i><u class="${x > y ? "top" : ""}" style="width:${w(x)}%"></u></i><i><u class="${y > x ? "top" : ""}" style="width:${w(y)}%"></u></i></div></div>`; }).join("")}</div>
+    ${eerst ? `<div class="kaart">${eerst}</div>` : ""}<p class="stil bron">Uit ${goals.length} goals in ${matchen} ${matchen === 1 ? "match" : "matchen"} waar de klok liep.</p>`;
+}
 function eigenCijfers(x, eigen = eigenEvents(x)){
   const nu = vandaag(), sz = seizoenVan(nu), l = eigen.filter(e => seizoenVan(e.datum) === sz && !e.status).sort(opTijd);
   const g = eigenMatchen(l);
@@ -601,6 +613,7 @@ function eigenCijfers(x, eigen = eigenEvents(x)){
   return `${nog}<h2>Cijfers dit seizoen</h2><div class="kaart"><div class="info">${ic("grafiek")}<span>${b.m < 5 ? "Vorm" : "Laatste vijf"}</span><span class="vorm" role="group" aria-label="Laatste matchen">${g.slice(-5).map(y => `<button data-act="open" data-id="${esc(y.e.id)}" aria-label="${esc(`${VORM[y.u]}, ${y.wij} - ${y.zij} tegen ${y.tegen || "onbekende ploeg"}`)}"><i class="v${y.u}">${y.u}</i></button>`).join("")}</span></div>
     ${c("kalender", "Matchen gespeeld", b.m)}${c("beker", "Gewonnen, gelijk, verloren", wgv(b))}${c("bal", "Doelpunten voor en tegen", `${b.vo} - ${b.te}`)}${c("bal", "Gemiddeld per match", `${gem(b.vo)} - ${gem(b.te)}`)}${waar("h", "Thuis")}${waar("a", "Uit")}${waar("t", "Op tornooien")}</div>
     ${goed.length ? `<h2>Opvallend</h2><div class="kaart">${opvallendRijen(goed.map(y => [true, y]))}</div>` : ""}
+    ${goalMinuten(g)}
     ${ploegen.length ? `<h2>Tegenstanders</h2><div class="kaart">${ploegen.map(z => { const s = tel(z), y = z.at(-1), club = z.findLast(q => q.club)?.club; return `<button class="rijknop" data-act="open" data-id="${esc(y.e.id)}">${club ? embleem(club) : ic("ploeg")}<span><b>${esc(y.tegen)}</b><small class="stil" style="display:block">${s.m === 1 ? datum(y.e.datum, {day:"numeric", month:"long"}) : `${s.m} matchen, ${wgv(s)}, laatst ${datum(y.e.datum, {day:"numeric", month:"long"})}`}</small></span><b>${s.m === 1 ? `${s.vo} - ${s.te}` : `${y.wij} - ${y.zij}`}</b>${ic("rechts")}</button>`; }).join("")}</div>` : ""}
     <p class="stil bron">Berekend uit de scores die je zelf invulde, sinds 1 juli ${sz}. De score van je eigen ploeg staat altijd eerst.</p>`;
 }
