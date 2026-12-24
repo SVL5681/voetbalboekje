@@ -277,6 +277,9 @@ button.reeks .ic{width:16px;height:16px}
 .inzet tbody tr{border-top:1px solid var(--rand)}.inzet tbody th{text-align:left;font-weight:500;padding-left:0;line-height:22px}.inzet thead td{width:62px}.inzet thead th span{display:block;line-height:1.2;margin-top:4px;color:var(--inkt)}.inzet .embleem{width:26px;height:26px;margin:0 auto}.inzet td{font-weight:600;line-height:22px}
 .inzet small.op,.inzet small.neer{display:block;font-size:.68rem;line-height:1.2;margin-top:2px;font-weight:700}
 .stand td.slot{position:relative}.ster1{position:absolute;right:-7px;top:50%;margin-top:-.9em}.straf{margin-bottom:0}
+.afloop{padding:12px 0 14px;border-top:1px solid var(--rand)}.afloop>i{display:flex;gap:2px;height:10px;border-radius:5px;overflow:hidden}.afloop u{display:block;min-width:2px}.afloop .af-h{background:var(--lijn)}.afloop .af-g{background:var(--grijs)}.afloop .af-a{background:var(--blauw)}
+.afloop ul{list-style:none;display:flex;justify-content:space-between;gap:8px;margin:9px 0 0;padding:0;font-size:.86rem}.afloop li b{display:block;font-size:1.05rem;font-variant-numeric:tabular-nums}.afloop li u{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px}
+.record .embleem{width:26px;height:26px;flex:none}.record>b{white-space:nowrap}
 .zlijst{list-style:none;margin:0 0 4px;padding:6px 0}.zlijst li{display:flex;gap:10px;align-items:baseline;padding:5px 0;font-size:.9rem}.zlijst .zn{flex:none}.zlijst small{display:block;color:var(--zacht)}
 .kaart.zuitleg{margin-top:10px}.zuitleg p{font-size:.84rem;padding:0 0 10px;margin:0}
 .stand td{padding:0 0 0 7px;text-align:right;white-space:nowrap}
@@ -1124,11 +1127,38 @@ function tabel(koppen, rijen, cat, bew, zn){
   return `<div class="kaart stand"><table><thead><tr><th scope="col"><span class="weg">Plaats</span></th><th scope="col" class="ploeg">Ploeg</th>${koppen.map(([k, uit]) => `<th scope="col"><abbr title="${uit}">${k}</abbr></th>`).join("")}</tr></thead><tbody>
     ${rijen.map(([x, cijfers], i) => `<tr${x.id === scherm.ploeg?.id || duo.includes(x.id) || isFavTeam(x.id) || isFavClub(x.c) ? ` class="eigen"` : ""}><td>${(v => v ? `<i class="zn z-${v[0]}" title="${esc(v[1])}">${x.p ?? i + 1}<span class="weg">, ${esc(v[1])}</span></i>` : x.p ?? i + 1)(zn?.per.get(x.id))}${bew ? pijl(bew.per.get(x.id)) : ""}</td><th scope="row"><button data-act="ploegvan" data-id="${esc(x.id)}" data-club="${esc(x.c)}" data-naam="${esc(cat)}">${embleem(x.c)}<span>${esc(x.n)}</span></button></th>${cijfers.map((c, j) => `<td${j === cijfers.length - 1 ? ` class="slot"` : ""}>${c}${zn !== undefined && j === cijfers.length - 1 && strafVan(x) ? `<span aria-hidden="true" class="ster1">*</span>` : ""}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
 }
+/* Wie wint er meestal, en welke ploegen springen eruit? Enkel ploegen, uit de officiële uitslagen. af = afgelopen matchen, op datum. */
+function reeksAfloop(af){
+  const n = [["h","Thuis wint",af.filter(m => m.hg > m.ag).length],["g","Gelijk",af.filter(m => m.hg === m.ag).length],["a","Uit wint",af.filter(m => m.hg < m.ag).length]];
+  const pct = n.map(x => Math.floor(x[2] / af.length * 100)), rest = n.map((x, i) => [x[2] / af.length * 100 - pct[i], i]).sort((a, b) => b[0] - a[0]);      // samen altijd precies 100
+  for (let i = 0, te = 100 - pct[0] - pct[1] - pct[2]; i < te; i++) pct[rest[i][1]]++;
+  return `<div class="afloop"><i aria-hidden="true">${n.filter(x => x[2]).map(x => `<u class="af-${x[0]}" style="flex:${x[2]}"></u>`).join("")}</i><ul>${n.map(([k, w, x], i) => `<li><b>${pct[i]}%</b><u class="af-${k}" aria-hidden="true"></u>${w}<span class="stil"> (${x})</span></li>`).join("")}</ul></div>`;
+}
+function reeksRecords(r, ploegen, af){
+  const l = ploegen.map(x => { const g = af.filter(m => m.h.id === x.id || m.a.id === x.id).map(m => m.h.id === x.id ? [m.hg, m.ag] : [m.ag, m.hg]), rij = f => { let n = 0; for (let i = g.length - 1; i >= 0 && f(g[i]); i--) n++; return n; };
+    return {x, m:g.length, vo:g.reduce((s, y) => s + y[0], 0) / g.length, te:g.reduce((s, y) => s + y[1], 0) / g.length, nul:g.filter(y => !y[1]).length, w:rij(y => y[0] > y[1]), ong:rij(y => y[0] >= y[1]), zonder:rij(y => y[0] <= y[1])}; }).filter(y => y.m > 2);
+  if (l.length < 2) return "";
+  const gem = v => v.toFixed(1).replace(".", ","), op = v => `${v} op rij`;
+  const regel = (wat, k, toon, min = 0, laag) => {
+    const v = (laag ? Math.min : Math.max)(...l.map(y => y[k])), wie = l.filter(y => y[k] === v).map(y => y.x); if (v < min || wie.length > l.length / 2) return "";
+    const tekst = `<span>${wat}<small class="stil" style="display:block">${wie.slice(0, 2).map(x => esc(x.n)).join(wie.length > 2 ? ", " : " en ")}${wie.length > 2 ? ` en nog ${wie.length - 2}` : ""}</small></span><b>${toon(v)}</b>`, een = wie.length === 1 && wie[0];
+    return een ? `<button class="rijknop record" data-act="ploegvan" data-id="${esc(een.id)}" data-club="${esc(een.c)}" data-naam="${esc(r.cat)}">${embleem(een.c)}${tekst}${ic("rechts")}</button>` : `<div class="info record">${ic("ploeg")}${tekst}</div>`;
+  };
+  const seizoen = regel("Meeste goals per match", "vo", gem) + regel("Minste tegengoals per match", "te", gem, 0, true) + regel("Vaakst geen tegengoal", "nul", v => `${v} keer`, 1);
+  const nu = regel("Langste reeks zeges", "w", op, 2) + regel("Langst ongeslagen", "ong", op, 3) + regel("Langst zonder zege", "zonder", op, 3);
+  return (seizoen ? `<h2>Uitblinkers</h2><div class="kaart">${seizoen}</div>` : "") + (nu ? `<h2>Op dit moment</h2><div class="kaart">${nu}</div>` : "");
+}
+/* De uitslagen die het vaakst vallen, met de goals van de thuisploeg eerst */
+function vaakst(af){
+  const n = new Map(); af.forEach(m => n.set(`${m.hg}-${m.ag}`, (n.get(`${m.hg}-${m.ag}`) || 0) + 1));
+  return [...n].filter(x => x[1] > 1).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 3);
+}
 function standDeel(r){
   const alg = r.standen.find(s => s.soort === "generalRanking") || r.standen[0], keuzes = [];
   if (r.stand && alg) keuzes.push(["stand","Stand"], ["doel","Doelpunten"], ["meer","Meer of minder"], ["thuis","Thuis"], ["uit","Uit"], ["vorm","Vorm"], ...r.standen.filter(s => PERIODE[s.soort]).map(s => [s.soort, PERIODE[s.soort]]));
   if (r.stand && r.voorlopig) { keuzes[0][1] = r.voorlopig.live ? "Live stand" : "Voorlopig"; keuzes.splice(1, 0, ["officieel","Officieel"]); }
   if (alg && magReeks(r)) keuzes.splice(keuzes.findIndex(x => x[0] === "doel"), 0, ["schutters","Topschutters"]);
+  if (r.stand && alg && r.l.some(m => m.hg !== null && !m.live)) keuzes.splice(keuzes.findIndex(x => x[0] === "doel"), 0, ["cijfers","Cijfers"]);
   if (r.fair && alg) keuzes.push(["fair","Fairplay"]);
   if (!keuzes.length) return `<p class="stil bron">${r.toonStand ? "De stand verschijnt hier zodra de eerste matchen gespeeld zijn." : "Voor deze leeftijd maakt de bond bewust geen stand."}</p>
     <main><div class="kaart">${r.ploegen.map(t => `<button class="rijknop" data-act="ploegvan" data-id="${esc(t.id)}" data-club="${esc(t.c)}" data-naam="${esc(r.cat)}">${embleem(t.c)}<span>${isFavTeam(t.id) || isFavClub(t.c) ? `<b>${esc(t.n)}</b>` : esc(t.n)}</span>${ic("rechts")}</button>`).join("")}</div></main>`;
@@ -1137,6 +1167,7 @@ function standDeel(r){
   let t, uitleg = "M: gespeeld, W: gewonnen, G: gelijk, V: verloren, +/-: doelpuntensaldo.";
   const gelijk = s => s.rijen.some((x, i) => i && x.op !== null && x.op === s.rijen[i - 1].op) ? " Bij evenveel punten en zeges beslist het doelpuntensaldo." : "";
   if (k === "doel") { t = tabel([["M","Matchen gespeeld"],["Voor","Doelpunten voor"],["Tegen","Doelpunten tegen"],["+/-","Doelpuntensaldo"]], [...alg.rijen].sort((a, b) => b.vo - a.vo).map(x => [{...x, p:null}, [n(x.m), n(x.vo), n(x.te), plus(x.ds)]]), r.cat); uitleg = "Gerangschikt op het aantal gemaakte doelpunten."; }
+  else if (k === "cijfers") { t = ""; uitleg = "Berekend door de app uit de officiële uitslagen."; }
   else if (k === "fair") { t = tabel([["Fairplay","Fairplay in procent"]], [...alg.rijen].sort((a, b) => (b.fp ?? -1) - (a.fp ?? -1)).map(x => [{...x, p:null}, [x.fp === null ? "-" : x.fp + "%"]]), r.cat); uitleg = `Hoe hoger, hoe sportiever.${r.stand ? "" : " Voor deze leeftijd toont de bond bewust geen punten of scores."}`; }
   else if (k === "schutters") {                  // topschutters van de hele reeks, enkel bij eerste elftallen
     const rid = Object.keys(reeksen).find(x => reeksen[x] === r), ids = alg.rijen.map(x => x.id); haalBladen(rid, ids);
@@ -1178,12 +1209,12 @@ function standDeel(r){
     const {n, live} = r.voorlopig, af = n - live;
     t = `<p class="voorlopig"><b>${live ? "Live stand" : "Voorlopige stand"}</b> ${[live && `${live} ${live === 1 ? "match is" : "matchen zijn"} bezig en ${live === 1 ? "telt" : "tellen"} al mee.`, af && `${af} ${af === 1 ? "uitslag telt" : "uitslagen tellen"} al mee die de bond nog niet verwerkte.`].filter(Boolean).join(" ")}</p>` + t;
   }
-  const af = r.l.filter(m => m.hg !== null && !m.live), goals = af.reduce((s, m) => s + m.hg + m.ag, 0), groot = [...af].sort((a, b) => Math.abs(b.hg - b.ag) - Math.abs(a.hg - a.ag))[0];
+  const af = r.l.filter(m => m.hg !== null && !m.live).sort(opMoment), goals = af.reduce((s, m) => s + m.hg + m.ag, 0), groot = [...af].sort((a, b) => Math.abs(b.hg - b.ag) - Math.abs(a.hg - a.ag))[0];
   const c = (i, a, b) => `<div class="info">${ic(i)}<span>${a}</span><b>${b}</b></div>`;
   const wat = k === "vorm" ? `Vorm, laatste ${scherm.vormN || 5}${scherm.vormKant ? scherm.vormKant === "h" ? " thuis" : " uit" : ""}` : {stand:!r.voorlopig ? "Stand" : r.voorlopig.live ? "Live stand" : "Voorlopige stand", officieel:"Officiële stand", meer:`Matchen met ${scherm.meerN || 3} of meer doelpunten`, thuis:"Stand thuismatchen", uit:"Stand uitmatchen"}[k] || keuzes.find(x => x[0] === k)[1];
   standBeeld = {...tabelNu, kern:k === "doel" || k === "meer" ? 1 : -1, wat, naam:r.naam, cat:r.cat, t:r.t};
-  return `<div class="filters" role="group" aria-label="Soort stand">${keuzes.map(([w, x]) => `<button class="chip" data-act="soort" data-w="${w}" aria-pressed="${w === k}">${x}</button>`).join("")}</div><main style="padding-bottom:0">${t}<p class="stil uitleg">${uitleg}</p>${k === "schutters" ? "" : `<div class="kaart">${rij("deelstand","deel",k === "meer" ? "Tabel delen" : `${wat.split(",")[0]} delen`)}</div>`}
-    ${r.stand && af.length ? `<h2>Cijfers van de reeks</h2><div class="kaart">${c("kalender","Matchen gespeeld",`${af.length} van ${r.l.length}`)}${c("bal","Doelpunten",goals)}${c("grafiek","Gemiddeld per match",(goals / af.length).toFixed(1).replace(".", ","))}${groot.hg !== groot.ag ? `<button class="rijknop" data-act="wed" data-id="${esc(groot.id)}">${ic("beker")}<span>Grootste verschil: ${groot.hg}-${groot.ag}<small class="stil" style="display:block">${esc(groot.h.n)} tegen ${esc(groot.a.n)}</small></span>${ic("rechts")}</button>` : ""}</div>` : ""}</main>`;
+  return `<div class="filters" role="group" aria-label="Soort stand">${keuzes.map(([w, x]) => `<button class="chip" data-act="soort" data-w="${w}" aria-pressed="${w === k}">${x}</button>`).join("")}</div><main style="padding-bottom:0">${k === "cijfers" ? "" : `${t}<p class="stil uitleg">${uitleg}</p>`}${k === "schutters" || k === "cijfers" ? "" : `<div class="kaart">${rij("deelstand","deel",k === "meer" ? "Tabel delen" : `${wat.split(",")[0]} delen`)}</div>`}
+    ${k === "cijfers" ? `<h2>Cijfers van de reeks</h2><div class="kaart">${c("kalender","Matchen gespeeld",`${af.length} van ${r.l.length}`)}${c("bal","Doelpunten",goals)}${c("grafiek","Gemiddeld per match",(goals / af.length).toFixed(1).replace(".", ","))}${reeksAfloop(af)}${(v => v.length ? `<div class="info">${ic("bal")}<span>Vaakst gevallen uitslagen<small class="stil" style="display:block">${v.map(x => `${x[0]} (${x[1]} keer)`).join(", ")}</small></span></div>` : "")(vaakst(af))}${groot.hg !== groot.ag ? `<button class="rijknop" data-act="wed" data-id="${esc(groot.id)}">${ic("beker")}<span>Grootste verschil: ${groot.hg}-${groot.ag}<small class="stil" style="display:block">${esc(groot.h.n)} tegen ${esc(groot.a.n)}</small></span>${ic("rechts")}</button>` : ""}</div>${reeksRecords(r, alg.rijen, af)}<p class="stil uitleg">${uitleg} Tik op een ploeg voor al haar matchen.</p>` : ""}</main>`;
 }
 function reeksScherm(id){
   const r = reeksen[id], naam = r?.naam || favs.reeksen.find(x => x.id === id)?.naam || "Reeks";
