@@ -1391,6 +1391,40 @@ function ploegScherm(t){
     (l.length ? "" : `<p class="leeg">${bezig ? "Even geduld, de kalender komt binnen" : "Geen wedstrijden gevonden"}</p>`) + geenScore(l) + bijgewerkt();
 }
 const routeRij = (p, extra) => `<a class="rijknop" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/dir/?api=1&amp;destination=${encodeURIComponent(p)}">${ic("plek")}<span>${esc(p)}<small class="stil" style="display:block">${extra ? esc(extra) + ". " : ""}Route tonen</small></span>${ic("rechts")}</a>`;
+/* ---------- Weer op het uur van de match ----------
+   Van Open-Meteo. Die krijgt enkel de postcode, de ligging van die gemeente en de datum, nooit je ploeg of je adres. */
+let weerplek = {};                                 // "2040 Berendrecht" -> [breedte, lengte], onthouden op het toestel
+const weerData = new Map(), weerBezig = new Map(), WEERDAGEN = 10;
+const plaatsVan = a => { const m = /\b([1-9]\d{3})\s+(\p{L}[\p{L}' .()-]*)$/u.exec(String(a || "").trim()); return m ? {pc:m[1], n:m[2].trim(), k:`${m[1]} ${vlak(m[2])}`} : null; };
+const weerHaal = async u => { const r = await fetch(u, {credentials:"omit", referrerPolicy:"no-referrer", signal:AbortSignal.timeout(8000)}); if (!r.ok) throw Error("weer " + r.status); return r.json(); };
+async function haalWeer(p, d){
+  if (!weerplek[p.k]) {
+    const l = ((await weerHaal(`https://geocoding-api.open-meteo.com/v1/search?name=${p.pc}&count=20&language=nl&countryCode=BE`)).results || []).filter(x => x.postcodes?.includes(p.pc)), x = l.find(y => vlak(y.name) === vlak(p.n)) || l[0];
+    if (!x) return null; weerplek[p.k] = [+x.latitude.toFixed(2), +x.longitude.toFixed(2)]; await metaPut("weerplek", weerplek);
+  }
+  const [b, l] = weerplek[p.k];
+  return (await weerHaal(`https://api.open-meteo.com/v1/forecast?latitude=${b}&longitude=${l}&hourly=temperature_2m,apparent_temperature,precipitation_probability,weather_code,wind_speed_10m&timezone=Europe%2FBrussels&start_date=${d}&end_date=${d}`)).hourly || null;
+}
+/* Rij met het weer. Is het er nog niet, dan haalt de app het op en tekent ze het scherm opnieuw. van en tot zijn uren als "10:00". */
+function weerRij(adres, d, van, tot = van){
+  const nu = vandaag(), p = plaatsVan(adres), dagen = Math.round((dag(d) - dag(nu)) / 864e5); if (!p || !/^\d\d:/.test(van || "") || dagen < 0 || dagen > WEERDAGEN) return "";
+  const h1 = +van.slice(0, 2), h2 = Math.min(23, Math.max(h1, +tot.slice(0, 2)) + 1); if (!dagen && new Date().getHours() > h2) return "";
+  const k = p.k + "|" + d, w = weerData.get(k);
+  if ((!w || Date.now() - w.t > 36e5) && Date.now() - (weerBezig.get(k) || 0) > 3e5) {      // elk uur vers, en na een fout pas na vijf minuten opnieuw
+    weerBezig.set(k, Date.now()); haalWeer(p, d).then(u => { if (u) { weerData.set(k, {t:Date.now(), u}); hertekenen(); } }).catch(console.warn);
+  }
+  if (!w) return "";
+  const uit = n => (w.u[n] || []).slice(h1, h2 + 1).filter(Number.isFinite), T = uit("temperature_2m"), V = uit("apparent_temperature"), R = uit("precipitation_probability"), C = uit("weather_code"), W = uit("wind_speed_10m"); if (!T.length || !C.length) return "";
+  const gr = l => { const a = Math.round(Math.min(...l)), b = Math.round(Math.max(...l)); return b - a > 1 ? `${a} tot ${b}°` : `${b}°`; }, c = Math.max(...C), regen = R.length ? Math.max(...R) : null, wind = W.length ? Math.round(Math.max(...W)) : null, voelt = V.length ? Math.round(Math.min(...V)) : null;
+  const [icoon, wat] = c >= 95 ? ["bliksem", "Onweer"] : c >= 85 || c >= 71 && c <= 77 ? ["sneeuw", "Sneeuw"] : c >= 80 ? ["regen", "Buien"] : c === 66 || c === 67 || c === 56 || c === 57 ? ["regen", "IJzel"] : c >= 61 ? ["regen", "Regen"] : c >= 51 ? ["regen", "Motregen"] : c >= 45 ? ["wolk", "Mist"] : c === 3 ? ["wolk", "Bewolkt"] : c ? ["wolk", "Licht bewolkt"] : ["zon", "Helder"];
+  const mee = [(c >= 95 || [56, 57, 66, 67].includes(c)) && "Kijk of de match doorgaat", (regen >= 50 || c >= 61 && c < 71 || c >= 80 && c < 85) && "Regenjas mee", voelt !== null && voelt <= 3 && "Warm aankleden", voelt !== null && Math.max(...V) >= 27 && "Extra water mee"].filter(Boolean).slice(0, 2);
+  const feit = [voelt !== null && voelt < Math.round(Math.min(...T)) - 1 && `voelt als ${voelt}°`, regen !== null && `${regen}% kans op neerslag`, wind !== null && `wind ${wind} km/u`].filter(Boolean).join(", ");
+  return `<div class="info">${ic(icoon)}<span>${wat}, ${gr(T)}<small class="stil" style="display:block">${feit.charAt(0).toUpperCase() + feit.slice(1)}${mee.length ? `<br><b>${mee.join(". ")}</b>` : ""}<br>${dagen > 5 ? "Nog onzeker. " : ""}Weer in ${esc(p.n)}: <a class="link" href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a></small></span></div>`;
+}
+function weerBij(e){
+  if (e.status || e.type === "wedstrijd" && gespeeld(e.games[0]) && !isBezig(e.games[0])) return "";
+  const u = e.type === "tornooi" ? e.games.map(g => g.uur).concat(e.uur).filter(Boolean).sort() : [e.uur]; return weerRij(e.plaats, e.datum, u[0], u.at(-1));
+}
 /* ---------- Vergelijken: twee ploegen naast elkaar, uit de officiële stand en uitslagen ---------- */
 function vergelijk(m){
   const r = reeksen[m.ri], alg = r?.stand ? r.standen.find(s => s.soort === "generalRanking") : null, [h, a] = [m.h, m.a].map(t => alg?.rijen.find(x => x.id === t.id));
@@ -1653,7 +1687,7 @@ function wedScherm(m){
   return lichteKop(m.r || "Wedstrijd", langeDatum(m.d), `<button class="rond" data-act="terug" aria-label="Terug">${ic("links")}</button>`, ster(isFavMatch(m), "stermatch", m.id, "deze wedstrijd")) + `<main>
     <div class="kaart duel${netGewijzigd(m) ? " net" : ""}">${kant(m.h)}<div><b>${(x => x.hg !== null ? `${x.hg} - ${x.ag}</b>${x.zelf ? `<span class="stil">Jouw score</span>` : ""}` : `${eigenNu(m) || esc(m.u)}</b>`)(metEigen(m))}${m.pen ? `<span class="stil">Na strafschoppen ${m.pen}</span>` : ""}${isNu(m) ? `<span class="live">${m.live ? "Live" : "Bezig"}</span>` : m.st ? `<span>${esc(m.st)}</span>` : ""}</div>${kant(m.a)}</div>
     <div class="keuze${vgl ? " vier" : stand ? "" : " twee"}" role="group" aria-label="Wat tonen">${[["info","Info"], vgl && ["vgl","Vergelijk"],["onderling","Onderling"], stand && ["stand","Stand"]].filter(Boolean).map(([w, x]) => `<button data-act="blad" data-w="${w}" aria-pressed="${blad === w}">${x}</button>`).join("")}</div>
-    ${blad !== "info" ? "" : `<div class="kaart"><div class="info">${ic("klok")}<span>Start</span><b>${esc(m.u)}</b></div>${plekken[m.id] ? routeRij(plekken[m.id], plekken["t" + m.id]) : ""}${rij("wedics","kalender","Zet in agenda")}${rij("deel","deel","Delen")}</div>${zelfKnop(m)}${tipBlok(m)}${voorbeschouwing(m)}${verslagBlok(m)}
+    ${blad !== "info" ? "" : `<div class="kaart"><div class="info">${ic("klok")}<span>Start</span><b>${esc(m.u)}</b></div>${plekken[m.id] ? routeRij(plekken[m.id], plekken["t" + m.id]) + (m.hg === null && !m.st ? weerRij(plekken[m.id], m.d, m.u) : "") : ""}${rij("wedics","kalender","Zet in agenda")}${rij("deel","deel","Delen")}</div>${zelfKnop(m)}${tipBlok(m)}${voorbeschouwing(m)}${verslagBlok(m)}
     ${m.ri ? `<h2>Reeks</h2><div class="kaart">${reeksRij(m.ri, m.r, "Reeks bekijken")}${[m.h, m.a].map(t => { const p = plaatsTekst(m.ri, t.id), v = reeksen[m.ri]?.stand ? balans(reeksen[m.ri].l, t.id).vorm : []; return p ? `<div class="info">${embleem(t.c)}<span>${esc(t.n)}<small class="stil" style="display:block">${p}</small></span>${vormRij(v)}</div>` : ""; }).join("")}</div>` : ""}`}</main>
     ${blad === "vgl" ? `<main>${vgl}</main>` : ""}${blad === "stand" ? standDeel(reeksen[m.ri]) : ""}${blad === "onderling" ? kantRij([["","Alle matchen"],["1","Thuisploeg thuis, bezoekers uit"]]) + blok("Tegen elkaar", onderling) + zelfdeTegen(m) + laatste(m.h, "h") + laatste(m.a, "a") : ""}${blad === "stand" || blad === "vgl" ? "" : geenScore([m])}`;
 }
@@ -1865,7 +1899,10 @@ const vormen = {
   grafiek:'<path d="M5 20v-7M12 20V5M19 20v-10"/>',
   omlaag:'<path d="M6 9l6 6 6-6"/>', omhoog:'<path d="M6 15l6-6 6 6"/>',
   deel:'<path d="M12 15V4M8 7.500L12 3.500l4 4M7 11H5v9.500h14V11h-2"/>',
-  groot:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>', vink:'<path d="M5 12.500l4.500 4.500L19 7.500"/>',
+  groot:'<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>', zon:'<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600L7 7M17 17l1.400 1.400M18.400 5.600L17 7M7 17l-1.400 1.400"/>',
+  wolk:'<path d="M7 18a4 4 0 0 1-.500-8 5.500 5.500 0 0 1 10.500-1 4.500 4.500 0 0 1 .5 9z"/>', regen:'<path d="M7 14a3.800 3.800 0 0 1-.500-7.500 5.500 5.500 0 0 1 10.500-1 4.300 4.300 0 0 1 .5 8.500zM8.500 17l-1 3M12.500 17l-1 3M16.500 17l-1 3"/>',
+  sneeuw:'<path d="M12 3v18M4.200 7.500l15.600 9M19.800 7.500l-15.600 9M9.500 4.500L12 7l2.500-2.500M9.500 19.500L12 17l2.500 2.500"/>', bliksem:'<path d="M13 3L6 13.500h5L10 21l7-10.500h-5z"/>',
+  vink:'<path d="M5 12.500l4.500 4.500L19 7.500"/>',
   links:'<path d="M15 5l-7 7 7 7"/>', rechts:'<path d="M9 5l7 7-7 7"/>',
   kalender:'<path d="M4 6h16v14H4zM4 10.500h16M8.500 3.500v4M15.500 3.500v4"/>',
   klok:'<circle cx="12" cy="12" r="8.500"/><path d="M12 7v5l3.500 2"/>',
@@ -2042,7 +2079,7 @@ async function detail(e){
   const info = (i, t, w) => w ? `<div class="info">${ic(i)}<span>${t}</span><b>${esc(w)}</b></div>` : "";
   return lichteKop(titel(e), (!e.off && catVan(e.ploeg) ? catVan(e.ploeg) + ", " : "") + langeDatum(e.datum) + (e.status ? ", " + e.status.toLowerCase() : ""), `<button class="rond" data-act="terug" aria-label="Terug">${ic("links")}</button>`) + `<main>
     <div class="kaart">${e.off ? (e.reeksId ? reeksRij(e.reeksId, e.reeks, "Reeks bekijken") : `<div class="info">${ic("beker")}<span>${esc(e.reeks || "Officiële wedstrijd")}</span></div>`) : ""}${info("ploeg","Aanwezig",e.samen)}${info("klok","Start",e.uur || "Nog niet bekend")}
-      ${e.plaats ? routeRij(e.plaats, plekken["t" + e.off]) : ""}
+      ${e.plaats ? routeRij(e.plaats, plekken["t" + e.off]) + weerBij(e) : ""}
       ${e.notitie ? `<div class="info">${ic("tekst")}<span>${esc(e.notitie)}</span></div>` : ""}${rij("ics","kalender","Zet in agenda")}${rij("deel","deel","Delen")}${e.off ? rij("wedinfo","grafiek","Stand en onderlinge matchen") : ""}</div>
     ${torOverzicht(e)}
     <h2>${e.type === "tornooi" ? "Matchen" : "Score"}</h2>
@@ -3285,7 +3322,7 @@ async function laad(){
   inst = {...inst, ...await vraag(lees("meta").get("inst"))};
   favs = {...favs, ...await vraag(lees("meta").get("favs"))};
   await zonderSpeler(); zorgClub(); bewaarThema();
-  plekken = await vraag(lees("meta").get("plekken")) || {}; tips = await vraag(lees("meta").get("tips")) || {};
+  plekken = await vraag(lees("meta").get("plekken")) || {}; weerplek = await vraag(lees("meta").get("weerplek")) || {}; tips = await vraag(lees("meta").get("tips")) || {};
   nieuws = await vraag(lees("meta").get("nieuws")) || []; recent = await vraag(lees("meta").get("recent")) || [];
   for (const t of nodig()) { const k = await vraag(lees("meta").get("kal:" + t)); if (k) kalenders[t] = k; }
   mengen();
