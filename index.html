@@ -313,6 +313,12 @@ html{scroll-padding-top:var(--kop,0px)}
 /* De bovenkant staat vast. Niet in de maandweergave of met de iPhone gekanteld: dan zou ze te veel van het scherm innemen. */
 #app>header{position:sticky;top:0;z-index:3}
 #app>header.licht{background:var(--grond)}
+/* Wedstrijd: is de grote score weggescrold, dan staan ploegen en score klein in de bovenkant */
+header.licht>div:has(.mini){position:relative}.mini{position:absolute;inset:0 -8px;display:grid;grid-template-columns:1fr auto 1fr;gap:7px;align-items:center;opacity:0;translate:0 6px;pointer-events:none;transition:opacity .16s,translate .16s}
+.mini>span{display:flex;align-items:center;gap:5px;min-width:0;font-size:.74rem;line-height:1.15;font-weight:600}.mini>span>span{overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow-wrap:anywhere}.mini>span:first-child{justify-content:flex-end;text-align:right}.mini>span:last-child{text-align:left}.mini .embleem{width:24px;height:24px;flex:none}.mini>b{font-size:1.2rem;font-variant-numeric:tabular-nums;white-space:nowrap}.mini>b.nu{color:var(--rood)}
+header.licht h1,header.licht p{transition:opacity .16s}.duelweg header.licht>div:has(.mini)>:is(h1,p){opacity:0}.duelweg .mini{opacity:1;translate:none}
+@media(prefers-reduced-motion:reduce){.mini,header.licht h1,header.licht p{transition:none}}
+.buren{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}.buren button{background:var(--kaart);border-radius:16px;padding:12px 14px;display:flex;align-items:center;gap:8px;text-align:left;min-height:64px;min-width:0}.buren .na{justify-content:flex-end;text-align:right;grid-column:2}.buren span{min-width:0;font-size:.86rem;line-height:1.25;overflow-wrap:anywhere}.buren small{display:block;color:var(--zacht);font-size:.78rem;margin-bottom:2px}.buren .ic{flex:none;width:20px;height:20px}
 .gescrold #app>header.licht{box-shadow:0 1px 0 var(--rand),0 4px 10px #0000000d}
 #app>header:has(.maand){position:relative}
 .tabbalk{position:sticky;top:var(--kop0,0px);z-index:3;background:var(--grond);padding:0 14px}
@@ -1980,6 +1986,15 @@ function zelfdeWeek(m){
   const conc = l.filter(x => dicht.has(x.h.id) || dicht.has(x.a.id)), alles = scherm.alles.has("week"), toon = alles ? l : conc.length ? conc : l.slice(0, 4), enkel = !alles && conc.length && conc.length < l.length;
   return `<h2>${enkel ? "Dezelfde week bij de concurrenten" : "Andere matchen van die week"}</h2>${enkel ? `<p class="stil bron" style="padding-top:0">Matchen van ploegen die hoogstens 3 punten van ${mijn.map(x => esc(x.n)).join(" of ")} staan.</p>` : ""}<div class="lijst">${toon.map(x => matchRij(x, true)).join("")}</div>${l.length > toon.length ? `<button class="link meer" data-act="allesvan" data-w="week">Toon alle ${l.length}</button>` : ""}`;
 }
+/* Doorbladeren: de andere matchen van dezelfde dag. Bij een favoriet al je favorieten van die dag, anders die van de reeks. */
+function buurMatchen(m){
+  const vrij = l => l.filter(x => x.d === m.d && !events.some(e => e.off === x.id)).sort((a, b) => opMoment(a, b) || a.id.localeCompare(b.id)), fav = vrij([...alleMatchen().values()].filter(isFavMatch).filter(zichtbaar()));
+  const l = fav.length > 1 && fav.some(x => x.id === m.id) ? fav : vrij(reeksen[m.ri]?.l || []), i = l.findIndex(x => x.id === m.id); if (i < 0 || l.length < 2) return "";
+  const knop = (x, wat, voor) => !x ? "" : `<button${voor ? "" : ` class="na"`} data-act="buurwed" data-id="${esc(x.id)}">${voor ? ic("links") : ""}<span><small>${wat}, ${esc(x.u)}</small>${esc(x.h.n)} - ${esc(x.a.n)}</span>${voor ? "" : ic("rechts")}</button>`;
+  return `<main style="padding-bottom:0"><h2>Match ${i + 1} van ${l.length} op ${datum(m.d, {weekday:"long", day:"numeric", month:"long"})}</h2><div class="buren">${knop(l[i - 1], "Vorige", true)}${knop(l[i + 1], "Volgende")}</div></main>`;
+}
+/* Staat de grote score nog in beeld? */
+function duelKop(){ const d = $("#app .duel"), k = $("#app>header"); document.documentElement.classList.toggle("duelweg", !!d && !!k && !!$("#app .mini") && d.getBoundingClientRect().bottom < k.getBoundingClientRect().bottom + 24); }
 function wedScherm(m){
   const alle = [...alleMatchen().values()].filter(x => x.id !== m.id).map(metEigen).sort(opMoment), onderling = alle.filter(x => [x.h.id, x.a.id].includes(m.h.id) && [x.h.id, x.a.id].includes(m.a.id));
   const blok = (t, l) => l.length ? `<h2>${esc(t)}</h2><div class="lijst">${l.map(x => matchRij(x, true)).join("")}</div>` : "";
@@ -1990,12 +2005,12 @@ function wedScherm(m){
   };
   const stand = m.ri && !isOefen(m.ri) && reeksen[m.ri], vgl = stand && vergelijk(m), blad = scherm.blad === "stand" && !stand || scherm.blad === "vgl" && !vgl ? "info" : scherm.blad || "info";
   const kant = t => `<button class="ploegkant" data-act="ploegvan" data-id="${esc(t.id)}" data-club="${esc(t.c)}" data-naam="${esc(m.cat)}">${embleem(t.c)}<b>${esc(t.n)}</b></button>`;
-  return lichteKop(m.r || "Wedstrijd", langeDatum(m.d), `<button class="rond" data-act="terug" aria-label="Terug">${ic("links")}</button>`, ster(isFavMatch(m), "stermatch", m.id, "deze wedstrijd")) + `<main>
+  return lichteKop(m.r || "Wedstrijd", langeDatum(m.d), `<button class="rond" data-act="terug" aria-label="Terug">${ic("links")}</button>`, ster(isFavMatch(m), "stermatch", m.id, "deze wedstrijd"), (x => `<div class="mini" aria-hidden="true"><span><span>${esc(m.h.n)}</span>${embleem(m.h.c)}</span><b${isNu(m) ? ` class="nu"` : ""}>${x.hg !== null ? `${x.hg} - ${x.ag}` : m.st ? "-" : esc(m.u)}</b><span>${embleem(m.a.c)}<span>${esc(m.a.n)}</span></span></div>`)(metEigen(m))) + `<main>
     <div class="kaart duel${netGewijzigd(m) ? " net" : ""}">${kant(m.h)}<div><b>${(x => x.hg !== null ? `${x.hg} - ${x.ag}</b>${x.zelf ? `<span class="stil">Jouw score</span>` : ""}` : `${eigenNu(m) || esc(m.u)}</b>`)(metEigen(m))}${m.pen ? `<span class="stil">Na strafschoppen ${m.pen}</span>` : ""}${isNu(m) ? `<span class="live">${m.live ? "Live" : "Bezig"}</span>` : m.st ? `<span>${esc(m.st)}</span>` : ""}</div>${kant(m.a)}</div>
     <div class="keuze${vgl ? " vier" : stand ? "" : " twee"}" role="group" aria-label="Wat tonen">${[["info","Info"], vgl && ["vgl","Vergelijk"],["onderling","Onderling"], stand && ["stand","Stand"]].filter(Boolean).map(([w, x]) => `<button data-act="blad" data-w="${w}" aria-pressed="${blad === w}">${x}</button>`).join("")}</div>
     ${blad !== "info" ? "" : `<div class="kaart"><div class="info">${ic("klok")}<span>Start</span><b>${esc(m.u)}</b></div>${plekken[m.id] ? routeRij(plekken[m.id], plekken["t" + m.id]) + (m.hg === null && !m.st ? weerRij(plekken[m.id], m.d, m.u) : "") : ""}${rij("wedics","kalender","Zet in agenda")}${rij("deel","deel","Delen")}</div>${zelfKnop(m)}${tipBlok(m)}${kansBlok(m)}${inzet(m)}${voorbeschouwing(m)}${verslagBlok(m)}
     ${m.ri ? `<h2>Reeks</h2><div class="kaart">${reeksRij(m.ri, m.r, "Reeks bekijken")}${[m.h, m.a].map(t => { const p = plaatsTekst(m.ri, t.id), v = reeksen[m.ri]?.stand ? balans(reeksen[m.ri].l, t.id).vorm : []; return p ? `<div class="info">${embleem(t.c)}<span>${esc(t.n)}<small class="stil" style="display:block">${p}</small></span>${vormRij(v)}</div>` : ""; }).join("")}</div>` : ""}`}</main>
-    ${blad === "info" ? zelfdeWeek(m) : ""}${blad === "vgl" ? `<main>${vgl}</main>` : ""}${blad === "stand" ? standDeel(reeksen[m.ri]) : ""}${blad === "onderling" ? kantRij([["","Alle matchen"],["1","Thuisploeg thuis, bezoekers uit"]]) + blok("Tegen elkaar", onderling) + zelfdeTegen(m) + laatste(m.h, "h") + laatste(m.a, "a") : ""}${blad === "stand" || blad === "vgl" ? "" : geenScore([m])}`;
+    ${blad === "info" ? zelfdeWeek(m) : ""}${blad === "vgl" ? `<main>${vgl}</main>` : ""}${blad === "stand" ? standDeel(reeksen[m.ri]) : ""}${blad === "onderling" ? kantRij([["","Alle matchen"],["1","Thuisploeg thuis, bezoekers uit"]]) + blok("Tegen elkaar", onderling) + zelfdeTegen(m) + laatste(m.h, "h") + laatste(m.a, "a") : ""}${blad === "stand" || blad === "vgl" ? "" : geenScore([m])}${buurMatchen(m)}`;
 }
 /* Onthoudt per scherm het tabblad en de plaats op het scherm, zodat "terug" je brengt waar je was */
 const PLEK = ["tab","blad","kant","alles","reeksdeel","week","ronde","soort","clubdeel","standWk"];
@@ -2235,7 +2250,7 @@ const gespeeld = g => g.wij !== null;
 const titel = e => e.type === "tornooi" ? e.titel : (e.thuis ? "Thuis tegen " : "Uit bij ") + e.titel;
 const opTijd = (a, b) => (a.datum + (a.uur || "99")).localeCompare(b.datum + (b.uur || "99"));
 const opUur = l => [...l].sort((a,b) => (a.uur || "99").localeCompare(b.uur || "99"));
-const lichteKop = (t, sub, links = "", rechts = "") => `<header class="licht">${links}<div><h1>${esc(t)}</h1>${sub ? `<p>${esc(sub)}</p>` : ""}</div>${rechts}</header>`;
+const lichteKop = (t, sub, links = "", rechts = "", extra = "") => `<header class="licht">${links}<div><h1>${esc(t)}</h1>${sub ? `<p>${esc(sub)}</p>` : ""}${extra}</div>${rechts}</header>`;
 
 function wanneer(s){
   const n = Math.round((dag(s) - dag(vandaag())) / 864e5);
@@ -2543,7 +2558,7 @@ async function teken(naarBoven){
     const o = was.get(k); if (o) x.scrollLeft = o[0];
     if (aan && o?.[1] !== aan.dataset.w) { const a = aan.getBoundingClientRect(), b = x.getBoundingClientRect(); if (a.left < b.left || a.right > b.right) x.scrollLeft += a.left - b.left - 60; }
   }
-  zetTabbalk(); meetKop();
+  zetTabbalk(); meetKop(); duelKop();
   if ($(".schema") && schemaPlek.k === `${scherm.reeks}|${scherm.ronde}`) $(".schema").scrollLeft = schemaPlek.x;
   document.querySelectorAll("nav [data-tab]").forEach(b => b.dataset.tab === scherm.tab ? b.setAttribute("aria-current","page") : b.removeAttribute("aria-current"));
   $("nav .plus").hidden = !["agenda","favorieten"].includes(scherm.tab);
@@ -2599,7 +2614,7 @@ const tekenDag = () => teken(scrollY > 5);
 
 /* Knop om terug naar boven te gaan, enkel als je ver naar beneden zit */
 let bovenTik = 0;
-addEventListener("scroll", () => { bovenTik ||= requestAnimationFrame(() => { bovenTik = 0; document.documentElement.classList.toggle("gescrold", scrollY > 4); const weg = scrollY < 900; if ($("#boven").hidden !== weg) $("#boven").hidden = weg; }); }, {passive:true});
+addEventListener("scroll", () => { bovenTik ||= requestAnimationFrame(() => { bovenTik = 0; document.documentElement.classList.toggle("gescrold", scrollY > 4); duelKop(); const weg = scrollY < 900; if ($("#boven").hidden !== weg) $("#boven").hidden = weg; }); }, {passive:true});
 
 /* Opzij vegen over de inhoud = volgende dag in de agenda, of het volgende tabblad. Tikken blijft altijd ook werken. */
 function veegDoel(y){
@@ -3365,6 +3380,9 @@ const acties = {
     [l[i], l[j]] = [l[j], l[i]]; favs[b.dataset.w] = l; await bewaarFavs(); await teken();
     const k = [...document.querySelectorAll('[data-act="schuif"]')].filter(x => x.dataset.w === b.dataset.w && x.dataset.id === b.dataset.id), n = k.find(x => x.dataset.d === b.dataset.d && !x.disabled) || k.find(x => !x.disabled);
     if (n) { n.focus({preventScroll:true}); if (scrollY > 0) scrollBy(0, n.getBoundingClientRect().top - top); }       // de knop blijft onder je vinger
+  },
+  buurwed(b){                                     // terug brengt je naar de lijst, niet naar elke match die je doorbladerde
+    Object.assign(scherm, {wed:b.dataset.id, alles:new Set(), elf:""}); history.replaceState({wed:b.dataset.id}, ""); haalPlek(b.dataset.id).then(hertekenen).catch(console.warn); laadZicht(); return teken(true);
   },
   wed(b){ const e = events.find(x => x.off === b.dataset.id); return e ? open(e.id) : stap({wed:b.dataset.id}); },
   club(b){ return stap({club:b.dataset.id}, {clubdeel:"programma"}); },
