@@ -1698,16 +1698,24 @@ function compKeuzes(l){
   const k = new Map(); for (const m of [...l].sort(opMoment)) { const c = compVan(m), x = k.get(c) || [c, c === "oefen" ? "Vriendschappelijk" : c === "beker" ? "Beker" : m.r, 0]; x[2]++; k.set(c, x); }
   const rang = x => x[0] === "oefen" ? 2 : x[0] === "beker" ? 1 : 0; return [...k.values()].sort((a, b) => rang(a) - rang(b));
 }
+/* Alle reeksen van dit seizoen, de laatste eerst. Tikken opent de stand van die reeks. */
+function seizoenBlok(team, l, rs){
+  if (rs.length < 2) return "";
+  return `<main style="padding-bottom:0"><h2>Dit seizoen</h2><div class="kaart">${rs.map(([id, naam]) => {
+    const x = plaatsIn(id, team), ms = l.filter(m => m.ri === id), n = ms.filter(m => !isNu(m) && (m.hg !== null || !m.st && m.d < vandaag())).length, b = balans(ms, team), nog = ms.filter(m => !m.st && m.hg === null && m.d >= vandaag()).length;
+    return `<button class="rijknop" data-act="standr" data-id="${esc(id)}" data-w="${esc(id)}"><span>${esc(naam)}<small class="stil" style="display:block">${[n ? `${n} ${n === 1 ? "match" : "matchen"} gespeeld` : "Nog niet begonnen", b.m && `${b.w} gewonnen, ${b.g} gelijk, ${b.v} verloren`, n && nog && `nog ${nog} te spelen`].filter(Boolean).join(", ")}</small></span>${x?.p && x.m ? `<b>${x.p}e van ${reeksen[id].standen.find(s => s.soort === "generalRanking").rijen.length}</b>` : ""}${ic("rechts")}</button>`; }).join("")}</div></main>`;
+}
 function ploegScherm(t){
   const laatst = id => (kalenders[t.id]?.l || []).filter(m => m.ri === id && m.d < vandaag()).map(m => m.d).sort().at(-1) || "",      // de reeks waarin de ploeg nu speelt eerst, niet een bekergroep van de zomer
-    rs = reeksenVan(t.id).sort((x, y) => laatst(y[0]).localeCompare(laatst(x[0]))).map(x => reeksen[x[0]]).filter(Boolean), r = rs.find(x => x.stand) || rs.find(x => x.fair) || rs[0],
+    rij_ = reeksenVan(t.id).sort((x, y) => laatst(y[0]).localeCompare(laatst(x[0]))).filter(x => reeksen[x[0]]), rs = rij_.map(x => reeksen[x[0]]), r = rs.find(x => x.stand) || rs.find(x => x.fair) || rs[0],
     sp = magReeks(r) && !/\bU\d/i.test(t.naam) && Object.keys(reeksen).find(x => reeksen[x] === r), zelf = sp ? [] : zelfVan(t), cijf = !sp && (zelf.length || (kalenders[t.id]?.l || []).some(m => !m.toon && m.hg === null && m.d <= vandaag())),
     blad = scherm.blad === "spelers" && !sp || scherm.blad === "cijfers" && !cijf ? "overzicht" : scherm.blad || "overzicht";
+  const rk = rij_.some(x => x[0] === scherm.standR) ? reeksen[scherm.standR] : r;      // de reeks waarvan je de stand bekijkt
   const l = (kalenders[t.id]?.l || []).map(metEigen), straks = l.filter(m => m.d >= vandaag() && (m.hg === null || m.live)), voorbij = l.filter(m => m.d < vandaag() || m.hg !== null && !m.live).reverse(), k = scherm.kant, alleK = compKeuzes(blad === "uitslagen" ? voorbij : straks), welke = alleK.some(x => x[0] === scherm.welke) ? scherm.welke : "", in_ = m => !welke || compVan(m) === welke, uit = voorbij.filter(m => in_(m) && (!k || m[k].id === t.id)), komt = straks.filter(in_),
     keuzes = welkeRij(alleK, welke), geenKeuze = `<p class="leeg">Geen matchen met deze keuze</p>`, som = somRij(uit, t.id);
   return lichteKop(clubMet.get(t.club)?.naam || "Ploeg", t.naam, `<button class="rond" data-act="terug" aria-label="Terug">${ic("links")}</button>`, ster(isFavTeam(t.id), "sterteam", t.id, t.naam)) +
     `<main style="padding-bottom:0"><div class="keuze veel" role="group" aria-label="Wat tonen">${[["overzicht","Overzicht"],["programma","Programma"],["uitslagen","Uitslagen"],["stand","Stand"], sp && ["spelers","Spelers"], cijf && ["cijfers","Cijfers"]].filter(Boolean).map(([w, x]) => `<button data-act="blad" data-w="${w}" aria-pressed="${blad === w}">${x}</button>`).join("")}</div></main>` +
-    (blad === "overzicht" ? ploegOverzicht(t, l, r) : blad === "cijfers" ? `<main>${eigenCijfers(t, zelf)}</main>` : blad === "spelers" ? spelersDeel(sp, t.id) : blad === "stand" ? (r ? standDeel(r) : "") + `<main style="padding-bottom:0">${verloopBlok(r, t.id)}${tegenSterkte(r, t.id)}${ploegCijfers(t.id)}${clubMet.has(t.club) ? `<div class="kaart"><button class="rijknop" data-act="club" data-id="${esc(t.club)}">${embleem(t.club)}<span>Hele club bekijken</span>${ic("rechts")}</button></div>` : ""}</main>`
+    (blad === "overzicht" ? ploegOverzicht(t, l, r) + seizoenBlok(t.id, l, rij_) : blad === "cijfers" ? `<main>${eigenCijfers(t, zelf)}</main>` : blad === "spelers" ? spelersDeel(sp, t.id) : blad === "stand" ? (rs.length > 1 ? `<div class="filters" role="group" aria-label="Welke reeks">${rij_.map(([id, n]) => `<button class="chip" data-act="standr" data-id="${esc(id)}" data-w="${esc(id)}" aria-pressed="${reeksen[id] === rk}">${esc(n)}</button>`).join("")}</div>` : "") + (rk ? standDeel(rk) : "") + `<main style="padding-bottom:0">${verloopBlok(rk, t.id)}${tegenSterkte(rk, t.id)}${ploegCijfers(t.id)}${clubMet.has(t.club) ? `<div class="kaart"><button class="rijknop" data-act="club" data-id="${esc(t.club)}">${embleem(t.club)}<span>Hele club bekijken</span>${ic("rechts")}</button></div>` : ""}</main>`
       : blad === "uitslagen" ? (voorbij.length ? keuzes + kantRij([["","Alles"],["h","Thuis"],["a","Uit"]]) + (uit.length ? "" : geenKeuze) + (som ? `<div class="lijst">${som}</div>` : "") : "") + perDag(uit, null, t.id) || (voorbij.length ? "" : (l.length ? `<p class="leeg">Nog niets gespeeld</p>` : "")) : (straks.length && keuzes + (welke && reeksen[welke] !== r ? "" : tegenstanders(r, t.id)) + (perDag(komt) || geenKeuze) + `<main style="padding:18px 14px 0">${agendaKnop(agendaLijst()?.l.length)}</main>`) || (l.length ? `<p class="leeg">Geen wedstrijden meer gepland</p>` : "")) +
     (l.length ? "" : `<p class="leeg">${bezig ? "Even geduld, de kalender komt binnen" : "Geen wedstrijden gevonden"}</p>`) + (["overzicht","programma"].includes(blad) && isNr(t.club) ? `<main style="padding:18px 14px 0"><div class="kaart">${linkKnop(appLink("ploeg", t.id, t.club), "Link naar deze ploeg delen", `${clubMet.get(t.club)?.naam || ""} ${t.naam}`.trim())}</div></main>` : "") + geenScore(l) + bijgewerkt();
 }
@@ -2111,7 +2119,7 @@ function wedScherm(m){
     ${blad === "info" ? zelfdeWeek(m) : ""}${blad === "vgl" ? `<main>${vgl}</main>` : ""}${blad === "stand" ? standDeel(reeksen[m.ri]) : ""}${blad === "onderling" ? kantRij([["","Alle matchen"],["1","Thuisploeg thuis, bezoekers uit"]]) + blok("Tegen elkaar", onderling) + zelfdeTegen(m) + laatste(m.h, "h") + laatste(m.a, "a") : ""}${blad === "stand" || blad === "vgl" ? "" : geenScore([m])}${buurMatchen(m)}`;
 }
 /* Onthoudt per scherm het tabblad en de plaats op het scherm, zodat "terug" je brengt waar je was */
-const PLEK = ["tab","blad","kant","welke","alles","reeksdeel","week","ronde","soort","clubdeel","standWk","streekDag","streekSt","streekPl"];
+const PLEK = ["tab","blad","kant","welke","standR","alles","reeksdeel","week","ronde","soort","clubdeel","standWk","streekDag","streekSt","streekPl"];
 let laatsteKnop = null;
 history.scrollRestoration = "manual";
 const gelijke = d => [...document.querySelectorAll("#app [data-act]")].filter(x => x.dataset.act === d.act && x.dataset.id === d.id);
@@ -2128,7 +2136,7 @@ function naarPlek(p){
 function stap(naar, extra){                   // nieuw scherm, met werkende terugknop
   bewaarPlek();
   Object.assign(scherm, {id:null, wed:null, ploeg:null, club:null, reeks:null, zoek:null, eigen:null, streek:null}, naar);
-  Object.assign(scherm, {blad:"", kant:"", welke:"", week:"", ronde:null, elf:"", wk:null, standWk:null, alles:new Set()}, extra);
+  Object.assign(scherm, {blad:"", kant:"", welke:"", standR:"", week:"", ronde:null, elf:"", wk:null, standWk:null, alles:new Set()}, extra);
   history.pushState(naar, "");
   const id = scherm.wed || huidig()?.off;
   if (id) haalPlek(id).then(hertekenen).catch(console.warn);
@@ -2343,7 +2351,7 @@ function weekNr(s){                          // ISO-week: de donderdag bepaalt h
 }
 const seizoenVan = s => dag(s).getFullYear() - (dag(s).getMonth() < 6 ? 1 : 0);   // seizoen start op 1 juli
 
-let scherm = {tab:"agenda", id:null, wed:null, ploeg:null, club:null, reeks:null, zoek:null, eigen:null, streek:null, streekDag:"", streekSt:"", streekPl:"", blad:"", kant:"", welke:"", week:"", ronde:null, alles:new Set(), comp:new Set(), fav:"tijdlijn", dicht:new Set(), deel:"komend", wie:"alles", dag:vandaag(), maand:false}, tekenNr = 0;
+let scherm = {tab:"agenda", id:null, wed:null, ploeg:null, club:null, reeks:null, zoek:null, eigen:null, streek:null, streekDag:"", streekSt:"", streekPl:"", blad:"", kant:"", welke:"", standR:"", week:"", ronde:null, alles:new Set(), comp:new Set(), fav:"tijdlijn", dicht:new Set(), deel:"komend", wie:"alles", dag:vandaag(), maand:false}, tekenNr = 0;
 const huidig = () => events.find(e => e.id === scherm.id);
 const gespeeld = g => g.wij !== null;
 const titel = e => e.type === "tornooi" ? e.titel : (e.thuis ? "Thuis tegen " : "Uit bij ") + e.titel;
@@ -3625,6 +3633,7 @@ const acties = {
   wissel(){ return zetKleur({kleur:gekozenKleur().wat, wissel:!inst.wissel}); },
   async blad(b){ scherm.blad = b.dataset.w; await teken(); naarTabbegin(); },
   kant(b){ scherm.kant = b.dataset.w; return teken(); },
+  async standr(b){ const nieuw = scherm.blad !== "stand"; scherm.standR = b.dataset.w; scherm.standWk = null; scherm.wk = null; scherm.blad = "stand"; await teken(); if (nieuw) naarTabbegin(); },
   welke(b){ scherm.welke = b.dataset.w; return teken(); },
   tegenop(b){ const w = "tegen:" + b.dataset.w; scherm.alles.has(w) ? scherm.alles.delete(w) : scherm.alles.add(w); return teken(); },
   allesvan(b){ scherm.alles.add(b.dataset.w); return teken(); },
