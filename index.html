@@ -431,9 +431,9 @@ dialog::backdrop{background:#1d2126a6}
 .bordlaatst{flex-basis:100%;text-align:center;margin:0;font-size:.95rem;min-height:1.4em}
 @media (orientation:landscape){.bordvak{flex-direction:row}.bordploeg strong{font-size:min(46vh,24vw)}.bordkop{padding-top:calc(2px + env(safe-area-inset-top));padding-bottom:2px}.bordvoet{padding-top:6px}.bordlaatst{flex-basis:auto;align-self:center}}
 @media (prefers-reduced-motion:no-preference){.bordploeg.raak strong{animation:raak .5s}@keyframes raak{40%{transform:scale(1.18)}}}
-#formdlg,#kiesdlg,#spelerdlg,#tipsdlg,#widgetdlg{width:100%;max-width:620px;height:100dvh;max-height:none}
+#formdlg,#favdlg,#kiesdlg,#spelerdlg,#tipsdlg,#widgetdlg{width:100%;max-width:620px;height:100dvh;max-height:none}
 #formdlg form{min-height:100%;display:flex;flex-direction:column}
-#kiesdlg .inhoud,#spelerdlg .inhoud,#tipsdlg .inhoud,#widgetdlg .inhoud{padding:0 14px}
+#favdlg .inhoud,#kiesdlg .inhoud,#spelerdlg .inhoud,#tipsdlg .inhoud,#widgetdlg .inhoud{padding:0 14px}
 #widgetdlg .inhoud{padding-bottom:calc(24px + env(safe-area-inset-bottom))}.wuitleg{padding:4px 16px 6px}
 .wkeuze{padding:14px 16px}.wkeuze .chip[aria-pressed=true]{background:var(--fel);color:var(--opfel);border-color:var(--fel);font-weight:600}.wkeuze .chips{flex-wrap:wrap}.wkeuze .stil{font-size:.9rem;padding:12px 0 8px}.wkeuze .stil:first-child{padding-top:0}.wkeuze .stil:last-child{padding-bottom:0}
 .wstap{padding:8px 0 10px 22px}.wstap li{padding:9px 0}.wstap .chip{margin:9px 0 2px -22px}#widgetdlg a.chip,.wstap .chip{display:flex;width:fit-content;align-items:center;text-decoration:none;color:var(--inkt)}
@@ -494,6 +494,7 @@ fieldset input:focus-visible+span{outline:3px solid var(--focus);outline-offset:
 <dialog id="spelerdlg" aria-label="Speler"></dialog>
 <dialog id="borddlg" aria-label="Scorebord"></dialog>
 <dialog id="tipsdlg" aria-label="Mijn tips"></dialog>
+<dialog id="favdlg" aria-label="Favorieten ontvangen"></dialog>
 <dialog id="widgetdlg" aria-label="Widget en meldingen"></dialog>
 <input type="file" id="fotokies" accept="image/*" multiple hidden>
 <input type="file" id="backupkies" accept=".json,application/json" hidden>
@@ -1590,7 +1591,7 @@ function favorieten(){
   const f = scherm.fav, nuTijd = vandaag() + new Date().toTimeString().slice(0, 5);
   const kop = lichteKop("Favorieten", "", "", `<button class="rond" data-act="favplus" aria-label="Club of team toevoegen">${ic("plus")}</button>`) + `<main style="padding-bottom:0"><div class="keuze twee" role="group" aria-label="Wat tonen"><button data-act="fav" data-w="tijdlijn" aria-pressed="${f !== "teams"}">Wedstrijden</button><button data-act="fav" data-w="teams" aria-pressed="${f === "teams"}">Overzicht (${favs.reeksen.length + favs.clubs.length + favs.teams.length + favs.eigen.length})</button></div>${zoekKnop}</main>`;
   if (f === "teams" && scherm.orden) return kop.replace(zoekKnop, "") + ordenen();
-  if (f === "teams") return kop + `<main>${kanOrdenen() ? `<button class="link meer" data-act="orden" style="margin-top:0">Volgorde aanpassen</button>` : ""}${eigenBlok()}${favs.reeksen.length ? `<h2>Reeksen</h2><div class="kaart">${favs.reeksen.map(r => reeksStrook(r.id, r.naam)).join("")}</div>` : ""}${favs.clubs.length ? `<h2>Clubs</h2><div class="kaart">${favs.clubs.map(c => `<div class="teamrij">${ster(true, "sterclub", c, clubMet.get(c)?.naam)}<button class="rijknop" data-act="club" data-id="${esc(c)}">${embleem(c)}<span><b>${esc(clubMet.get(c)?.naam)}</b><span class="stil" style="display:block">Alle ploegen</span></span>${ic("rechts")}</button></div>${kortVan("c" + c)}`).join("")}</div>` : ""}${favs.teams.length ? "<h2>Teams</h2>" : ""}<div class="kaart">${favs.teams.map(t => `<div class="teamrij">${ster(true, "sterteam", t.id, t.naam)}<button class="rijknop" data-act="ploeg" data-id="${esc(t.id)}">${embleem(t.club)}<span><b>${esc(clubMet.get(t.club)?.naam || "")}</b><span class="stil" style="display:block">${esc(t.naam)}</span></span>${ic("rechts")}</button></div>${kortVan(t.id, t.id)}`).join("")}<button class="rijknop" data-act="favplus">${ic("plus")}<span>Club of team toevoegen</span></button><button class="rijknop" data-act="zoek">${ic("plus")}<span>Reeks toevoegen</span></button></div></main>`;
+  if (f === "teams") return kop + `<main>${kanOrdenen() ? `<button class="link meer" data-act="orden" style="margin-top:0">Volgorde aanpassen</button>` : ""}${eigenBlok()}${favs.reeksen.length ? `<h2>Reeksen</h2><div class="kaart">${favs.reeksen.map(r => reeksStrook(r.id, r.naam)).join("")}</div>` : ""}${favs.clubs.length ? `<h2>Clubs</h2><div class="kaart">${favs.clubs.map(c => `<div class="teamrij">${ster(true, "sterclub", c, clubMet.get(c)?.naam)}<button class="rijknop" data-act="club" data-id="${esc(c)}">${embleem(c)}<span><b>${esc(clubMet.get(c)?.naam)}</b><span class="stil" style="display:block">Alle ploegen</span></span>${ic("rechts")}</button></div>${kortVan("c" + c)}`).join("")}</div>` : ""}${favs.teams.length ? "<h2>Teams</h2>" : ""}<div class="kaart">${favs.teams.map(t => `<div class="teamrij">${ster(true, "sterteam", t.id, t.naam)}<button class="rijknop" data-act="ploeg" data-id="${esc(t.id)}">${embleem(t.club)}<span><b>${esc(clubMet.get(t.club)?.naam || "")}</b><span class="stil" style="display:block">${esc(t.naam)}</span></span>${ic("rechts")}</button></div>${kortVan(t.id, t.id)}`).join("")}<button class="rijknop" data-act="favplus">${ic("plus")}<span>Club of team toevoegen</span></button><button class="rijknop" data-act="zoek">${ic("plus")}<span>Reeks toevoegen</span></button>${kanFavLink() ? linkKnop(favLink(), "Mijn favorieten doorsturen", "Mijn favorieten in het Voetbalboekje") : ""}</div></main>`;
   const l = [...alleMatchen().values()].filter(zichtbaar()).map(metEigen).sort(opMoment);
   const voorbij = l.filter(m => m.hg !== null && !m.live || m.d < vandaag()), straks = l.filter(m => !voorbij.includes(m));
   const volgende = straks.find(m => m.d + m.u >= nuTijd && !m.st)?.id;
@@ -2689,6 +2690,7 @@ function meer(){
     ${icoonLink && !alsApp ? "" : icoonKeuze()}
     <h2>Wie wint?</h2><div class="kaart">${rij("tips","beker",`Mijn tips${tipScore() ? `, ${tipStand().juist} van ${tipStand().n} juist` : ""}`)}</div>
     <h2>Beginscherm</h2><div class="kaart">${rij("widget","klok","Widget en meldingen")}</div>
+    ${kanFavLink() ? `<h2>Met familie of een ander toestel</h2><div class="kaart">${linkKnop(favLink(), "Mijn favorieten doorsturen", "Mijn favorieten in het Voetbalboekje")}</div><p class="stil" style="padding:0 16px;font-size:.92rem">Wie de link opent, kan jouw clubs, ploegen en reeksen in één tik volgen. Matchen die je zelf invulde, scores, notities en foto's gaan niet mee.</p>` : ""}
     <h2>Reservekopie</h2><div class="kaart">${rij("export","neer","Kopie bewaren")}${rij("import","op","Kopie terugzetten")}</div>
     <p class="stil" style="padding:0 16px;font-size:.92rem">Alles staat alleen op dit toestel. Bewaar af en toe een kopie, zeker voor je browsergegevens wist of van gsm wisselt.</p></main>`;
 }
@@ -3375,9 +3377,45 @@ const standAlsTekst = x => `${x.naam}${x.cat ? `, ${x.cat}` : ""}\n${x.wat}\n\n`
 const appLink = (...d) => location.origin + location.pathname.replace(/(icoon\/.*|index\.html)$/, "") + "#" + d.join("/");
 const wedLink = m => isNr(String(m.id)) ? appLink("wed", m.id, m.ri || "-", isNr(m.h.c) ? m.h.c : m.a.c) : "";
 const LINKVORM = /#(wed|ploeg|club|reeks)\/([A-Z]{2,5}_\d{1,12}|\d{1,12})(?:\/([A-Z]{2,5}_\d{1,12}|\d{1,12}|-))?(?:\/(\d{1,12}))?$/;
-const leesLink = s => LINKVORM.exec(String(s).trim());
+const leesLink = s => LINKVORM.exec(String(s).trim()) || FAVVORM.exec(String(s).trim());
+/* Al je favorieten in één link, voor een ander toestel of voor familie. Er staan enkel nummers van de bond in:
+   c = club, t = ploeg, r = reeks, e = ploeg die je zelf bijhoudt (enkel club en leeftijd), w = ploeg die je uitzette. */
+const FAVVORM = /#fav\/([\w./]+)$/;
+const favLink = () => appLink("fav", ...favs.clubs.map(c => "c" + c), ...favs.teams.filter(x => isNr(x.id) && isNr(x.club)).map(x => `t${x.id}.${x.club}`), ...favs.reeksen.map(x => "r" + x.id), ...favs.eigen.map(x => `e${x.club}.${x.cat}`), ...favs.weg.filter(x => favs.clubs.includes(x.club)).map(x => `w${x.id}.${x.club}`));
+const kanFavLink = () => favs.clubs.length + favs.teams.length + favs.reeksen.length + favs.eigen.length > 0;
+let favNieuw = null;
+async function favsUitLink(s){
+  const uit = {clubs:[], teams:[], reeksen:[], eigen:[], weg:[]}, delen = [...new Set(FAVVORM.exec(s)[1].split("/"))].slice(0, 200), teams = []; let mis = 0;
+  for (const d of delen) {
+    const [a, b] = d.slice(1).split(".");
+    if (d[0] === "c" && clubMet.has(a)) uit.clubs.push(a);
+    else if (d[0] === "t" && isNr(a) && clubMet.has(b)) teams.push([a, b]);
+    else if (d[0] === "r" && isReeks(a)) uit.reeksen.push({id:a, naam:""});
+    else if (d[0] === "e" && clubMet.has(a) && JEUGD.includes(b)) uit.eigen.push({id:`${a}-${b}`, club:a, cat:b, t:0});
+    else if (d[0] === "w" && isNr(a) && isNr(b)) uit.weg.push({id:a, club:b});
+  }
+  uit.clubs.splice(MAX_CLUBS); teams.splice(MAX_TEAMS); uit.reeksen.splice(MAX_REEKSEN); uit.eigen.splice(MAX_EIGEN);
+  meld("Even geduld, de favorieten komen binnen");
+  try {
+    for (const c of new Set(teams.map(x => x[1]))) { const l = await haalTeams(c); for (const [id] of teams.filter(x => x[1] === c)) { const n = l.find(y => y.id === id); n ? uit.teams.push({id, club:c, naam:n.naam}) : mis++; } }
+    for (const x of uit.reeksen) { if (!reeksen[x.id]) await laadReeks(x.id); x.naam = reeksen[x.id]?.naam || ""; if (!x.naam) mis++; }
+  } catch (fout) { console.warn(fout); meld("De favorieten ophalen is niet gelukt. Controleer je internet."); return true; }
+  uit.reeksen = uit.reeksen.filter(x => x.naam); favNieuw = {...uit, mis, link:s}; meld(""); toonFavNieuw(); return true;
+}
+/* Wat zit er in de link, en wat heb je al? Toevoegen haalt nooit iets weg. */
+function toonFavNieuw(){
+  const f = favNieuw, blok = (kop, l, regel) => l.length ? `<h2>${kop}</h2><div class="kaart">${l.map(x => { const [c, naam, sub, heb] = regel(x); return `<div class="info">${c ? embleem(c) : ic("beker")}<span>${esc(naam)}${sub ? `<small class="stil" style="display:block">${esc(sub)}</small>` : ""}</span>${heb ? `<small class="stil">Heb je al</small>` : ""}</div>`; }).join("")}</div>` : "", naam = c => clubMet.get(c)?.naam || "Club", leeg = !(f.clubs.length + f.teams.length + f.reeksen.length + f.eigen.length);
+  const nieuw = f.clubs.filter(c => !isFavClub(c)).length + f.teams.filter(x => !isFavTeam(x.id)).length + f.reeksen.filter(x => !isFavReeks(x.id)).length + f.eigen.filter(x => !favs.eigen.some(y => y.club === x.club && y.cat === x.cat)).length, n = f.weg.filter(x => f.clubs.includes(x.club) && !isFavClub(x.club)).length;
+  $("#favdlg").innerHTML = `<div class="inhoud">${lichteKop("Favorieten ontvangen", "", `<button class="rond" data-act="sluit" aria-label="Sluiten">${ic("links")}</button>`)}
+    ${leeg ? `<p class="leeg">In deze link zitten geen favorieten die de bond nog kent</p>` : `${blok("Clubs", f.clubs, c => [c, naam(c), clubMet.get(c)?.plaats, isFavClub(c)])}${blok("Teams", f.teams, x => [x.club, naam(x.club), x.naam, isFavTeam(x.id)])}${blok("Reeksen", f.reeksen, x => ["", x.naam, reeksen[x.id]?.cat, isFavReeks(x.id)])}${blok("Zelf bijgehouden", f.eigen, x => [x.club, `${naam(x.club)} ${x.cat}`, "Zonder de matchen die de verzender zelf invulde", favs.eigen.some(y => y.club === x.club && y.cat === x.cat)])}
+    <p class="stil bron">${n ? `${n === 1 ? "Eén ploeg staat" : `${n} ploegen staan`} uit, zoals bij de verzender. ` : ""}${f.mis ? `${f.mis === 1 ? "Eén favoriet kent" : `${f.mis} favorieten kent`} de bond niet meer. ` : ""}${favs.clubs.length + favs.teams.length + favs.reeksen.length + favs.eigen.length ? "Je eigen favorieten blijven staan." : ""}</p>
+    <div class="chips midden">${nieuw ? `<button class="groot" data-act="favneem">${nieuw === 1 ? "Voeg toe" : `Voeg alle ${nieuw} toe`}</button>` : `<button class="groot" data-act="sluit">Je hebt alles al</button>`}</div>
+    ${alsApp ? "" : `<h2>Staat de app op je beginscherm?</h2><div class="kaart wkeuze"><p class="stil">Die onthoudt haar eigen favorieten, los van deze pagina. Kopieer dan de link, open de app, tik op Zoek club, ploeg of reeks en plak ze daar.</p><div class="chips"><button class="chip" data-act="favkopie">Link kopiëren</button></div></div>`}`}</div>`;
+  if (!$("#favdlg").open) $("#favdlg").showModal();
+}
 async function linkOpen(s){
   const x = leesLink(s); if (!x) return false;
+  if (FAVVORM.test(String(s).trim())) return favsUitLink(String(s).trim());
   const [, soort, id, twee, club] = x;
   if (soort === "reeks") { if (isReeks(id)) await acties.reeks({dataset:{id, deel:"stand"}}); return true; }
   if (soort === "club") { if (clubMet.has(id)) await acties.club({dataset:{id}}); else meld("Deze club is niet gevonden"); return true; }
@@ -3776,6 +3814,15 @@ const acties = {
   deeldag(){ return openDagDelen(); },
   deelstand(){ return openStandDelen(); },
   deelbeeld(){ return stuurDeel({files:[deelNu.file]}, () => { download(deelNu.file.name, deelNu.file, "image/png"); meld("Beeld bewaard"); }); },
+  async favkopie(){ try { const s = favNieuw.link, i = s.indexOf("#fav/"); await navigator.clipboard.writeText(appLink("fav", s.slice(i + 5))); meld("Link gekopieerd"); } catch { prompt("Kopieer deze link", favNieuw.link); } },
+  async favneem(){
+    const f = favNieuw, was = favsOnthouden("clubs", "teams", "reeksen", "eigen", "weg"), bij = (k, l, zelfde, max) => { const n = l.filter(x => !favs[k].some(y => zelfde(x, y))); const past = n.slice(0, Math.max(0, max - favs[k].length)); favs[k] = favs[k].concat(past); return [past, n.length - past.length]; };
+    const id = (x, y) => x.id === y.id, [cl, a] = bij("clubs", f.clubs, (x, y) => x === y, MAX_CLUBS), [, b] = bij("teams", f.teams, id, MAX_TEAMS), [, c] = bij("reeksen", f.reeksen, id, MAX_REEKSEN), [, d] = bij("eigen", f.eigen, (x, y) => x.club === y.club && x.cat === y.cat, MAX_EIGEN);
+    favs.weg = favs.weg.concat(f.weg.filter(x => cl.includes(x.club) && !isWeg(x.id)));      // enkel bij clubs die nieuw zijn: je eigen keuze blijft
+    await bewaarFavs(); $("#favdlg").close(); const vol = a + b + c + d;
+    meld(vol ? `Toegevoegd, maar ${vol} pasten er niet meer bij` : "Favorieten toegevoegd", was); ververs(); kijkEigen(); laadZicht();
+    return acties.tab({dataset:{tab:"favorieten"}});
+  },
   deellink(b){ const u = b.dataset.w; return stuurDeel({title:b.dataset.naam, url:u}, async () => { try { await navigator.clipboard.writeText(u); $("#deeldlg").close(); meld("Link gekopieerd"); } catch { prompt("Kopieer deze link", u); } }); },
   deeltekst(){ return stuurDeel({text:deelNu.tekst}, async () => { try { await navigator.clipboard.writeText(deelNu.tekst); $("#deeldlg").close(); meld("Tekst gekopieerd"); } catch { prompt("Kopieer deze tekst", deelNu.tekst); } }); },
   sluit(b){ b.closest("dialog").close(); },
