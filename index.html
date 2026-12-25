@@ -18,7 +18,7 @@
 <script>
 /* Meteen het juiste thema, anders flitst een donkere app even wit */
 function donkerNu(w){ return w === "donker" || w === "auto" && matchMedia("(prefers-color-scheme: dark)").matches; }
-try { document.documentElement.classList.toggle("donker", donkerNu(localStorage.getItem("thema"))); } catch {}
+try { document.documentElement.classList.toggle("donker", donkerNu(localStorage.getItem("thema"))); if (/^letter[23]$/.test(localStorage.getItem("letter"))) document.documentElement.classList.add(localStorage.getItem("letter")); } catch {}
 </script>
 <style>
 :root{
@@ -38,7 +38,7 @@ html.donker{
 .donker img.embleem{background:#fff;border-radius:22%;padding:1px}
 .donker nav>*{box-shadow:0 4px 22px #0009}.donker .keuze [aria-pressed=true]{background:#4a5361}
 *{box-sizing:border-box}
-body{margin:0;background:var(--grond);color:var(--inkt);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:calc(150px + env(safe-area-inset-bottom))}
+body{margin:0;background:var(--grond);color:var(--inkt);font:1rem/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 #app{max-width:620px;margin:0 auto}
 main{padding:0 14px}
 h1,h2,p{margin:0}
@@ -199,6 +199,11 @@ svg.ic{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-wid
 .wint>span,.wint b{font-weight:700}
 .live{color:var(--rood)!important;font-weight:700}
 .wed.net,.duel.net{background:var(--netvlak)}.scoort,.scoort b,.duel.net>div>b{color:var(--rood);font-weight:750}
+html.letter2{font-size:112.5%}html.letter3{font-size:125%}
+html:is(.letter2,.letter3) nav .tabs button{font-size:11.5px}html:is(.letter2,.letter3) .koprij{grid-template-columns:8px 40px minmax(0,1fr) 40px 40px}html:is(.letter2,.letter3) .koprij h1{white-space:normal;font-size:.92rem;line-height:1.2}
+html.letter3 :is(.vkant,.ploegkant){font-size:.74rem}html.letter2 :is(.vkant,.ploegkant){font-size:.8rem}html.letter3 .week button{font-size:1.15rem}
+html.letter3 .keuze:not(.letterkeus,.veel,.vier) button{font-size:.8rem;padding:2px 3px}html.letter3 .stand tbody th span{font-size:.84em;line-height:1.2}
+.letterkeus button:nth-child(2){font-size:1.08rem}.letterkeus button:nth-child(3){font-size:1.2rem}
 html.app{overscroll-behavior-y:none}
 #trek{position:fixed;left:50%;top:env(safe-area-inset-top);transform:translate(-50%,-50px);opacity:0;pointer-events:none;z-index:6;width:42px;height:42px;border-radius:50%;background:var(--kaart);color:var(--zacht);display:grid;place-items:center;box-shadow:0 3px 14px #0003}
 #trek.klaar,#trek.draait{color:var(--inkt)}
@@ -2383,6 +2388,11 @@ function kleuren(){
 }
 const staal = k => `<span class="staal" aria-hidden="true">${k.map(x => `<i style="background:#${x}"></i>`).join("")}</span>`;
 const themaKeuze = () => `<h2>Weergave</h2><div class="keuze" role="group" aria-label="Weergave">${[["licht","Licht"],["donker","Donker"],["auto","Automatisch"]].map(([w, x]) => `<button data-act="thema" data-w="${w}" aria-pressed="${(inst.thema || "licht") === w}">${x}</button>`).join("")}</div>${inst.thema === "auto" ? `<p class="stil uitleg">Volgt de instelling van je toestel: overdag licht, 's avonds donker als je dat zo koos.</p>` : ""}`;
+const letterKeuze = () => `<h2>Lettergrootte</h2><div class="keuze letterkeus" role="group" aria-label="Lettergrootte">${[["","Gewoon"],["letter2","Groot"],["letter3","Grootst"]].map(([w, x]) => `<button data-act="letter" data-w="${w}" aria-pressed="${(inst.letter || "") === w}">${x}</button>`).join("")}</div>`;
+function zetLetter(){                             // alle maten in de app hangen aan deze basis
+  const k = document.documentElement.classList; k.remove("letter2", "letter3"); if (inst.letter) k.add(inst.letter);
+  try { inst.letter ? localStorage.setItem("letter", inst.letter) : localStorage.removeItem("letter"); } catch {}
+}
 function bewaarThema(){ try { localStorage.setItem("thema", inst.thema || "licht"); } catch {} }      // enkel voor de eerste tel bij het openen
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { if (db && inst.thema === "auto") { kleuren(); } });
 function kleurKeuze(){
@@ -2774,6 +2784,7 @@ function toonWidget(){
 function meer(){
   return lichteKop("Meer") + `<main>${icoonLink && !alsApp ? icoonKeuze() : ""}
     ${themaKeuze()}
+    ${letterKeuze()}
     ${kleurKeuze()}
     ${icoonLink && !alsApp ? "" : icoonKeuze()}
     <h2>Wie wint?</h2><div class="kaart">${rij("tips","beker",`Mijn tips${tipScore() ? `, ${tipStand().juist} van ${tipStand().n} juist` : ""}`)}</div>
@@ -3677,7 +3688,7 @@ function leesKopie(tekst){
   });
   const fotos = b.fotos.filter(f => s(f.id) && s(f.eventId) && /^data:image\/jpeg;base64,/.test(f.data)).map(({id,eventId,data}) => ({id,eventId,data}));
   const getip = Object.fromEntries(Object.entries(b.tips && typeof b.tips === "object" && !Array.isArray(b.tips) ? b.tips : {}).filter(([id, x]) => isNr(id) && ["h","g","a"].includes(x?.k) && /^\d{4}-\d\d-\d\d$/.test(x.d)).map(([id, x]) => [id, {k:x.k, d:x.d, u:uur(x.u), h:s(x.h), a:s(x.a), s:Array.isArray(x.s) && x.s.length === 2 && x.s.every(v => n(v) !== null) ? x.s : null}]));
-  return {ev, fotos, tips:getip, inst:{...(b.inst && "naam" in b.inst && {naam:"", team:isNr(b.inst.team) ? b.inst.team : "", teamNaam:s(b.inst.teamNaam), cat:s(b.inst.cat)}), ploeg:s(b.inst?.ploeg), club:club(b.inst?.club), kleur:/^(#[0-9a-f]{6}|\d{1,12}|standaard)$/.test(b.inst?.kleur) ? b.inst.kleur : "", wissel:b.inst?.wissel === true, thema:["licht","donker","auto"].includes(b.inst?.thema) ? b.inst.thema : "", sorteer:b.inst?.sorteer === "uur" ? "uur" : "", stand:isReeks(b.inst?.stand) ? b.inst.stand : "", standFav:s(b.inst?.standFav), mijn:s(b.inst?.mijn), links:Object.fromEntries(Object.entries(b.inst?.links && typeof b.inst.links === "object" ? b.inst.links : {}).filter(([c]) => isNr(c)).slice(0, 20).map(([c, l]) => [c, [...new Set(lijst(l).map(schoonLink).filter(Boolean))].slice(0, 6)])), leeftijd:lijst(b.inst?.leeftijd).filter(x => /^(U\d{1,2}|Volwassenen)$/.test(x))},
+  return {ev, fotos, tips:getip, inst:{...(b.inst && "naam" in b.inst && {naam:"", team:isNr(b.inst.team) ? b.inst.team : "", teamNaam:s(b.inst.teamNaam), cat:s(b.inst.cat)}), ploeg:s(b.inst?.ploeg), club:club(b.inst?.club), kleur:/^(#[0-9a-f]{6}|\d{1,12}|standaard)$/.test(b.inst?.kleur) ? b.inst.kleur : "", wissel:b.inst?.wissel === true, thema:["licht","donker","auto"].includes(b.inst?.thema) ? b.inst.thema : "", letter:/^letter[23]$/.test(b.inst?.letter) ? b.inst.letter : "", sorteer:b.inst?.sorteer === "uur" ? "uur" : "", stand:isReeks(b.inst?.stand) ? b.inst.stand : "", standFav:s(b.inst?.standFav), mijn:s(b.inst?.mijn), links:Object.fromEntries(Object.entries(b.inst?.links && typeof b.inst.links === "object" ? b.inst.links : {}).filter(([c]) => isNr(c)).slice(0, 20).map(([c, l]) => [c, [...new Set(lijst(l).map(schoonLink).filter(Boolean))].slice(0, 6)])), leeftijd:lijst(b.inst?.leeftijd).filter(x => /^(U\d{1,2}|Volwassenen)$/.test(x))},
     favs:{reeksen:lijst(b.favs?.reeksen).filter(r => isReeks(r?.id)).slice(0, MAX_REEKSEN).map(r => ({id:r.id, naam:s(r.naam)})), clubs:[...new Set(lijst(b.favs?.clubs).filter(c => clubMet.has(c)))].slice(0, MAX_CLUBS), teams:lijst(b.favs?.teams).filter(t => isNr(t?.id)).slice(0, MAX_TEAMS).map(t => ({id:t.id, club:club(t.club), naam:s(t.naam)})), los:lijst(b.favs?.los).filter(l => isNr(l?.id) && isNr(l?.team)).map(({id, team}) => ({id, team})), uit:lijst(b.favs?.uit).filter(isNr), weg:lijst(b.favs?.weg).filter(x => isNr(x?.id) && isNr(x?.club)).slice(0, 300).map(({id, club}) => ({id, club})), eigen:lijst(b.favs?.eigen).filter(x => clubMet.has(x?.club) && JEUGD.includes(x?.cat)).slice(0, MAX_EIGEN).map(x => ({id:`${x.club}-${x.cat}`, club:x.club, cat:x.cat, t:0}))}};
 }
 $("#backupkies").addEventListener("change", async ev => {
@@ -3784,6 +3795,7 @@ const acties = {
     const url = new URL(b.dataset.id === "1797" ? "icoon/1797/" : "?icoon=" + b.dataset.id, location.origin + location.pathname).href;
     try { await navigator.clipboard.writeText(url); meld("Link gekopieerd, plak hem in Safari"); } catch { prompt("Kopieer deze link", url); }
   },
+  async letter(b){ inst = {...inst, letter:/^letter[23]$/.test(b.dataset.w) ? b.dataset.w : ""}; zetLetter(); await metaPut("inst", inst); return teken(); },
   async thema(b){ inst = {...inst, thema:b.dataset.w}; bewaarThema(); await metaPut("inst", inst); return teken(); },
   kleur(b){ return zetKleur({kleur:b.dataset.w, wissel:false}); },
   wissel(){ return zetKleur({kleur:gekozenKleur().wat, wissel:!inst.wissel}); },
@@ -4067,7 +4079,7 @@ async function laad(){
   ruw = await vraag(lees("events").getAll());
   inst = {...inst, ...await vraag(lees("meta").get("inst"))};
   favs = {...favs, ...await vraag(lees("meta").get("favs"))};
-  await zonderSpeler(); zorgClub(); bewaarThema();
+  await zonderSpeler(); zorgClub(); bewaarThema(); zetLetter();
   plekken = await vraag(lees("meta").get("plekken")) || {}; weerplek = await vraag(lees("meta").get("weerplek")) || {}; tips = await vraag(lees("meta").get("tips")) || {};
   nieuws = await vraag(lees("meta").get("nieuws")) || []; recent = await vraag(lees("meta").get("recent")) || [];
   for (const t of nodig()) { const k = await vraag(lees("meta").get("kal:" + t)); if (k) kalenders[t] = k; }
