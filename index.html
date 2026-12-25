@@ -1497,9 +1497,9 @@ function clubStrook(id){
     `<div class="chips"><button class="chip" style="white-space:nowrap" data-act="ploegkeuze" data-id="${esc(id)}">Ploegen kiezen</button>${links.slice(0, 5).map(([n, u]) => `<a class="chip" target="_blank" rel="noopener noreferrer" href="${esc(u)}">${esc(n)}</a>`).join("")}<button class="chip" data-act="clubmeer" data-id="${esc(id)}">${links.length ? "Meer" : "Link toevoegen"}</button></div>`;
 }
 /* Kaart van elke favoriete club, bovenaan bij Favorieten */
-function clubKaarten(){
+function clubKaarten(wie){
   for (const c of favs.clubs) if (!clubInfo[c] && !infoGevraagd.has(c)) { infoGevraagd.add(c); laadInfo(c).then(() => { if (document.querySelector("#app .clubkaart")) teken(); }); }
-  return favs.clubs.length ? `<main style="padding-bottom:0">${favs.clubs.slice(0, 3).map(c => `<div class="kaart clubkaart"><button class="rijknop" data-act="club" data-id="${esc(c)}">${embleem(c)}<span><b>${esc(clubMet.get(c)?.naam || "Club")}</b><span class="stil">Alle ploegen en uitslagen</span></span>${ic("rechts")}</button>${clubStrook(c)}</div>`).join("")}</main>` : "";
+  const toon = favs.clubs.filter(c => !wie || wie === "c" + c); return toon.length ? `<main style="padding-bottom:0">${toon.slice(0, 3).map(c => `<div class="kaart clubkaart"><button class="rijknop" data-act="club" data-id="${esc(c)}">${embleem(c)}<span><b>${esc(clubMet.get(c)?.naam || "Club")}</b><span class="stil">Alle ploegen en uitslagen</span></span>${ic("rechts")}</button>${clubStrook(c)}</div>`).join("")}</main>` : "";
 }
 function linksDeel(id){
   const eigen = eigenLinks(id), vast = clubLinks(id).filter(x => !eigen.includes(x[1])), k = CLUBLINKS[id], a = ([n, u], weg) => `${weg ? `<div class="teamrij linkrij">` : ""}<a class="rijknop" target="_blank" rel="noopener noreferrer" href="${esc(u)}">${ic("tekst")}<span>${esc(n)}<small class="stil" style="display:block">${esc(new URL(u).hostname.replace(/^www\./, ""))}</small></span>${weg ? "" : ic("rechts")}</a>${weg ? `<button class="chip" data-act="linkweg" data-id="${esc(id)}" data-w="${esc(u)}" aria-label="Link naar ${esc(n)} weghalen">Weg</button></div>` : ""}`;
@@ -1628,12 +1628,26 @@ function kortEigen(x){
   const g = e.games[0], u = g.wij > g.zij ? "W" : g.wij < g.zij ? "V" : "G";
   return kortRij("Laatste", e.datum, "", titel(e), `<b>${e.thuis ? `${g.wij} - ${g.zij}` : `${g.zij} - ${g.wij}`}</b><i class="v${u}" role="img" aria-label="${VORM[u]}">${u}</i>`, "open", e.id);
 }
+/* Bij Wedstrijden: alles samen, of enkel één favoriet */
+function favKeuzes(){
+  const club = c => clubMet.get(c)?.naam || "Club";
+  return [...favs.eigen.map(x => ({w:"e" + x.id, c:x.club, naam:club(x.club), sub:x.cat, eigen:x})), ...favs.clubs.map(c => ({w:"c" + c, c, naam:club(c), van:m => [m.h, m.a].some(t => t.c === c && volgPloeg(t))})),
+    ...favs.teams.map(t => ({w:"t" + t.id, c:t.club, naam:club(t.club), sub:t.naam, van:m => m.h.id === t.id || m.a.id === t.id})), ...favs.reeksen.map(r => ({w:"r" + r.id, naam:reeksen[r.id]?.naam || r.naam, sub:reeksen[r.id]?.cat, van:m => m.ri === r.id}))];
+}
+const favNu = k => k.length > 1 && k.find(x => x.w === scherm.favWie) || null;
+const favRij = (k, wie) => k.length < 2 ? "" : `<div class="filters favknop" role="group" aria-label="Welke favoriet"><button data-act="favwie" data-w="" aria-pressed="${!wie}" style="padding-left:16px"><span>Alles</span></button>${k.map(x => `<button data-act="favwie" data-w="${esc(x.w)}" aria-pressed="${x === wie}">${x.c ? embleem(x.c) : ic("beker")}<span>${esc(x.naam)}${x.sub ? `<small>${esc(x.sub)}</small>` : ""}</span></button>`).join("")}</div>`;
+function favEigen(x){                            // een ploeg die je zelf bijhoudt: die matchen staan niet bij de bond
+  const nu = vandaag(), l = eigenEvents(x).sort(opTijd), straks = l.filter(e => e.datum >= nu), voorbij = l.filter(e => e.datum < nu).reverse();
+  const deel = (kop, r) => r.length ? `<h2>${kop}</h2><div class="lijst">${r.slice(0, 10).map(e => regel(e, {metDatum:true})).join("")}</div>` : "";
+  return `<main style="padding-bottom:0"><div class="kaart">${eigenRij(x)}</div></main>${deel("Programma", straks)}${deel("Al gespeeld", voorbij)}${l.length ? "" : `<p class="leeg">Nog geen matchen ingevuld</p>`}`;
+}
 function favorieten(){
   const f = scherm.fav, nuTijd = vandaag() + new Date().toTimeString().slice(0, 5);
   const kop = lichteKop("Favorieten", "", "", `<button class="rond" data-act="favplus" aria-label="Club of team toevoegen">${ic("plus")}</button>`) + `<main style="padding-bottom:0"><div class="keuze twee" role="group" aria-label="Wat tonen"><button data-act="fav" data-w="tijdlijn" aria-pressed="${f !== "teams"}">Wedstrijden</button><button data-act="fav" data-w="teams" aria-pressed="${f === "teams"}">Overzicht (${favs.reeksen.length + favs.clubs.length + favs.teams.length + favs.eigen.length})</button></div>${zoekKnop}</main>`;
   if (f === "teams" && scherm.orden) return kop.replace(zoekKnop, "") + ordenen();
   if (f === "teams") return kop + `<main>${kanOrdenen() ? `<button class="link meer" data-act="orden" style="margin-top:0">Volgorde aanpassen</button>` : ""}${eigenBlok()}${favs.reeksen.length ? `<h2>Reeksen</h2><div class="kaart">${favs.reeksen.map(r => reeksStrook(r.id, r.naam)).join("")}</div>` : ""}${favs.clubs.length ? `<h2>Clubs</h2><div class="kaart">${favs.clubs.map(c => `<div class="teamrij">${ster(true, "sterclub", c, clubMet.get(c)?.naam)}<button class="rijknop" data-act="club" data-id="${esc(c)}">${embleem(c)}<span><b>${esc(clubMet.get(c)?.naam)}</b><span class="stil" style="display:block">Alle ploegen</span></span>${ic("rechts")}</button></div>${kortVan("c" + c)}`).join("")}</div>` : ""}${favs.teams.length ? "<h2>Teams</h2>" : ""}<div class="kaart">${favs.teams.map(t => `<div class="teamrij">${ster(true, "sterteam", t.id, t.naam)}<button class="rijknop" data-act="ploeg" data-id="${esc(t.id)}">${embleem(t.club)}<span><b>${esc(clubMet.get(t.club)?.naam || "")}</b><span class="stil" style="display:block">${esc(t.naam)}</span></span>${ic("rechts")}</button></div>${kortVan(t.id, t.id)}`).join("")}<button class="rijknop" data-act="favplus">${ic("plus")}<span>Club of team toevoegen</span></button><button class="rijknop" data-act="zoek">${ic("plus")}<span>Reeks toevoegen</span></button>${kanFavLink() ? linkKnop(favLink(), "Mijn favorieten doorsturen", "Mijn favorieten in het Voetbalboekje") : ""}</div></main>`;
-  const l = [...alleMatchen().values()].filter(zichtbaar()).map(metEigen).sort(opMoment);
+  const keuzes = favKeuzes(), wie = favNu(keuzes), rijFav = favRij(keuzes, wie); if (wie?.eigen) return kop + rijFav + favEigen(wie.eigen);
+  const l = [...alleMatchen().values()].filter(!wie || wie.w[0] === "c" ? zichtbaar() : isFavMatch).filter(m => !wie || wie.van(m)).map(metEigen).sort(opMoment);
   const voorbij = l.filter(m => m.hg !== null && !m.live || m.d < vandaag()), straks = l.filter(m => !voorbij.includes(m));
   const volgende = straks.find(m => m.d + m.u >= nuTijd && !m.st)?.id;
   const dagen = (x, n) => { const d = [...new Set(x.map(m => m.d))].slice(0, n); return x.filter(m => d.includes(m.d)); };
@@ -1641,8 +1655,8 @@ function favorieten(){
   const geen = !favs.reeksen.length && !favs.clubs.length && !favs.teams.length && !favs.los.length && !favs.eigen.length;
   const leeg = geen
     ? `<main><div class="kaart" style="padding:26px 18px;text-align:center"><p style="margin-bottom:16px">Zet een sterretje bij je favoriete reeksen, clubs en teams. Al hun wedstrijden en uitslagen komen dan hier samen.</p><button class="groot" data-act="favplus">Club of team toevoegen</button></div></main>`
-    : `<p class="leeg">${bezig ? "Even geduld, de kalender komt binnen" : f === "nu" ? "Geen match bezig" : "Geen wedstrijden om te tonen"}</p>`;
-  return kop + gevondenKaart() + clubKaarten() + (favs.eigen.length ? `<main style="padding-bottom:0">${eigenBlok()}</main>` : "") + leeftijdRij() + `<div class="filters" role="group" aria-label="Welke wedstrijden">${[["tijdlijn","Tijdlijn"],["nu",`Nu bezig (${l.filter(isNu).length})`],["uitslagen","Uitslagen"],["programma","Programma"]].map(([w, t]) => `<button class="chip" data-act="fav" data-w="${w}" aria-pressed="${f === w}">${t}</button>`).join("")}</div>${toon.length ? `<p class="sorteerrij">${sorteerKnop()}</p>` : ""}${perDag(toon, volgende) || leeg}${geenScore(toon)}${geen ? "" : bijgewerkt()}`;
+    : `<p class="leeg">${bezig ? "Even geduld, de kalender komt binnen" : f === "nu" ? "Geen match bezig" : wie ? `Geen wedstrijden van ${esc(wie.naam)}${wie.w[0] === "c" && inst.leeftijd?.length ? " bij de gekozen leeftijd" : ""}` : "Geen wedstrijden om te tonen"}</p>`;
+  return kop + rijFav + (wie ? "" : gevondenKaart()) + clubKaarten(wie?.w) + (favs.eigen.length && !wie ? `<main style="padding-bottom:0">${eigenBlok()}</main>` : "") + (!wie || wie.w[0] === "c" ? leeftijdRij() : "") + `<div class="filters" role="group" aria-label="Welke wedstrijden">${[["tijdlijn","Tijdlijn"],["nu",`Nu bezig (${l.filter(isNu).length})`],["uitslagen","Uitslagen"],["programma","Programma"]].map(([w, t]) => `<button class="chip" data-act="fav" data-w="${w}" aria-pressed="${f === w}">${t}</button>`).join("")}</div>${toon.length ? `<p class="sorteerrij">${sorteerKnop()}</p>` : ""}${perDag(toon, volgende) || leeg}${geenScore(toon)}${geen ? "" : bijgewerkt()}`;
 }
 const clubTeams = {};                         // ploegen per club, enkel zolang de app openstaat
 async function laadClub(id){
@@ -3701,7 +3715,8 @@ const acties = {
     if (scherm.streek) { const p = laadStreek(true); teken(); return p; }
     if (scherm.reeks) { const p = laadReeks(scherm.reeks, true); teken(); return p; }
     const p = ververs(true); teken(); return p; },
-  fav(b){ scherm.fav = b.dataset.w; scherm.orden = false; return teken().then(naarTabbegin); },
+  favwie(b){ scherm.favWie = b.dataset.w; return tekenRijen().then(() => { const k = $("#app .favknop [aria-pressed=true]"), rij = k?.parentElement; if (!k) return; const a = k.getBoundingClientRect(); if (a.left < 14) rij.scrollLeft += a.left - 14; else if (a.right > innerWidth - 14) rij.scrollLeft += a.right - innerWidth + 14; }); },
+  fav(b){ scherm.fav = b.dataset.w; scherm.orden = false; return tekenRijen().then(naarTabbegin); },
   orden(){ scherm.orden = !scherm.orden; return teken(); },
   async schuif(b){
     const l = [...favs[b.dataset.w]], i = l.findIndex(x => (x.id || x) === b.dataset.id), j = i + +b.dataset.d, top = b.getBoundingClientRect().top;
