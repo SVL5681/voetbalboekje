@@ -1603,7 +1603,7 @@ function reeksInhoud(id, fav){
   return `<main style="padding-bottom:0"><div class="keuze${oefen ? " twee" : schema ? " vier" : metOver ? " veel" : ""}" role="group" aria-label="Wat tonen">${metOver ? knop("overzicht", "Overzicht") : ""}${schema ? knop("schema", "Schema") : oefen ? "" : knop("stand", r && !r.toonStand && !r.fair ? "Ploegen" : "Stand")}${knop("uitslagen", "Uitslagen")}${knop("programma", "Programma")}${schema ? knop("ploegen", "Ploegen") : ""}</div></main>` +
     (oefen ? `<p class="stil bron" style="padding-top:0">Alle vriendschappelijke matchen van deze leeftijd in heel het land.</p>` : "") +
     (!r ? `<p class="leeg">${laden ? "Even geduld, de reeks komt binnen" : fout ? "De reeks ophalen is niet gelukt" : ""}</p>`
-      : d === "overzicht" ? reeksOverzicht(r) : d === "schema" ? schemaDeel(id) : d === "stand" || d === "ploegen" ? (mijnIn(r, fav).length > 1 ? standDeel(r) + standVan(r, fav) : standVan(r, fav) + standDeel(r) + (x => x ? `<main style="padding-bottom:0">${verloopBlok(r, x.id)}</main>` : "")(mijnIn(r, fav)[0])) : d === "uitslagen" ? perWeek(voorbij, "Nog niets gespeeld", x => weekSom(x) + weekKijk(x)) : perWeek(straks, "Geen wedstrijden meer gepland", x => weekSom(x) + weekKijk(x))) + (r && d !== "stand" && d !== "ploegen" ? geenScore(r.l) : "") +
+      : d === "overzicht" ? reeksOverzicht(r) : d === "schema" ? schemaDeel(id) : d === "stand" || d === "ploegen" ? (mijnIn(r, fav).length > 1 ? standDeel(r) + standVan(r, fav) : standVan(r, fav) + standDeel(r) + (x => x ? `<main style="padding-bottom:0">${verloopBlok(r, x.id)}</main>` : "")(mijnIn(r, fav)[0])) : d === "uitslagen" ? perWeek(voorbij, "Nog niets gespeeld", x => weekSom(x) + weekKijk(x)) : (!oefen && r.l.some(kanTippen) ? `<main style="padding-bottom:0"><div class="kaart"><button class="rijknop" data-act="tipweek" data-id="${esc(id)}">${ic("vink")}<span>Speelweek tippen<small class="stil" style="display:block">Wie wint? Alle matchen in één keer</small></span>${ic("rechts")}</button></div></main>` : "") + perWeek(straks, "Geen wedstrijden meer gepland", x => weekSom(x) + weekKijk(x))) + (r && d !== "stand" && d !== "ploegen" ? geenScore(r.l) : "") +
     `<p class="stil bron">${laden ? "Gegevens worden opgehaald…" : fout ? `Ophalen is niet gelukt. ${uur ? `Je ziet de gegevens van ${uur}.` : foutTekst()}` : uur ? `Bron: Voetbal Vlaanderen / KBVB, opgehaald ${uur}.` : ""} <button class="link" data-act="ververs">Vernieuwen</button></p>`;
 }
 /* Opvallend: lopende reeksen van een ploeg, geteld vanaf de laatste match. Ontbreekt er een uitslag, dan stopt de telling daar. */
@@ -2226,14 +2226,51 @@ function tipBlok(m){
   const knop = (k, naam, c) => `<button data-act="tip" data-id="${esc(m.id)}" data-w="${k}" aria-pressed="${x?.k === k}">${c === undefined ? `<i aria-hidden="true">=</i>` : embleem(c)}<span>${esc(naam)}</span></button>`;
   return `<div class="kaart gok"><div class="tipkop"><b>Wie wint?</b><small class="stil">${tipScore() || (x ? "Je kunt wijzigen tot de aftrap" : "Geef je tip voor de aftrap")}</small></div><div class="tipkeuze" role="group" aria-label="Wie wint?">${knop("h", m.h.n, m.h.c)}${knop("g", "Gelijk")}${knop("a", m.a.n, m.a.c)}</div></div>`;
 }
+const tipWeekKnop = `<div class="kaart"><button class="rijknop" data-act="tipweek">${'<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg>'}<span>Speelweek tippen<small class="stil" style="display:block">Alle matchen van een reeks in één keer</small></span></button></div>`;
+/* Een hele speelweek van een reeks in één keer tippen. Keuze uit de reeksen van je favorieten, plus de reeks waar je vandaan komt. */
+function tipReeksen(){
+  const per = new Map(); for (const m of alleMatchen().values()) if (m.ri && !isOefen(m.ri) && kanTippen(m)) per.set(m.ri, [...(per.get(m.ri) || []), m]);
+  return [...per].filter(([ri, l]) => ri === scherm.tipR || isFavReeks(ri) || l.some(m => volgPloeg(m.h) || volgPloeg(m.a))).map(([ri, l]) => ({ri, l:l.sort(opMoment), naam:reeksen[ri]?.naam || l[0].r, cat:l[0].cat || ""})).sort((a, b) => catOrde(b.cat) - catOrde(a.cat) || a.naam.localeCompare(b.naam, "nl"));
+}
+const tipWeken = l => { const w = new Map(); for (const m of l) { const k = maandag(m.d); w.set(k, [...(w.get(k) || []), m]); } return [...w.values()]; };
+/* De hele reeks ophalen (of verversen), want zonder dat kent de app soms enkel de match van je favoriet */
+function haalTipWeek(){
+  toonTipWeek(); const ri = $("#tipsdlg").dataset.reeks; if (!ri) return;
+  const klaar = () => { const d = $("#tipsdlg"); if (d.open && d.dataset.reeks === ri) toonTipWeek(); }; laadReeks(ri).then(klaar); if (reeksBezig.has(ri)) klaar();
+}
+/* Uitslagen van getipte matchen ophalen, ook uit reeksen die je niet volgt */
+async function haalTipUitslagen(){
+  const nu = vandaag(), alle = alleMatchen(), rs = [...new Set(Object.entries(tips).filter(([, x]) => !x.s && x.d <= nu && x.d >= plusDagen(nu, -30)).map(([id, x]) => x.r || alle.get(id)?.ri).filter(isReeks))].slice(0, 8); if (!rs.length) return;
+  for (const ri of rs) await laadReeks(ri);
+  werkTips(); const d = $("#tipsdlg"); if (d.open && !d.dataset.reeks) toonTips();
+}
+function toonTipWeek(){
+  const d = $("#tipsdlg"), rs = tipReeksen(), rk = rs.find(x => x.ri === scherm.tipR) || rs[0], y = d.open ? d.scrollTop : 0, rijX = d.querySelector(".filters")?.scrollLeft || 0;
+  const kop = lichteKop("Speelweek tippen", rk ? `${rk.naam}${rk.cat ? `, ${rk.cat}` : ""}` : "", `<button class="rond" data-act="tips" aria-label="Naar mijn tips">${ic("links")}</button>`);
+  d.dataset.reeks = rk?.ri || "";
+  let h = `<div class="kaart" style="padding:22px 18px;text-align:center"><p style="margin:0">Er zijn nu geen matchen om te tippen. Volg een club, ploeg of reeks waarvan de bond de scores toont.</p></div>`;
+  if (rk) {
+    const w = tipWeken(rk.l), i = Math.max(0, Math.min(scherm.tipWk || 0, w.length - 1)), week = w[i], n = week.filter(m => tips[m.id]).length, dm = s => datum(s, {day:"numeric", month:"long"}), a = week[0].d, b = week.at(-1).d;
+    const blader = (s, icoon, tekst, uit) => `<button data-act="tipwk" data-w="${i + s}" aria-label="${tekst}"${uit ? " disabled" : ""}>${ic(icoon)}</button>`;
+    const knop = (m, k, naam, c) => `<button data-act="tipkies" data-id="${esc(m.id)}" data-w="${k}" aria-pressed="${tips[m.id]?.k === k}" aria-label="${esc(k === "g" ? `Gelijkspel, ${m.h.n} tegen ${m.a.n}` : `${naam} wint`)}">${k === "g" ? `<i aria-hidden="true">=</i>` : embleem(c)}</button>`, naam = x => volgPloeg(x) ? `<b>${esc(x.n)}</b>` : esc(x.n);
+    const alle = alleMatchen(), klaar = Object.entries(tips).filter(([id, x]) => x.s && (x.r || alle.get(id)?.ri) === rk.ri), laatste = klaar.map(x => maandag(x[1].d)).sort().at(-1), vorig = klaar.filter(x => maandag(x[1].d) === laatste);
+    h = (rs.length > 1 ? `<div class="filters" role="group" aria-label="Welke reeks">${rs.map(x => `<button class="chip" data-act="tipreeks" data-id="${esc(x.ri)}" aria-pressed="${x === rk}">${esc(x.naam)}</button>`).join("")}</div>` : "") +
+      `<div class="kaart weekkies">${blader(-1, "links", "Vorige speelweek", !i)}<p aria-live="polite"><b>${a === b ? dm(a) : `${dm(a)} tot ${dm(b)}`}</b><small class="stil">${reeksBezig.has(rk.ri) && !reeksen[rk.ri] ? "De andere matchen komen binnen" : `${n} van ${week.length} getipt`}</small></p>${blader(1, "rechts", "Volgende speelweek", i === w.length - 1)}</div>
+      <div class="kaart">${week.map(m => `<div class="alsrij" role="group" aria-label="${esc(`${m.h.n} tegen ${m.a.n}`)}"><span><small class="stil" style="display:block">${datum(m.d, {weekday:"short", day:"numeric", month:"short"})}, ${esc(m.u)}</small>${naam(m.h)}<br>${naam(m.a)}</span><div>${knop(m, "h", m.h.n, m.h.c)}${knop(m, "g")}${knop(m, "a", m.a.n, m.a.c)}</div></div>`).join("")}</div>
+      ${vorig.length ? `<div class="kaart"><div class="info">${ic("vink")}<span>Laatste getipte speelweek<small class="stil" style="display:block">Week van ${dm(laatste)}</small></span><b>${vorig.filter(x => tipJuist(x[1])).length} van ${vorig.length} juist</b></div></div>` : ""}
+      <p class="stil bron">Tik op wie er wint, of op = voor een gelijkspel. Nog eens tikken haalt je tip weg. Je kunt wijzigen tot de aftrap. De app houdt bij hoe vaak je juist zat.</p>`;
+  }
+  d.innerHTML = `<div class="inhoud">${kop}${h}</div>`; if (!d.open) d.showModal(); d.scrollTop = y; const f = d.querySelector(".filters"); if (f) f.scrollLeft = rijX;
+}
 function toonTips(){
+  $("#tipsdlg").dataset.reeks = "";
   const d = $("#tipsdlg"), alle = alleMatchen(), l = Object.entries(tips).sort((a, b) => (b[1].d + b[1].u).localeCompare(a[1].d + a[1].u)), straks = l.filter(x => !x[1].s).reverse(), klaar = l.filter(x => x[1].s), {n, juist} = tipStand();
   let reeks = 0; for (const [, x] of klaar) { if (!tipJuist(x)) break; reeks++; }
   const regel = ([id, x]) => { const in_ = `<small class="stil">${datum(x.d, {day:"numeric", month:"short"})}</small><span>${esc(x.h)} - ${esc(x.a)}<small class="stil">Je tip: ${esc(tipNaam(x))}</small></span>${x.s ? `<b>${x.s[0]} - ${x.s[1]}</b><i class="${tipJuist(x) ? "ja" : "nee"}" role="img" aria-label="${tipJuist(x) ? "Juist" : "Niet juist"}">${tipJuist(x) ? "✓" : "✕"}</i>` : `<b></b><i></i>`}`; return alle.has(id) ? `<button class="tiprij" data-act="tipwed" data-id="${esc(id)}">${in_}</button>` : `<div class="tiprij">${in_}</div>`; };
   d.innerHTML = `<div class="inhoud">${lichteKop("Mijn tips", "", `<button class="rond" data-act="sluit" aria-label="Sluiten">${ic("links")}</button>`)}
-    ${!l.length ? `<div class="kaart" style="padding:22px 18px;text-align:center"><p style="margin:0">Open een komende wedstrijd en tik onder <b>Wie wint?</b> op je favoriet. Hier zie je daarna hoe vaak je juist zat.</p></div>` : `
-    ${n ? `<div class="kaart tiptotaal"><p><b>${juist}</b><span>juist van ${n}</span></p><p><b>${Math.round(juist / n * 100)}%</b><span>raak</span></p><p><b>${reeks}</b><span>op rij juist</span></p></div>` : ""}
-    ${straks.length ? `<h2>Nog te spelen</h2><div class="kaart">${straks.map(regel).join("")}</div>` : ""}${klaar.length ? `<h2>Afgelopen</h2><div class="kaart">${klaar.map(regel).join("")}</div>` : ""}`}
+    ${!l.length ? `<div class="kaart" style="padding:22px 18px;text-align:center"><p style="margin:0">Open een komende wedstrijd en tik onder <b>Wie wint?</b> op je favoriet, of tip hieronder een hele speelweek. Hier zie je daarna hoe vaak je juist zat.</p></div>` : `
+    ${n ? `<div class="kaart tiptotaal"><p><b>${juist}</b><span>juist van ${n}</span></p><p><b>${Math.round(juist / n * 100)}%</b><span>raak</span></p><p><b>${reeks}</b><span>op rij juist</span></p></div>` : ""}${tipWeekKnop}
+    ${straks.length ? `<h2>Nog te spelen</h2><div class="kaart">${straks.map(regel).join("")}</div>` : ""}${klaar.length ? `<h2>Afgelopen</h2><div class="kaart">${klaar.map(regel).join("")}</div>` : ""}`}${l.length ? "" : tipWeekKnop}
     <p class="stil bron">Je tips staan alleen op dit toestel en gaan mee in je reservekopie. Bij de jongste ploegen kun je niet tippen, omdat de bond daar geen scores toont.</p></div>`;
   if (!d.open) d.showModal();
 }
@@ -3875,7 +3912,7 @@ function leesKopie(tekst){
     return {id:e.id, ...(isNr(e.off) && {off:e.off}), type, titel:s(e.titel), club:club(e.club), thuis:!!e.thuis, datum:e.datum, samen:uur(e.samen), uur:uur(e.uur), plaats:s(e.plaats), notitie:s(e.notitie), games, ...(type === "tornooi" && e.andere && typeof e.andere === "object" && {andere:Object.fromEntries(Object.entries(e.andere).filter(([k, v]) => /^[^|]+\|[^|]+$/.test(k) && Array.isArray(v) && v.length === 2).slice(0, 60).map(([k, v]) => [k, v.map(n)]))}), ...(s(e.ploeg) && {ploeg:s(e.ploeg), ploegClub:club(e.ploegClub)})};
   });
   const fotos = b.fotos.filter(f => s(f.id) && s(f.eventId) && /^data:image\/jpeg;base64,/.test(f.data)).map(({id,eventId,data}) => ({id,eventId,data}));
-  const getip = Object.fromEntries(Object.entries(b.tips && typeof b.tips === "object" && !Array.isArray(b.tips) ? b.tips : {}).filter(([id, x]) => isNr(id) && ["h","g","a"].includes(x?.k) && /^\d{4}-\d\d-\d\d$/.test(x.d)).map(([id, x]) => [id, {k:x.k, d:x.d, u:uur(x.u), h:s(x.h), a:s(x.a), s:Array.isArray(x.s) && x.s.length === 2 && x.s.every(v => n(v) !== null) ? x.s : null}]));
+  const getip = Object.fromEntries(Object.entries(b.tips && typeof b.tips === "object" && !Array.isArray(b.tips) ? b.tips : {}).filter(([id, x]) => isNr(id) && ["h","g","a"].includes(x?.k) && /^\d{4}-\d\d-\d\d$/.test(x.d)).map(([id, x]) => [id, {k:x.k, d:x.d, u:uur(x.u), h:s(x.h), a:s(x.a), s:Array.isArray(x.s) && x.s.length === 2 && x.s.every(v => n(v) !== null) ? x.s : null, ...(isReeks(x.r) && {r:x.r})}]));
   const genoteerd = Object.fromEntries(Object.entries(b.notas && typeof b.notas === "object" && !Array.isArray(b.notas) ? b.notas : {}).filter(([id, x]) => isNr(id) && s(x?.t) && /^\d{4}-\d\d-\d\d$/.test(x.d) && !isNaN(dag(x.d))).map(([id, x]) => [id, {t:s(x.t), d:x.d, u:uur(x.u), h:s(x.h), a:s(x.a)}]));
   return {ev, fotos, tips:getip, notas:genoteerd, inst:{...(b.inst && "naam" in b.inst && {naam:"", team:isNr(b.inst.team) ? b.inst.team : "", teamNaam:s(b.inst.teamNaam), cat:s(b.inst.cat)}), ploeg:s(b.inst?.ploeg), club:club(b.inst?.club), kleur:/^(#[0-9a-f]{6}|\d{1,12}|standaard)$/.test(b.inst?.kleur) ? b.inst.kleur : "", wissel:b.inst?.wissel === true, thema:["licht","donker","auto"].includes(b.inst?.thema) ? b.inst.thema : "", letter:/^letter[23]$/.test(b.inst?.letter) ? b.inst.letter : "", sorteer:b.inst?.sorteer === "uur" ? "uur" : "", stand:isReeks(b.inst?.stand) ? b.inst.stand : "", standFav:s(b.inst?.standFav), mijn:s(b.inst?.mijn), links:Object.fromEntries(Object.entries(b.inst?.links && typeof b.inst.links === "object" ? b.inst.links : {}).filter(([c]) => isNr(c)).slice(0, 20).map(([c, l]) => [c, [...new Set(lijst(l).map(schoonLink).filter(Boolean))].slice(0, 6)])), leeftijd:lijst(b.inst?.leeftijd).filter(x => /^(U\d{1,2}|Volwassenen)$/.test(x))},
     favs:{reeksen:lijst(b.favs?.reeksen).filter(r => isReeks(r?.id)).slice(0, MAX_REEKSEN).map(r => ({id:r.id, naam:s(r.naam)})), clubs:[...new Set(lijst(b.favs?.clubs).filter(c => clubMet.has(c)))].slice(0, MAX_CLUBS), teams:lijst(b.favs?.teams).filter(t => isNr(t?.id)).slice(0, MAX_TEAMS).map(t => ({id:t.id, club:club(t.club), naam:s(t.naam)})), los:lijst(b.favs?.los).filter(l => isNr(l?.id) && isNr(l?.team)).map(({id, team}) => ({id, team})), uit:lijst(b.favs?.uit).filter(isNr), weg:lijst(b.favs?.weg).filter(x => isNr(x?.id) && isNr(x?.club)).slice(0, 300).map(({id, club}) => ({id, club})), eigen:lijst(b.favs?.eigen).filter(x => clubMet.has(x?.club) && JEUGD.includes(x?.cat)).slice(0, MAX_EIGEN).map(x => ({id:`${x.club}-${x.cat}`, club:x.club, cat:x.cat, t:0}))}};
@@ -4064,10 +4101,18 @@ const acties = {
   agendaklaar(){ if (!agendaNu?.klaar) return; download("voetbal-agenda.ics", maakIcs(...agendaNu.l), "text/calendar"); $("#agendadlg").close(); },
   async tip(b){
     const m = alleMatchen().get(b.dataset.id), k = b.dataset.w; if (!m) return; if (!kanTippen(m)) { meld("De match is begonnen, tippen kan niet meer"); return teken(); }
-    if (tips[m.id]?.k === k) delete tips[m.id]; else tips[m.id] = {k, d:m.d, u:m.u, h:m.h.n, a:m.a.n, s:null};
+    if (tips[m.id]?.k === k) delete tips[m.id]; else tips[m.id] = {k, d:m.d, u:m.u, h:m.h.n, a:m.a.n, s:null, ...(isReeks(m.ri) && {r:m.ri})};
     await bewaarTips(); await teken(); $(`#app .gok [data-w=${k}]`)?.focus({preventScroll:true});
   },
-  tips(){ return toonTips(); },
+  tips(){ toonTips(); return haalTipUitslagen().catch(console.warn); },
+  tipweek(b){ scherm.tipR = b.dataset.id || scherm.tipR || ""; scherm.tipWk = 0; $("#tipsdlg").scrollTop = 0; return haalTipWeek(); },
+  tipreeks(b){ scherm.tipR = b.dataset.id; scherm.tipWk = 0; return haalTipWeek(); },
+  tipwk(b){ scherm.tipWk = Math.max(0, +b.dataset.w); return toonTipWeek(); },
+  async tipkies(b){
+    const {id, w} = b.dataset, m = alleMatchen().get(id); if (!m) return; if (!kanTippen(m)) { meld("De match is begonnen, tippen kan niet meer"); return toonTipWeek(); }
+    if (tips[id]?.k === w) delete tips[id]; else tips[id] = {k:w, d:m.d, u:m.u, h:m.h.n, a:m.a.n, s:null, ...(isReeks(m.ri) && {r:m.ri})};
+    await bewaarTips(); toonTipWeek(); $(`#tipsdlg [data-act=tipkies][data-id="${id}"][data-w=${w}]`)?.focus({preventScroll:true});
+  },
   nota(b){ const m = alleMatchen().get(b.dataset.id); if (m) notaForm(m); },
   notas(){ return toonNotas(); },
   notaopen(b){ $("#notadlg").close(); return acties[b.dataset.w](b); },
