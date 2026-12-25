@@ -314,6 +314,10 @@ button.reeks .ic{width:16px;height:16px}
 .vorm{display:inline-flex;margin:0 -2px;vertical-align:middle}.vorm button{width:28px;height:44px;display:grid;place-items:center}.vorm button:active i{transform:scale(.88)}.vglvorm .vorm button{width:26px}.vglvorm .vorm i{width:22px;height:22px}.vglvorm .stil{font-size:.82rem}
 .vorm i{width:24px;height:24px;border-radius:7px;display:grid;place-items:center;font-style:normal;font-size:.78rem;font-weight:700;color:#fff}
 .info .vorm{flex:none}.stand .vorm button{width:24px}.stand .vorm i{width:21px;height:21px}.vorm .volgt,.stand .vorm .volgt{width:28px;padding-left:4px}.vorm .volgt .embleem{width:21px;height:21px;margin:0}
+.csrij{padding:9px 0 11px}.csrij p{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:0 0 7px;font-size:.95rem}.csrij p b{white-space:nowrap;font-variant-numeric:tabular-nums}.csrij p small{margin-left:8px;white-space:nowrap}
+.csrij>div{display:flex;gap:2px;height:22px;border-radius:5px;overflow:hidden}.csrij>div i{flex:1 1 0;min-width:4px;color:#fff;font-style:normal;font-weight:650;font-size:.8rem;line-height:22px;text-align:center}
+.cslegende{display:flex;flex-wrap:wrap;gap:4px 16px;margin:0;padding:14px 0 4px;font-size:.85rem;color:var(--zacht)}.cslegende i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+.csploeg{flex:1;text-align:left;padding:4px 0;font-weight:600}.csploeg small{display:block;font-weight:400}
 .vW{background:#0c7a45}.vG{background:#626873}.vV{background:#b3261e}
 
 .dagblok{content-visibility:auto;contain-intrinsic-size:auto 150px}
@@ -1626,6 +1630,18 @@ function ploegKort(t, l){
   const tegen = m => m.h.id === t.id ? `thuis tegen ${esc(m.a.n)}` : `uit bij ${esc(m.h.n)}`, wanneer_ = m => `${datum(m.d, {weekday:"short", day:"numeric", month:"short"})} ${esc(m.u)}`;
   return `<span class="pkort"><b>${esc(t.naam)}</b>${rs ? `<small><b>${esc(rs)}</b></small>` : ""}${b.m ? `<small>${b.w} gewonnen, ${b.g} gelijk, ${b.v} verloren</small>` : ""}${bezigNu ? `<small><b class="live">Nu bezig</b>, ${tegen(bezigNu)}</small>` : volg ? `<small>${wanneer_(volg)}, ${tegen(volg)}</small>` : mijn.length ? `<small>Geen match meer gepland</small>` : ""}${b.m ? `<span class="vk" role="img" aria-label="Laatste ${b.vorm.length}: ${b.vorm.map(x => VORM[x[0]].toLowerCase()).join(", ")}">${b.vorm.map(x => `<i class="v${x[0]}">${x[0]}</i>`).join("")}</span>` : ""}</span>`;
 }
+/* Cijfers van heel de club dit seizoen: enkel officiële uitslagen, zonder oefenmatchen en zonder matchen tussen twee eigen ploegen */
+function clubSeizoen(id, l, teams){
+  const af = l.filter(m => !isOefen(m.ri) && !m.zelf && uitslagVan(m, "c" + id)).sort(opMoment); if (af.length < 5) return "";
+  const jong = m => /^U\d/.test(m.cat), tel = x => { const b = {n:x.length, W:0, G:0, V:0, vo:0, te:0}; for (const m of x) { const th = m.h.c === id; b[uitslagVan(m, "c" + id)]++; b.vo += th ? m.hg : m.ag; b.te += th ? m.ag : m.hg; } return b; };
+  const alles = tel(af), delen = [["Eerste elftallen en reserven", af.filter(m => !jong(m))], ["Jeugd", af.filter(jong)]].filter(x => x[1].length), rijen = [["Alle ploegen", af], ...(delen.length > 1 ? delen : []), ["Thuis", af.filter(m => m.h.c === id)], ["Uit", af.filter(m => m.a.c === id)]].filter(x => x[1].length);
+  const balk = ([naam, x]) => { const b = tel(x); return `<div class="csrij"><p><span>${naam}<small class="stil">${b.n} ${b.n === 1 ? "match" : "matchen"}</small></span><b>${Math.round(b.W / b.n * 100)}% gewonnen</b></p><div role="img" aria-label="${b.W} gewonnen, ${b.G} gelijk, ${b.V} verloren">${["W","G","V"].filter(k => b[k]).map(k => `<i class="v${k}" style="flex-grow:${b[k]}">${b[k] / b.n > .07 ? b[k] : ""}</i>`).join("")}</div></div>`; };
+  const vorm = (teams || []).map(x => ({x, b:balans(af, x.id)})).filter(y => y.b.vorm.length === 5).map(y => ({...y, p:y.b.vorm.reduce((s, [u]) => s + (u === "W" ? 3 : u === "G" ? 1 : 0), 0)})).sort((a, b) => b.p - a.p || b.b.pt / b.b.m - a.b.pt / a.b.m || a.x.naam.localeCompare(b.x.naam, "nl")).filter(y => y.p > 7).slice(0, 3);
+  return `<main style="padding-bottom:0"><h2>Heel de club dit seizoen</h2><div class="kaart clubseizoen"><p class="cslegende" aria-hidden="true"><span><i class="vW"></i>Gewonnen</span><span><i class="vG"></i>Gelijk</span><span><i class="vV"></i>Verloren</span></p>${rijen.map(balk).join("")}
+    <div class="info">${ic("bal")}<span>Doelpunten voor en tegen</span><b>${alles.vo} - ${alles.te}</b></div><div class="info">${ic("grafiek")}<span>Eigen doelpunten per match</span><b>${(alles.vo / alles.n).toFixed(1).replace(".", ",")}</b></div></div>
+    ${vorm.length ? `<h2>In vorm</h2><div class="kaart">${vorm.map(({x, b, p}) => `<div class="info"><button class="csploeg" data-act="ploeg" data-id="${esc(x.id)}">${esc(x.naam)}<small class="stil">${p} op 15 punten</small></button>${vormRij(b.vorm)}</div>`).join("")}</div>` : ""}
+    <p class="stil bron" style="padding-top:0">Berekend uit de officiële uitslagen, zonder oefenmatchen. Ploegen waarvan de bond geen scores toont, tellen niet mee.</p></main>`;
+}
 /* Overzicht van een club: wat komt eraan, hoe ging het laatste weekend en waar staan de ploegen */
 function clubOverzicht(id, l, teams){
   const nu = l.filter(isNu).sort(opMoment), moment = vandaag() + new Date().toTimeString().slice(0, 5), komt = l.filter(m => m.hg === null && !m.st && !isNu(m) && m.d + m.u >= moment).sort(opMoment), w = clubWeekend(id, true), hoog = c => /^Eerste elftal/.test(c) ? 999 - c.length : catOrde(c), oud = l => [...l].sort((a, b) => hoog(b.cat) - hoog(a.cat) || opMoment(a, b));      // eerste elftal bovenaan, dan van oud naar jong
@@ -1636,7 +1652,7 @@ function clubOverzicht(id, l, teams){
     (komt.length ? matchKaart(komt[0], "Volgende match", false) : `<p class="leeg">Geen wedstrijden meer gepland</p>`) +
     (zelfde.length > 1 ? `<h2>Ook die week</h2><p class="stil weeksom">Samen ${zelfde.length} matchen, ${thuis === zelfde.length ? "allemaal thuis" : !thuis ? "allemaal uit" : `${thuis} thuis en ${zelfde.length - thuis} uit`}</p><div class="lijst">${zelfde.slice(1, 5).map(m => matchRij(m, true)).join("")}</div>` : komt.length > 1 ? `<h2>Daarna</h2><div class="lijst">${komt.slice(1, 5).map(m => matchRij(m, true)).join("")}</div>` : "") + (komt.length > 5 ? naar("programma", "Heel het programma") : "") +
     (som.W + som.G + som.V ? `<h2>Weekend van ${weekendNaam(w.voorbij[0].d)}</h2><div class="lijst">${somTekst(som.W, som.G, som.V, som.vo, som.te)}${oud(w.voorbij).slice(0, 4).map(m => matchRij(m, true, false, "c" + id)).join("")}</div>${naar("uitslagen", "Alle uitslagen")}` : "") +
-    (plaats.length ? `<main style="padding-bottom:0"><h2>Onze ploegen in de stand</h2><div class="kaart">${plaats.map(x => `<button class="rijknop" data-act="ploeg" data-id="${esc(x.t.id)}"><span>${esc(x.t.naam)}<small class="stil" style="display:block">${x.pt} ${x.pt === 1 ? "punt" : "punten"}</small></span><b>${x.p}e van ${x.van}</b>${ic("rechts")}</button>`).join("")}</div></main>${naar("ploegen", "Alle ploegen")}` : "");
+    (plaats.length ? `<main style="padding-bottom:0"><h2>Onze ploegen in de stand</h2><div class="kaart">${plaats.map(x => `<button class="rijknop" data-act="ploeg" data-id="${esc(x.t.id)}"><span>${esc(x.t.naam)}<small class="stil" style="display:block">${x.pt} ${x.pt === 1 ? "punt" : "punten"}</small></span><b>${x.p}e van ${x.van}</b>${ic("rechts")}</button>`).join("")}</div></main>${naar("ploegen", "Alle ploegen")}` : "") + clubSeizoen(id, l, teams);
 }
 /* Volg je de hele club: welke ploegen wil je zien in agenda, favorieten, stand, widget en meldingen? */
 function ploegKeuze(id, orde){
