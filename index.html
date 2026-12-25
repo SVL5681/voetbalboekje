@@ -897,10 +897,18 @@ function pouleVan(e){
   return {ploegen:[{id:"", ...mijnPloeg(e), eigen:true}, ...l], paren};
 }
 const pouleVol = s => s[0] !== null && s[1] !== null;
-function pouleStand(e, p){
+function pouleRijen(e, p){
   const m = (h, a, hg, ag) => ({h:{id:h}, a:{id:a}, hg, ag}), l = [...e.games.filter(g => g.tegen && !g.buiten && gespeeld(g) && !isBezig(g)).map(g => m("", tegenSleutel(g.tegen), g.wij, g.zij)), ...p.paren.filter(x => pouleVol(x.s)).map(x => m(x.x.id, x.y.id, ...x.s))];
   const duel = (a, b) => { const x = balans(l.filter(y => [y.h.id, y.a.id].includes(a.id) && [y.h.id, y.a.id].includes(b.id)), a.id); return x.ds; };
-  const rijen = p.ploegen.map(x => ({...balans(l, x.id), ...x})).sort((a, b) => b.pt - a.pt || b.ds - a.ds || b.vo - a.vo || duel(b, a) || a.n.localeCompare(b.n, "nl"));
+  return p.ploegen.map(x => ({...balans(l, x.id), ...x})).sort((a, b) => b.pt - a.pt || b.ds - a.ds || b.vo - a.vo || duel(b, a) || a.n.localeCompare(b.n, "nl"));
+}
+async function pouleDelen(){
+  const e = huidig(), p = e && pouleVan(e); if (!p) return; const rijen = pouleRijen(e, p).map((x, i) => ({...x, p:i + 1})); if (!rijen.some(x => x.m)) return meld("Vul eerst een score in");
+  const x = {naam:e.titel, wat:"Poulestand", cat:langeDatum(e.datum), koppen:["M","W","G","V","+/-","Ptn"], kern:-1, rijen:rijen.map(y => [y, [y.m, y.w, y.g, y.v, plus(y.ds), y.pt]]), voet:"Zelf bijgehouden met Voetbalboekje"};
+  toonDelen(await standAlsBeeld(x), standAlsTekst(x), `poule-${e.datum}.png`, "Deze stand is zelf bijgehouden en niet officieel.", true);
+}
+function pouleStand(e, p){
+  const rijen = pouleRijen(e, p);
   return `<table><thead><tr><th scope="col"><span class="weg">Plaats</span></th><th scope="col" class="ploeg">Ploeg</th>${[["M","Matchen gespeeld"],["W","Gewonnen"],["G","Gelijk"],["V","Verloren"],["+/-","Doelpuntensaldo"],["Ptn","Punten"]].map(([k, u]) => `<th scope="col"><abbr title="${u}">${k}</abbr></th>`).join("")}</tr></thead><tbody>${rijen.map((x, i) =>
     `<tr${x.eigen ? ` class="eigen"` : ""}><td>${i + 1}</td><th scope="row"><span class="pploeg">${embleem(x.c)}<span>${esc(x.n)}</span></span></th>${[x.m, x.w, x.g, x.v, plus(x.ds)].map(v => `<td>${v}</td>`).join("")}<td class="slot">${x.pt}</td></tr>`).join("")}</tbody></table>`;
 }
@@ -908,7 +916,7 @@ function pouleBlok(e){
   const p = pouleVan(e); if (!p) return "";
   if (!scherm.alles.has("poule") && !p.paren.some(x => x.s.some(v => v !== null))) return `<div class="kaart"><button class="rijknop" data-act="allesvan" data-w="poule">${ic("grafiek")}<span>Poulestand bijhouden<small class="stil" style="display:block">Vul de scores van de andere ploegen in, de app maakt de stand</small></span>${ic("rechts")}</button></div>`;
   const vak = (x, i) => `<input class="pscore" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off" data-paar="${esc(x.k)}" data-i="${i}" value="${x.s[i] ?? ""}" aria-label="${esc(`Doelpunten ${(i ? x.y : x.x).n}, tegen ${(i ? x.x : x.y).n}`)}">`;
-  return `<h2>Poulestand</h2><div class="kaart stand" id="poulestand" aria-live="polite">${pouleStand(e, p)}</div>
+  return `<h2>Poulestand</h2><div class="kaart stand" id="poulestand" aria-live="polite">${pouleStand(e, p)}</div><div class="kaart">${rij("deelpoule","deel","Poulestand delen")}</div>
     <h2>Scores van de andere ploegen</h2><div class="kaart">${p.paren.map(x => `<div class="prij"><span>${esc(x.x.n)}</span>${vak(x, 0)}${vak(x, 1)}<span>${esc(x.y.n)}</span></div>`).join("")}</div>
     <p class="stil bron" style="padding-top:0">Je eigen matchen tellen vanzelf mee. Ken je een score niet, laat ze dan leeg. Winst is 3 punten, gelijk 1. Bij evenveel punten beslist het doelpuntensaldo, dan de gemaakte goals en dan hun onderlinge match. Een tornooi kan andere regels hebben. Hoort een match niet bij de poule, zoals een finale? Tik bij die match op Wijzig en zet Telt mee uit.</p>`;
 }
@@ -2233,6 +2241,13 @@ function tipReeksen(){
   return [...per].filter(([ri, l]) => ri === scherm.tipR || isFavReeks(ri) || l.some(m => volgPloeg(m.h) || volgPloeg(m.a))).map(([ri, l]) => ({ri, l:l.sort(opMoment), naam:reeksen[ri]?.naam || l[0].r, cat:l[0].cat || ""})).sort((a, b) => catOrde(b.cat) - catOrde(a.cat) || a.naam.localeCompare(b.naam, "nl"));
 }
 const tipWeken = l => { const w = new Map(); for (const m of l) { const k = maandag(m.d); w.set(k, [...(w.get(k) || []), m]); } return [...w.values()]; };
+let tipWeekNu = null;                             // de reeks en speelweek die nu getoond worden, om te delen
+async function tipsDelen(){
+  const {naam, wanneer, l} = tipWeekNu || {}, met = (l || []).filter(m => tips[m.id]); if (!met.length) return meld("Tip eerst een match");
+  const x = {naam:"Mijn tips", sub:`${naam}, ${wanneer}`, l:met.map(m => ({u:m.u, cat:datum(m.d, {weekday:"short", day:"numeric", month:"short"}), h:{c:m.h.c, n:m.h.n}, a:{c:m.a.c, n:m.a.n}, s:null, st:"", tip:tips[m.id].k}))};
+  const tekst = `Mijn tips\n${x.sub}\n\n` + x.l.map(m => `${m.h.n} - ${m.a.n}: ${m.tip === "g" ? "gelijk" : `${m[m.tip].n} wint`}`).join("\n") + "\n\nWat denk jij?";
+  toonDelen(await dagAlsBeeld(x), tekst, `tips-${met[0].d}.png`, met.length < l.length ? "Enkel de matchen die je al tipte, staan erop." : "Al je tips van deze speelweek staan erop.", true);
+}
 /* De hele reeks ophalen (of verversen), want zonder dat kent de app soms enkel de match van je favoriet */
 function haalTipWeek(){
   toonTipWeek(); const ri = $("#tipsdlg").dataset.reeks; if (!ri) return;
@@ -2251,13 +2266,14 @@ function toonTipWeek(){
   let h = `<div class="kaart" style="padding:22px 18px;text-align:center"><p style="margin:0">Er zijn nu geen matchen om te tippen. Volg een club, ploeg of reeks waarvan de bond de scores toont.</p></div>`;
   if (rk) {
     const w = tipWeken(rk.l), i = Math.max(0, Math.min(scherm.tipWk || 0, w.length - 1)), week = w[i], n = week.filter(m => tips[m.id]).length, dm = s => datum(s, {day:"numeric", month:"long"}), a = week[0].d, b = week.at(-1).d;
+    const wanneer = a === b ? dm(a) : `${dm(a)} tot ${dm(b)}`; tipWeekNu = {naam:rk.naam, wanneer, l:week};
     const blader = (s, icoon, tekst, uit) => `<button data-act="tipwk" data-w="${i + s}" aria-label="${tekst}"${uit ? " disabled" : ""}>${ic(icoon)}</button>`;
     const knop = (m, k, naam, c) => `<button data-act="tipkies" data-id="${esc(m.id)}" data-w="${k}" aria-pressed="${tips[m.id]?.k === k}" aria-label="${esc(k === "g" ? `Gelijkspel, ${m.h.n} tegen ${m.a.n}` : `${naam} wint`)}">${k === "g" ? `<i aria-hidden="true">=</i>` : embleem(c)}</button>`, naam = x => volgPloeg(x) ? `<b>${esc(x.n)}</b>` : esc(x.n);
     const alle = alleMatchen(), klaar = Object.entries(tips).filter(([id, x]) => x.s && (x.r || alle.get(id)?.ri) === rk.ri), laatste = klaar.map(x => maandag(x[1].d)).sort().at(-1), vorig = klaar.filter(x => maandag(x[1].d) === laatste);
     h = (rs.length > 1 ? `<div class="filters" role="group" aria-label="Welke reeks">${rs.map(x => `<button class="chip" data-act="tipreeks" data-id="${esc(x.ri)}" aria-pressed="${x === rk}">${esc(x.naam)}</button>`).join("")}</div>` : "") +
-      `<div class="kaart weekkies">${blader(-1, "links", "Vorige speelweek", !i)}<p aria-live="polite"><b>${a === b ? dm(a) : `${dm(a)} tot ${dm(b)}`}</b><small class="stil">${reeksBezig.has(rk.ri) && !reeksen[rk.ri] ? "De andere matchen komen binnen" : `${n} van ${week.length} getipt`}</small></p>${blader(1, "rechts", "Volgende speelweek", i === w.length - 1)}</div>
+      `<div class="kaart weekkies">${blader(-1, "links", "Vorige speelweek", !i)}<p aria-live="polite"><b>${wanneer}</b><small class="stil">${reeksBezig.has(rk.ri) && !reeksen[rk.ri] ? "De andere matchen komen binnen" : `${n} van ${week.length} getipt`}</small></p>${blader(1, "rechts", "Volgende speelweek", i === w.length - 1)}</div>
       <div class="kaart">${week.map(m => `<div class="alsrij" role="group" aria-label="${esc(`${m.h.n} tegen ${m.a.n}`)}"><span><small class="stil" style="display:block">${datum(m.d, {weekday:"short", day:"numeric", month:"short"})}, ${esc(m.u)}</small>${naam(m.h)}<br>${naam(m.a)}</span><div>${knop(m, "h", m.h.n, m.h.c)}${knop(m, "g")}${knop(m, "a", m.a.n, m.a.c)}</div></div>`).join("")}</div>
-      ${vorig.length ? `<div class="kaart"><div class="info">${ic("vink")}<span>Laatste getipte speelweek<small class="stil" style="display:block">Week van ${dm(laatste)}</small></span><b>${vorig.filter(x => tipJuist(x[1])).length} van ${vorig.length} juist</b></div></div>` : ""}
+      ${n ? `<div class="kaart">${rij("deeltips","deel","Deze tips delen")}</div>` : ""}${vorig.length ? `<div class="kaart"><div class="info">${ic("vink")}<span>Laatste getipte speelweek<small class="stil" style="display:block">Week van ${dm(laatste)}</small></span><b>${vorig.filter(x => tipJuist(x[1])).length} van ${vorig.length} juist</b></div></div>` : ""}
       <p class="stil bron">Tik op wie er wint, of op = voor een gelijkspel. Nog eens tikken haalt je tip weg. Je kunt wijzigen tot de aftrap. De app houdt bij hoe vaak je juist zat.</p>`;
   }
   d.innerHTML = `<div class="inhoud">${kop}${h}</div>`; if (!d.open) d.showModal(); d.scrollTop = y; const f = d.querySelector(".filters"); if (f) f.scrollLeft = rijX;
@@ -3682,7 +3698,7 @@ function standAlsBeeld(x){
   for (let i = breed.length - 1; i >= 0; i--) { rechts[i] = r0; r0 -= breed[i]; }
   zet("Ploeg", 178, TOP + 46, 28, zacht, 600, "left", 300); x.koppen.forEach((q, i) => zet(q, rechts[i], TOP + 46, 28, zacht, 600, "right", breed[i] - 8));
   x.rijen.forEach(([t, cijfers], i) => {
-    const y = TOP + 78 + i * RIJ, m = y + RIJ / 2, eigen = isFavTeam(t.id) || isFavClub(t.c), [een = "8b929d", twee = "ffffff"] = clubMet.get(t.c)?.kleuren || [];
+    const y = TOP + 78 + i * RIJ, m = y + RIJ / 2, eigen = t.eigen || !x.voet && (isFavTeam(t.id) || isFavClub(t.c)), [een = "8b929d", twee = "ffffff"] = clubMet.get(t.c)?.kleuren || [];
     if (eigen) { p.fillStyle = "#eaf1f8"; p.fillRect(40, y, B - 80, RIJ); } else if (i) { p.fillStyle = "#e6e8ed"; p.fillRect(76, y, B - 152, 2); }
     zet(String(t.p ?? i + 1), 98, m, 32, zacht, 600, "center", 60);
     p.save(); p.beginPath(); p.arc(148, m, 14, 0, 7); p.clip(); p.fillStyle = "#" + een; p.fillRect(134, m - 14, 14, 28); p.fillStyle = "#" + twee; p.fillRect(148, m - 14, 14, 28); p.restore(); p.strokeStyle = "#1d212655"; p.lineWidth = 2; p.beginPath(); p.arc(148, m, 14, 0, 7); p.stroke();
@@ -3692,7 +3708,7 @@ function standAlsBeeld(x){
       zet(String(q), rechts[j], m, 32, inkt, j === cijfers.length - 1 ? 750 : 500, "right", breed[j] - 8);
     });
   });
-  zet(`Cijfers: Voetbal Vlaanderen, ${new Intl.DateTimeFormat("nl-BE", {day:"numeric", month:"long", year:"numeric"}).format(x.t)}`, B / 2, H - 66, 30, op, 500, "center", B - 100);
+  zet(x.voet || `Cijfers: Voetbal Vlaanderen, ${new Intl.DateTimeFormat("nl-BE", {day:"numeric", month:"long", year:"numeric"}).format(x.t)}`, B / 2, H - 66, 30, op, 500, "center", B - 100);
   return new Promise(ok => c.toBlob(ok, "image/png"));
 }
 const standAlsTekst = x => `${x.naam}${x.cat ? `, ${x.cat}` : ""}\n${x.wat}\n\n` + x.rijen.map(([t, c], i) => `${t.p ?? i + 1}. ${t.n}: ${c.at(x.kern)}`).join("\n");
@@ -3815,12 +3831,13 @@ function dagAlsBeeld(x){
   const v = p.createLinearGradient(0, 0, B, H); v.addColorStop(0, k("van")); v.addColorStop(1, k("tot")); p.fillStyle = v; p.fillRect(0, 0, B, H); p.textBaseline = "middle";
   const zet = (tekst, x0, y, maat, kleur, dik, kant, breed) => { p.textAlign = kant; p.fillStyle = kleur; let m = maat; do p.font = `${dik} ${m}px ${F}`; while (p.measureText(tekst).width > breed && --m > 20); let q = String(tekst); while (p.measureText(q).width > breed && q.length > 3) q = q.slice(0, -2).trimEnd() + "\u2026"; p.fillText(q, x0, y); };
   const bol = (x0, y, club) => { const [een = "8b929d", twee = "ffffff"] = clubMet.get(club)?.kleuren || []; p.save(); p.beginPath(); p.arc(x0, y, 13, 0, 7); p.clip(); p.fillStyle = "#" + een; p.fillRect(x0 - 13, y - 13, 13, 26); p.fillStyle = "#" + twee; p.fillRect(x0, y - 13, 13, 26); p.restore(); p.strokeStyle = "#1d212655"; p.lineWidth = 2; p.beginPath(); p.arc(x0, y, 13, 0, 7); p.stroke(); };
-  zet(x.naam, B / 2, 88, 60, op, 750, "center", B - 100); zet(`${x.kop}, ${langeDatum(x.d)}`, B / 2, 164, 38, op, 500, "center", B - 100);
+  zet(x.naam, B / 2, 88, 60, op, 750, "center", B - 100); zet(x.sub || `${x.kop}, ${langeDatum(x.d)}`, B / 2, 164, 38, op, 500, "center", B - 100);
   const h = l.length * RIJ + 32 + (rest ? 60 : 0), z = 40; p.fillStyle = "#fff"; p.beginPath(); p.moveTo(40 + z, TOP); p.arcTo(B - 40, TOP, B - 40, TOP + h, z); p.arcTo(B - 40, TOP + h, 40, TOP + h, z); p.arcTo(40, TOP + h, 40, TOP, z); p.arcTo(40, TOP, B - 40, TOP, z); p.closePath(); p.fill();
   l.forEach((m, i) => {
     const y = TOP + 16 + i * RIJ, m1 = y + RIJ / 2 - 23, m2 = y + RIJ / 2 + 23, links = m.st || m.nu; if (i) { p.fillStyle = "#e6e8ed"; p.fillRect(76, y, B - 152, 2); }
     zet(m.u || "-", 76, m1, 34, inkt, 700, "left", 200); zet(m.st || (m.nu ? "Bezig" : m.cat), 76, m2, 27, links ? rood : zacht, links ? 650 : 500, "left", 200);
-    [[m.h, m1, 0], [m.a, m2, 1]].forEach(([t, ty, j]) => { if (t.c) bol(312, ty, t.c); zet(t.n, 342, ty, 33, inkt, t.eigen ? 700 : 500, "left", links && m.cat && !m.s ? 480 : 560); if (m.s) zet(String(m.s[j]), B - 80, ty, 36, inkt, m.s[j] > m.s[1 - j] ? 800 : 500, "right", 90); });
+    [[m.h, m1, 0], [m.a, m2, 1]].forEach(([t, ty, j]) => { if (t.c) bol(312, ty, t.c); zet(t.n, 342, ty, 33, inkt, t.eigen || m.tip === "ha"[j] ? 700 : 500, "left", m.tip || links && m.cat && !m.s ? 480 : 560); if (m.tip === "ha"[j]) zet("Wint", B - 80, ty, 32, "#0c7a45", 800, "right", 130); if (m.s) zet(String(m.s[j]), B - 80, ty, 36, inkt, m.s[j] > m.s[1 - j] ? 800 : 500, "right", 90); });
+    if (m.tip === "g") zet("Gelijk", B - 80, y + RIJ / 2, 32, "#0c7a45", 800, "right", 150);
     if (links && m.cat && !m.s) zet(m.cat, B - 80, y + RIJ / 2, 27, zacht, 500, "right", 160);
   });
   if (rest) zet(`en nog ${rest}`, B / 2, TOP + 16 + l.length * RIJ + 34, 30, zacht, 500, "center", 400);
@@ -4188,6 +4205,8 @@ const acties = {
   naarmatch(b){ document.getElementById("m-" + b.dataset.id)?.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth", block:"start"}); },
   deeldag(){ return openDagDelen(); },
   deelstand(){ return openStandDelen(); },
+  deelpoule(){ return pouleDelen(); },
+  deeltips(){ return tipsDelen(); },
   deelbeeld(){ return stuurDeel({files:[deelNu.file]}, () => { download(deelNu.file.name, deelNu.file, "image/png"); meld("Beeld bewaard"); }); },
   async kalkopie(){ const u = appLink("kal", KALVORM.exec(kalNieuw.link)[1]); try { await navigator.clipboard.writeText(u); meld("Link gekopieerd"); } catch { prompt("Kopieer deze link", u); } },
   async kalneem(){
