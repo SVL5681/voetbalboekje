@@ -426,6 +426,7 @@ small.op{color:var(--omhoog)!important}small.neer{color:var(--rood)!important}.m
 .zmrij>span{flex:1;min-width:0}.zmrij>span>b{font-weight:600;line-height:1.25}.zmrij>b{white-space:nowrap;font-variant-numeric:tabular-nums}
 .wed .kanten{min-width:0}.notar{display:block;min-width:0;max-width:100%;font-style:normal;font-size:.8rem;line-height:1.3;color:var(--zacht);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:3px}.notar .ic{width:14px;height:14px;vertical-align:-2px;margin-right:4px}
 .notarij>span>*{display:block}.notarij>span>span{white-space:pre-line;overflow-wrap:anywhere;font-size:.92rem;line-height:1.35;margin-top:2px}.notarij{padding-top:10px;padding-bottom:10px}
+.stand thead th.kolkop{padding:0}.kolkop button{position:relative;display:block;width:100%;min-width:25px;min-height:44px;padding:0 0 0 7px;text-align:right;font:inherit;color:inherit}.kolkop[aria-sort] button{color:var(--inkt);font-weight:750}.kolkop i{position:absolute;right:0;bottom:3px;font-style:normal;font-size:.55rem;line-height:1}.koltip .link{display:inline;padding:6px 0;min-height:0}
 .alsrij{display:flex;align-items:center;gap:10px;padding:8px 0;min-height:60px}.alsrij+.alsrij{border-top:1px solid var(--rand)}.alsrij>span{flex:1;min-width:0;font-size:.9rem;line-height:1.35;overflow-wrap:anywhere}.alsrij>div{display:flex;gap:6px;flex:none}
 .alsrij button{width:46px;height:46px;border-radius:12px;background:var(--veld);border:2px solid transparent;display:grid;place-items:center}.alsrij button .embleem{width:26px;height:26px;margin:0}.alsrij button i{font-style:normal;font-weight:700;font-size:1.2rem}.alsrij [aria-pressed=true]{border-color:var(--lijn);background:var(--kaart);box-shadow:0 0 0 2px var(--lijn)}
 .alszin{display:flex;align-items:center;gap:10px;margin:0;padding:11px 0;line-height:1.3}.alszin+.alszin{border-top:1px solid var(--rand)}
@@ -1240,11 +1241,22 @@ function zoneAfstand(z, rijen, id){
   if (eerste > 0 && !(rijen.length - eerste > rijen.length / 2.5)) { if (rood(x)) { const d = rijen[eerste - 1].pt - x.pt; uit.push(d ? `${pt(d)} onder de veilige plaatsen` : "evenveel punten als de veilige plaatsen"); } else { const d = x.pt - rijen[eerste].pt; uit.push(d ? `${pt(d)} boven de gevarenzone` : "evenveel punten als de gevarenzone"); } }
   const s = uit.join(", "); return s && s[0].toUpperCase() + s.slice(1);
 }
+/* Sorteren op een kolom: eerste tik zet de beste bovenaan, tweede tik draait om, derde tik geeft de gewone volgorde terug.
+   In een stand houdt elke ploeg haar eigen plaats. Bij een ranglijst zonder vaste plaats (p is null) nummeren we opnieuw. */
+const kolomPlek = () => [scherm.soort, scherm.reeks, scherm.ploeg?.id, scherm.wed, scherm.standR].join("|"), MINST = ["V", "Tegen"];
+const kolomNu = koppen => koppen.some(k => ["W","Voor"].includes(k[0])) && scherm.kolom?.plek === kolomPlek() ? koppen.findIndex(k => k[0] === scherm.kolom.w) : -1;
+function opKolom(koppen, rijen){
+  const j = kolomNu(koppen); if (j < 0) return rijen;
+  const w = c => { const v = parseFloat(String(c).replace("\u2212", "-")); return isNaN(v) ? null : v; }, op = MINST.includes(koppen[j][0]) !== scherm.kolom.om ? 1 : -1;
+  return rijen.map(([x, c], i) => [x.p === null ? x : {...x, p:x.p ?? i + 1}, c]).sort((a, b) => { const p = w(a[1][j]), q = w(b[1][j]); return p === null || q === null ? (p === null) - (q === null) : (p - q) * op; });
+}
+const kolomZin = koppen => { const j = kolomNu(koppen); return j < 0 ? "" : `${MINST.includes(koppen[j][0]) !== scherm.kolom.om ? "laagste" : "hoogste"} eerst bij ${koppen[j][1].toLowerCase()}`; };
 function tabel(koppen, rijen, cat, bew, zn){
-  tabelNu = {koppen:koppen.map(k => k[0]), rijen};
+  const kan = koppen.some(k => ["W","Voor"].includes(k[0])), sk = kolomNu(koppen), zin = kolomZin(koppen), vast = rijen[0]?.[0].p !== null; rijen = opKolom(koppen, rijen);
+  tabelNu = {koppen:koppen.map(k => k[0]), rijen, zin, sk};
   const w = scherm.wed && alleMatchen().get(scherm.wed), duo = w ? [w.h.id, w.a.id] : [];
-  return `<div class="kaart stand"><table><thead><tr><th scope="col"><span class="weg">Plaats</span></th><th scope="col" class="ploeg">Ploeg</th>${koppen.map(([k, uit]) => `<th scope="col"><abbr title="${uit}">${k}</abbr></th>`).join("")}</tr></thead><tbody>
-    ${rijen.map(([x, cijfers], i) => `<tr${x.id === scherm.ploeg?.id || duo.includes(x.id) || isFavTeam(x.id) || isFavClub(x.c) ? ` class="eigen"` : ""}><td>${(v => v ? `<i class="zn z-${v[0]}" title="${esc(v[1])}">${x.p ?? i + 1}<span class="weg">, ${esc(v[1])}</span></i>` : x.p ?? i + 1)(zn?.per.get(x.id))}${bew ? pijl(bew.per.get(x.id)) : ""}</td><th scope="row"><button data-act="ploegvan" data-id="${esc(x.id)}" data-club="${esc(x.c)}" data-naam="${esc(cat)}">${embleem(x.c)}<span>${esc(x.n)}</span></button></th>${cijfers.map((c, j) => `<td${j === cijfers.length - 1 ? ` class="slot"` : ""}>${c}${zn !== undefined && j === cijfers.length - 1 && strafVan(x) ? `<span aria-hidden="true" class="ster1">*</span>` : ""}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+  return `<div class="kaart stand"><table><thead><tr><th scope="col"><span class="weg">Plaats</span></th><th scope="col" class="ploeg">Ploeg</th>${koppen.map(([k, uit], j) => kan ? `<th scope="col" class="kolkop"${j === sk ? ` aria-sort="${zin.startsWith("laagste") ? "ascending" : "descending"}"` : ""}><button data-act="kolom" data-w="${esc(k)}" aria-label="${uit}, sorteren">${k}${j === sk ? `<i aria-hidden="true">${zin.startsWith("laagste") ? "\u25B2" : "\u25BC"}</i>` : ""}</button></th>` : `<th scope="col"><abbr title="${uit}">${k}</abbr></th>`).join("")}</tr></thead><tbody>
+    ${rijen.map(([x, cijfers], i) => `<tr${x.id === scherm.ploeg?.id || duo.includes(x.id) || isFavTeam(x.id) || isFavClub(x.c) ? ` class="eigen"` : ""}><td>${(v => v ? `<i class="zn z-${v[0]}" title="${esc(v[1])}">${x.p ?? i + 1}<span class="weg">, ${esc(v[1])}</span></i>` : x.p ?? i + 1)(zn?.per.get(x.id))}${bew ? pijl(bew.per.get(x.id)) : ""}</td><th scope="row"><button data-act="ploegvan" data-id="${esc(x.id)}" data-club="${esc(x.c)}" data-naam="${esc(cat)}">${embleem(x.c)}<span>${esc(x.n)}</span></button></th>${cijfers.map((c, j) => `<td${j === cijfers.length - 1 ? ` class="slot"` : ""}>${c}${zn !== undefined && j === cijfers.length - 1 && strafVan(x) ? `<span aria-hidden="true" class="ster1">*</span>` : ""}</td>`).join("")}</tr>`).join("")}</tbody></table></div>${!kan ? "" : sk < 0 ? `<p class="stil uitleg koltip">Tik op een kolomtitel om te sorteren.</p>` : `<p class="stil uitleg koltip">Gesorteerd: ${zin}.${vast ? " Het cijfer vooraan blijft de plaats in de stand." : ""} <button class="link" data-act="kolomweg">Gewone volgorde</button></p>`}`;
 }
 /* Wie wint er meestal, en welke ploegen springen eruit? Enkel ploegen, uit de officiële uitslagen. af = afgelopen matchen, op datum. */
 function reeksAfloop(af){
@@ -1417,7 +1429,7 @@ function standDeel(r){
   const af = r.l.filter(m => m.hg !== null && !m.live).sort(opMoment), goals = af.reduce((s, m) => s + m.hg + m.ag, 0), groot = [...af].sort((a, b) => Math.abs(b.hg - b.ag) - Math.abs(a.hg - a.ag))[0];
   const c = (i, a, b) => `<div class="info">${ic(i)}<span>${a}</span><b>${b}</b></div>`;
   const wat = k === "vorm" ? `Vorm, laatste ${scherm.vormN || 5}${scherm.vormKant ? scherm.vormKant === "h" ? " thuis" : " uit" : ""}` : {vooruit:"Vooruitblik, verwachte punten", stand:!r.voorlopig ? "Stand" : r.voorlopig.live ? "Live stand" : "Voorlopige stand", officieel:"Officiële stand", meer:`Matchen met ${scherm.meerN || 3} of meer doelpunten`, thuis:"Stand thuismatchen", uit:"Stand uitmatchen", heen:"Stand heenronde", terug:"Stand terugronde", perweek:`Stand na ${k === "perweek" ? datum((v => v.weken[Math.min(scherm.standWk ?? v.weken.length - 2, v.weken.length - 1)])(verloop(r)).d, {day:"numeric", month:"long"}) : ""}`}[k] || keuzes.find(x => x[0] === k)[1];
-  standBeeld = {...tabelNu, kern:k === "doel" || k === "meer" ? 1 : -1, wat, naam:r.naam, cat:r.cat, t:r.t};
+  standBeeld = {...tabelNu, kern:tabelNu?.sk >= 0 ? tabelNu.sk : k === "doel" || k === "meer" ? 1 : -1, wat:wat + (tabelNu?.zin ? `, ${tabelNu.zin}` : ""), naam:r.naam, cat:r.cat, t:r.t};
   return `${soortKnoppen(r, keuzes, k)}<main style="padding-bottom:0">${k === "cijfers" ? "" : `${t}<p class="stil uitleg">${uitleg}</p>`}${k === "schutters" || k === "cijfers" || k === "kruis" || k === "zwaar" || k === "als" ? "" : `<div class="kaart">${rij("deelstand","deel",k === "meer" ? "Tabel delen" : `${wat.split(",")[0]} delen`)}</div>`}${onder}
     ${k === "cijfers" ? `<h2>Cijfers van de reeks</h2><div class="kaart">${c("kalender","Matchen gespeeld",`${af.length} van ${r.l.length}`)}${c("bal","Doelpunten",goals)}${c("grafiek","Gemiddeld per match",(goals / af.length).toFixed(1).replace(".", ","))}${reeksAfloop(af)}${(v => v.length ? `<div class="info">${ic("bal")}<span>Vaakst gevallen uitslagen<small class="stil" style="display:block">${v.map(x => `${x[0]} (${x[1]} keer)`).join(", ")}</small></span></div>` : "")(vaakst(af))}${groot.hg !== groot.ag ? `<button class="rijknop" data-act="wed" data-id="${esc(groot.id)}">${ic("beker")}<span>Grootste verschil: ${groot.hg}-${groot.ag}<small class="stil" style="display:block">${esc(groot.h.n)} tegen ${esc(groot.a.n)}</small></span>${ic("rechts")}</button>` : ""}</div>${reeksRecords(r, alg.rijen, af)}<p class="stil uitleg">${uitleg} Tik op een ploeg voor al haar matchen.</p>` : ""}</main>`;
 }
@@ -3960,6 +3972,8 @@ const acties = {
   vormn(b){ scherm.vormN = +b.dataset.w; return tekenRijen(); },
   vormkant(b){ scherm.vormKant = b.dataset.w; return tekenRijen(); },
   soort(b){ scherm.soort = b.dataset.w; return tekenRijen(); },
+  kolom(b){ const w = b.dataset.w, k = scherm.kolom, plek = kolomPlek(), nu = k?.plek === plek && k.w === w; scherm.kolom = !nu ? {w, plek, om:false} : k.om ? null : {w, plek, om:true}; return tekenRijen(); },
+  kolomweg(){ scherm.kolom = null; return tekenRijen(); },
   async sterclub(b){ await zetClub(b.dataset.id, !isFavClub(b.dataset.id)); return teken(); },
   ploeg(b){
     const uitClub = (clubTeams[scherm.club] || []).find(t => t.id === b.dataset.id);
