@@ -418,6 +418,7 @@ small.op{color:var(--omhoog)!important}small.neer{color:var(--rood)!important}.m
 .skrij{display:grid;grid-template-columns:46px 1fr auto auto 24px;gap:8px;align-items:center;width:100%;min-height:54px;padding:6px 0;text-align:left;font-size:.93rem;line-height:1.25}.skrij+.skrij{border-top:1px solid var(--rand)}.skrij span{min-width:0;overflow-wrap:anywhere}.skrij span small{display:block;margin-top:2px}.skrij.niet>span,.skrij.niet>b{color:var(--zacht)}.skrij>b{font-variant-numeric:tabular-nums}.skrij>i{font-style:normal;font-weight:700;font-size:.78rem;width:24px;height:24px;border-radius:7px;display:grid;place-items:center;color:#fff}.skfeit{display:flex;gap:3px;align-items:center}.skfeit em{font-style:normal;display:grid;place-items:center}.skfeit .ic{width:17px;height:17px}
 .vb{padding-bottom:10px}.vb+.vb{margin-top:12px}.vb>.stil{margin:0;padding:4px 0 8px;font-size:.92rem}.vbrij{display:flex;gap:12px;padding:10px 0;border-top:1px solid var(--rand)}.vbrij.weet:first-child{border-top:0}.vbrij>span{width:22px;flex:none;display:grid;place-items:start center;padding-top:2px}.vbrij .ic{width:20px;height:20px}.vbrij>div{flex:1;min-width:0}.vbrij b{font-size:.84rem;font-weight:600;color:var(--zacht)}.vbrij p{margin:2px 0 0;font-size:.95rem;line-height:1.35;overflow-wrap:anywhere}.vbrij strong{font-weight:650}.weet{align-items:center}.weet p{margin:0}
 .keuze.vier.smal{grid-template-columns:1.2fr 1.1fr .85fr .95fr}.keuze.vier.smal button{font-size:.84rem;white-space:nowrap}
+.ddrij .ddtijd{flex:none;width:46px;font-variant-numeric:tabular-nums}.ddrij>span:not(.live){flex:1}.ddrij>b:not(.ddtijd){white-space:nowrap}
 .weeksom{text-align:center;font-size:.9rem;padding:0 14px 4px}
 .teamrij.ordenrij{margin-left:0;gap:12px;min-height:58px}.ordenrij:last-child{border-bottom:0}.ordenrij>span{flex:1;min-width:0;overflow-wrap:anywhere;line-height:1.2}
 .ordenrij .rond{color:var(--groen)}.ordenrij .rond+.rond{margin-left:-8px}.ordenrij .rond:disabled{opacity:.25}
@@ -909,6 +910,25 @@ async function ververs(dwing){
   hertekenen(); return laadZicht(dwing);
 }
 const alleMatchen = () => { const m = new Map(); for (const k of [...Object.values(reeksen), ...Object.values(kalenders), ...Object.values(streken)].sort((a, b) => a.t - b.t)) for (const x of k.l) m.set(x.id, x.cat ? x : {...x, cat:m.get(x.id)?.cat || k.cat || ""}); return m; };   // in een reekskalender laat de bond de leeftijd leeg
+/* Je staat toch al langs het veld: welke ploegen spelen die dag nog thuis bij dezelfde club?
+   Volg je de club, dan zit alles al in haar kalender. Anders vraagt de app enkel die ene dag op. */
+const clubDagen = new Set();
+function clubDag(club, d){
+  const k = kalenders["c" + club]; if (k) return k.l.filter(m => m.d === d);
+  const s = "dag-" + club + "-" + d, oud = streken[s];
+  if (!clubDagen.has(s) && (!oud || Date.now() - oud.t > 6e5) && navigator.onLine !== false) {
+    clubDagen.add(s);
+    haalStreek([club], d).then(l => { streken[s] = {l, t:Date.now()}; }).catch(x => { console.warn(x); streken[s] = {l:oud?.l || [], t:Date.now()}; }).finally(() => { clubDagen.delete(s); if (streken[s].l.length && (scherm.wed || scherm.id)) tekenRijen(); });
+  }
+  return oud?.l || [];
+}
+function ookDieDag(club, d, uur, zonder){
+  if (!isNr(club || "") || !clubMet.has(club)) return "";
+  const l = clubDag(club, d).filter(m => m.d === d && m.h.c === club && m.id !== zonder).map(metEigen).sort(opMoment); if (!l.length) return "";
+  const voor = l.filter(m => m.u < uur).length, gelijk = l.filter(m => m.u === uur).length, na = l.length - voor - gelijk, alles = scherm.alles.has("clubdag"), i = Math.max(0, Math.min(voor - 1, l.length - 6)), toon = alles || l.length < 8 ? l : l.slice(i, i + 6);      // bij veel matchen: die rond jouw uur
+  const zin = !uur ? "" : [voor && `${voor} ervoor`, gelijk && `${gelijk} op hetzelfde uur`, na && `${na} erna`].filter(Boolean).join(", ");
+  return `<h2>Ook thuis bij ${esc(clubMet.get(club).naam)}</h2><p class="stil weeksom">${zin ? `${zin[0].toUpperCase() + zin.slice(1)}. ` : ""}Een grote club speelt soms op meer dan één terrein.</p><main style="padding-bottom:0"><div class="kaart">${toon.map(m => `<button class="rijknop ddrij" data-act="wed" data-id="${esc(m.id)}"><b class="ddtijd">${esc(m.u)}</b><span><b>${esc(m.cat || "Wedstrijd")}</b><small class="stil" style="display:block">tegen ${esc(m.a.n)}</small></span>${isNu(m) ? `<span class="live">${m.live ? "Live" : "Bezig"}</span>` : ""}${m.hg !== null ? `<b>${m.hg} - ${m.ag}</b>` : m.st ? `<small class="stil">${esc(m.st)}</small>` : ""}${embleem(m.a.c)}</button>`).join("")}</div></main>${toon.length < l.length ? `<button class="link meer" data-act="allesvan" data-w="clubdag">Toon alle ${l.length}</button>` : ""}`;
+}
 /* Officiële match van de eigen ploeg + wat je er zelf bij bewaarde (score, notitie, uur van aanwezigheid) */
 function alsAfspraak(m, team, eigen){
   const thuis = m.h.id === team, t = thuis ? m.a : m.h, ik = thuis ? m.h : m.a;
@@ -2184,7 +2204,7 @@ function wedScherm(m){
     <div class="keuze${vgl ? " vier" : stand ? "" : " twee"}" role="group" aria-label="Wat tonen">${[["info","Info"], vgl && ["vgl","Vergelijk"],["onderling","Onderling"], stand && ["stand","Stand"]].filter(Boolean).map(([w, x]) => `<button data-act="blad" data-w="${w}" aria-pressed="${blad === w}">${x}</button>`).join("")}</div>
     ${blad !== "info" ? "" : `<div class="kaart"><div class="info">${ic("klok")}<span>Start</span><b>${esc(m.u)}</b></div>${plekken[m.id] ? routeRij(plekken[m.id], plekken["t" + m.id]) + (m.hg === null && !m.st ? weerRij(plekken[m.id], m.d, m.u) : "") : ""}${rij("wedics","kalender","Zet in agenda")}${rij("deel","deel","Delen")}</div>${zelfKnop(m)}${tipBlok(m)}${kansBlok(m)}${inzet(m)}${voorbeschouwing(m)}${verslagBlok(m)}
     ${m.ri ? `<h2>Reeks</h2><div class="kaart">${reeksRij(m.ri, m.r, "Reeks bekijken")}${[m.h, m.a].map(t => { const p = plaatsTekst(m.ri, t.id), v = reeksen[m.ri]?.stand ? balans(reeksen[m.ri].l, t.id).vorm : []; return p ? `<div class="info">${embleem(t.c)}<span>${esc(t.n)}<small class="stil" style="display:block">${p}</small></span>${vormRij(v)}</div>` : ""; }).join("")}</div>` : ""}`}</main>
-    ${blad === "info" ? zelfdeWeek(m) : ""}${blad === "vgl" ? `<main>${vgl}</main>` : ""}${blad === "stand" ? standDeel(reeksen[m.ri]) : ""}${blad === "onderling" ? kantRij([["","Alle matchen"],["1","Thuisploeg thuis, bezoekers uit"]]) + blok("Tegen elkaar", onderling) + zelfdeTegen(m) + laatste(m.h, "h") + laatste(m.a, "a") : ""}${blad === "stand" || blad === "vgl" ? "" : geenScore([m])}${buurMatchen(m)}`;
+    ${blad === "info" ? ookDieDag(m.h.c, m.d, m.u, m.id) + zelfdeWeek(m) : ""}${blad === "vgl" ? `<main>${vgl}</main>` : ""}${blad === "stand" ? standDeel(reeksen[m.ri]) : ""}${blad === "onderling" ? kantRij([["","Alle matchen"],["1","Thuisploeg thuis, bezoekers uit"]]) + blok("Tegen elkaar", onderling) + zelfdeTegen(m) + laatste(m.h, "h") + laatste(m.a, "a") : ""}${blad === "stand" || blad === "vgl" ? "" : geenScore([m])}${buurMatchen(m)}`;
 }
 /* Onthoudt per scherm het tabblad en de plaats op het scherm, zodat "terug" je brengt waar je was */
 const PLEK = ["tab","blad","kant","welke","standR","alles","reeksdeel","week","ronde","soort","clubdeel","standWk","streekDag","streekSt","streekPl"];
@@ -2585,6 +2605,7 @@ async function detail(e){
     ${e.off ? `<p class="stil bron" style="padding-top:0">${e.games[0].off ? "Officiële uitslag." : e.toon ? "De officiële uitslag verschijnt hier zodra de bond ze publiceert." : "De bond publiceert voor deze reeks bewust geen scores. Wat je hier invult, zie alleen jij."}</p>` : ""}
     ${e.type === "tornooi" ? `<div class="kaart">${rij("match","plus","Match toevoegen")}${rij("programma","tekst","Heel programma toevoegen")}</div>` : ""}
     ${eigenDuels(e)}
+    ${(x => x ? `</main>${x}<main>` : "")(e.type === "wedstrijd" ? ookDieDag(e.thuis ? e.ploegClub : e.club, e.datum, e.uur, e.off) : "")}
     <h2>Foto's</h2><div class="kaart">
     ${fotos.length ? `<div class="fotos">${fotos.map((f,i) => `<button data-act="foto" data-id="${esc(f.id)}" aria-label="Foto ${i+1} openen"><img src="${esc(f.data)}" alt=""></button>`).join("")}</div>` : ""}
     ${rij("fotoplus","foto","Foto's toevoegen")}</div>
