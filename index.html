@@ -427,6 +427,7 @@ small.op{color:var(--omhoog)!important}small.neer{color:var(--rood)!important}.m
 .wed .kanten{min-width:0}.notar{display:block;min-width:0;max-width:100%;font-style:normal;font-size:.8rem;line-height:1.3;color:var(--zacht);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:3px}.notar .ic{width:14px;height:14px;vertical-align:-2px;margin-right:4px}
 .notarij>span>*{display:block}.notarij>span>span{white-space:pre-line;overflow-wrap:anywhere;font-size:.92rem;line-height:1.35;margin-top:2px}.notarij{padding-top:10px;padding-bottom:10px}
 .stand thead th.kolkop{padding:0}.kolkop button{position:relative;display:block;width:100%;min-width:25px;min-height:44px;padding:0 0 0 7px;text-align:right;font:inherit;color:inherit}.kolkop[aria-sort] button{color:var(--inkt);font-weight:750}.kolkop i{position:absolute;right:0;bottom:3px;font-style:normal;font-size:.55rem;line-height:1}.koltip .link{display:inline;padding:6px 0;min-height:0}
+.duokies{display:grid;grid-template-columns:1fr 48px;gap:4px 10px;align-items:center;padding:12px 14px 14px}.duokies label{grid-column:1;font-size:.85rem;color:var(--zacht);min-width:0}.duokies select{margin-top:4px;font-size:1rem;color:var(--inkt);min-width:0;text-overflow:ellipsis}.duokies .rond{grid-column:2;grid-row:1/3;font-size:1.4rem}
 .alsrij{display:flex;align-items:center;gap:10px;padding:8px 0;min-height:60px}.alsrij+.alsrij{border-top:1px solid var(--rand)}.alsrij>span{flex:1;min-width:0;font-size:.9rem;line-height:1.35;overflow-wrap:anywhere}.alsrij>div{display:flex;gap:6px;flex:none}
 .alsrij button{width:46px;height:46px;border-radius:12px;background:var(--veld);border:2px solid transparent;display:grid;place-items:center}.alsrij button .embleem{width:26px;height:26px;margin:0}.alsrij button i{font-style:normal;font-weight:700;font-size:1.2rem}.alsrij [aria-pressed=true]{border-color:var(--lijn);background:var(--kaart);box-shadow:0 0 0 2px var(--lijn)}
 .alszin{display:flex;align-items:center;gap:10px;margin:0;padding:11px 0;line-height:1.3}.alszin+.alszin{border-top:1px solid var(--rand)}
@@ -1285,10 +1286,10 @@ function vaakst(af){
   return [...n].filter(x => x[1] > 1).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 3);
 }
 /* Verwante tabellen zitten samen onder één knop, met een tweede rij om te kiezen. Zo blijft de rij bovenaan kort. */
-const standGroep = w => ["officieel","thuis","uit","heen","terug"].includes(w) ? "stand" : w === "meer" ? "doel" : w === "zwaar" || w === "als" ? "vooruit" : PERIODE[w] ? "periode" : w;
+const standGroep = w => ["officieel","thuis","uit","heen","terug"].includes(w) ? "stand" : w === "meer" ? "doel" : w === "zwaar" || w === "als" ? "vooruit" : w === "duo" ? "kruis" : PERIODE[w] ? "periode" : w;
 function soortKnoppen(r, keuzes, k){
   const groepen = new Map(); keuzes.forEach(x => { const g = standGroep(x[0]); groepen.set(g, [...(groepen.get(g) || []), x]); });
-  const periode = r.standen.filter(s => PERIODE[s.soort] && s.rijen.some(x => x.m)).at(-1)?.soort, nu = groepen.get(standGroep(k)), naam = {stand:"Alles", doel:"Voor en tegen", vooruit:"Verwachte punten", zwaar:"Zwaarste programma", als:"Wat als?"};
+  const periode = r.standen.filter(s => PERIODE[s.soort] && s.rijen.some(x => x.m)).at(-1)?.soort, nu = groepen.get(standGroep(k)), naam = {stand:"Alles", doel:"Voor en tegen", vooruit:"Verwachte punten", zwaar:"Zwaarste programma", als:"Wat als?", kruis:"Alle uitslagen", duo:"Vergelijk twee ploegen"};
   const boven = [...groepen].map(([g, l]) => `<button class="chip" data-act="soort" data-w="${g === "periode" && periode || l[0][0]}" aria-pressed="${l === nu}">${g === "periode" ? "Periodes" : g === "vooruit" ? "Vooruitblik" : l[0][1]}</button>`).join("");
   const onder = nu.length < 2 ? "" : `<main style="padding-bottom:0"><div class="vormkeuze"><div role="group" aria-label="Welke tabel">${nu.map(([w, x]) => `<button class="chip" data-act="soort" data-w="${w}" aria-pressed="${w === k}">${naam[w] || x}</button>`).join("")}</div></div></main>`;
   return `<div class="filters" role="group" aria-label="Soort stand">${boven}</div>${onder}`;
@@ -1342,6 +1343,20 @@ function zwaarDeel(r){
     uitleg:`Wie heeft het zwaarste programma? Bovenaan staat de ploeg met de sterkste tegenstanders. Gem. is de plaats waar die tegenstanders nu gemiddeld staan: hoe lager het cijfer, hoe zwaarder. ${alles ? "Een ploeg speelt nooit tegen zichzelf, dus de eerste van de stand komt hier vanzelf iets lager uit." : "Elk vakje is een match, met de plaats van de tegenstander. Rood: een ploeg bovenaan, groen: een ploeg onderaan. Tik erop om de match te openen."}${weinig ? " Sommige ploegen hebben geen vijf matchen meer." : ""} Berekend door de app uit de stand van nu.`};
 }
 /* Kruistabel: elke ploeg thuis tegen elke andere, met de uitslag of de datum. De kleur is gezien vanuit de thuisploeg links. */
+/* Zelf twee ploegen van een reeks kiezen en naast elkaar zetten. Begint met je favoriet en haar volgende tegenstander. */
+function duoKeuze(r, rijen){
+  const rid = Object.keys(reeksen).find(x => reeksen[x] === r), d = scherm.duo, is = id => rijen.some(x => x.id === id); if (d?.r === rid && is(d.h) && is(d.a) && d.h !== d.a) return d;
+  const ik = rijen.find(x => x.id === scherm.ploeg?.id) || rijen.find(x => isFavTeam(x.id)) || rijen.find(x => isFavClub(x.c)), m = ik && volgendeVan(r.l, ik.id);
+  return m && is(m.h.id) && is(m.a.id) ? {r:rid, h:m.h.id, a:m.a.id} : {r:rid, h:(ik || rijen[0]).id, a:rijen.find(x => x !== (ik || rijen[0])).id};
+}
+function duoPloegen(r, rijen){
+  const d = duoKeuze(r, rijen), opNaam = [...rijen].sort((a, b) => a.n.localeCompare(b.n, "nl")), [h, a] = [d.h, d.a].map(id => (({id, c, n}) => ({id, c, n}))(rijen.find(x => x.id === id))), m = {id:"", ri:d.r, r:r.naam, cat:r.cat, h, a, d:vandaag(), u:"", hg:null, ag:null, st:""};
+  const kies = (id, kant, wat) => `<label>${wat}<select id="duo${kant}">${opNaam.map(x => `<option value="${esc(x.id)}"${x.id === id ? " selected" : ""}>${esc(x.n)}</option>`).join("")}</select></label>`;
+  const l = r.l.filter(x => [x.h.id, x.a.id].includes(h.id) && [x.h.id, x.a.id].includes(a.id)).sort(opMoment), k = kansVan(m);
+  return {t:`<div class="kaart duokies" data-reeks="${esc(d.r)}">${kies(h.id, "h", "Thuisploeg")}<button class="rond" data-act="duowissel" aria-label="Thuis en uit omwisselen"><span aria-hidden="true">\u21C5</span></button>${kies(a.id, "a", "Bezoekers")}</div>` +
+      (vergelijk(m) || `<p class="leeg">Een van deze ploegen speelde nog geen match</p>`) + (k ? kansBlok(m).replace("Hoe liggen de kansen?", "Als ze nu tegen elkaar spelen") : ""),
+    onder:(l.length ? `<h2>Tegen elkaar dit seizoen</h2></main><div class="lijst">${l.map(x => matchRij(x, true)).join("")}</div>` : `</main>`) + zelfdeTegen(m) + `<main style="padding-bottom:0">`};
+}
 function kruisDeel(r, rijen){
   const per = new Map(), mijn = x => isFavTeam(x.id) || isFavClub(x.c), dm = m => `${+m.d.slice(8)}/${+m.d.slice(5, 7)}`;
   for (const m of [...r.l].sort(opMoment)) { const k = m.h.id + "-" + m.a.id, oud = per.get(k); if (!oud || m.hg !== null || oud.hg === null && oud.st) per.set(k, m); }      // dezelfde match twee keer: de gespeelde telt
@@ -1358,7 +1373,7 @@ function standDeel(r){
   if (r.stand && alg) keuzes.push(["stand","Stand"], ["doel","Doelpunten"], ["meer","Meer of minder"], ["thuis","Thuis"], ["uit","Uit"], ...(rondes(r, alg.rijen) ? [["heen","Heenronde"], ["terug","Terugronde"]] : []), ["vorm","Vorm"], ...(eindKans(r) ? [["vooruit","Vooruitblik"]] : []), ...(alsWeken(r) ? [["als","Wat als?"]] : []), ...(zwaarRijen(r) ? [["zwaar","Programma"]] : []), ...(verloop(r) ? [["perweek","Per week"]] : []), ...r.standen.filter(s => PERIODE[s.soort]).map(s => [s.soort, PERIODE[s.soort]]));
   if (r.stand && r.voorlopig) { keuzes[0][1] = r.voorlopig.live ? "Live stand" : "Voorlopig"; keuzes.splice(1, 0, ["officieel","Officieel"]); }
   if (alg && magReeks(r)) keuzes.splice(keuzes.findIndex(x => x[0] === "doel"), 0, ["schutters","Topschutters"]);
-  if (r.stand && alg && r.l.some(m => m.hg !== null && !m.live)) keuzes.splice(keuzes.findIndex(x => x[0] === "doel"), 0, ["cijfers","Cijfers"], ...(r.l.length > .35 * alg.rijen.length * (alg.rijen.length - 1) ? [["kruis","Onderling"]] : []));      // in een bekergroep speelt bijna niemand tegen elkaar: dan geen kruistabel
+  if (r.stand && alg && r.l.some(m => m.hg !== null && !m.live)) keuzes.splice(keuzes.findIndex(x => x[0] === "doel"), 0, ["cijfers","Cijfers"], ...(r.l.length > .35 * alg.rijen.length * (alg.rijen.length - 1) ? [["kruis","Onderling"]] : []), ...(alg.rijen.filter(x => x.m).length > 1 ? [["duo","Vergelijk"]] : []));      // in een bekergroep speelt bijna niemand tegen elkaar: dan geen kruistabel
   if (r.fair && alg) keuzes.push(["fair","Fairplay"]);
   if (!keuzes.length) return `<p class="stil bron">${r.toonStand ? "De stand verschijnt hier zodra de eerste matchen gespeeld zijn." : "Voor deze leeftijd maakt de bond bewust geen stand."}</p>
     <main><div class="kaart">${r.ploegen.map(t => `<button class="rijknop" data-act="ploegvan" data-id="${esc(t.id)}" data-club="${esc(t.c)}" data-naam="${esc(r.cat)}">${embleem(t.c)}<span>${isFavTeam(t.id) || isFavClub(t.c) ? `<b>${esc(t.n)}</b>` : esc(t.n)}</span>${ic("rechts")}</button>`).join("")}</div></main>`;
@@ -1368,6 +1383,7 @@ function standDeel(r){
   const gelijk = s => s.rijen.some((x, i) => i && x.op !== null && x.op === s.rijen[i - 1].op) ? " Bij evenveel punten en zeges beslist het doelpuntensaldo." : "";
   if (k === "doel") { t = tabel([["M","Matchen gespeeld"],["Voor","Doelpunten voor"],["Tegen","Doelpunten tegen"],["+/-","Doelpuntensaldo"]], [...alg.rijen].sort((a, b) => b.vo - a.vo).map(x => [{...x, p:null}, [n(x.m), n(x.vo), n(x.te), plus(x.ds)]]), r.cat); uitleg = "Gerangschikt op het aantal gemaakte doelpunten."; }
   else if (k === "kruis") { t = kruisDeel(r, alg.rijen); uitleg = "Links de thuisploeg, bovenaan de bezoekers, in de volgorde van de stand. Groen: de thuisploeg won, grijs: gelijk, rood: de bezoekers wonnen. Een datum is een match die nog komt. Veeg de tabel opzij voor de andere ploegen en tik op een vakje om die match te openen."; }
+  else if (k === "duo") { ({t, onder} = duoPloegen(r, alg.rijen)); uitleg = ""; }
   else if (k === "als") ({t, uitleg} = alsDeel(r, STAND, rijStand));
   else if (k === "zwaar") ({t, uitleg} = zwaarDeel(r));
   else if (k === "vooruit") ({t, uitleg} = vooruitDeel(r));
@@ -1430,7 +1446,7 @@ function standDeel(r){
   const c = (i, a, b) => `<div class="info">${ic(i)}<span>${a}</span><b>${b}</b></div>`;
   const wat = k === "vorm" ? `Vorm, laatste ${scherm.vormN || 5}${scherm.vormKant ? scherm.vormKant === "h" ? " thuis" : " uit" : ""}` : {vooruit:"Vooruitblik, verwachte punten", stand:!r.voorlopig ? "Stand" : r.voorlopig.live ? "Live stand" : "Voorlopige stand", officieel:"Officiële stand", meer:`Matchen met ${scherm.meerN || 3} of meer doelpunten`, thuis:"Stand thuismatchen", uit:"Stand uitmatchen", heen:"Stand heenronde", terug:"Stand terugronde", perweek:`Stand na ${k === "perweek" ? datum((v => v.weken[Math.min(scherm.standWk ?? v.weken.length - 2, v.weken.length - 1)])(verloop(r)).d, {day:"numeric", month:"long"}) : ""}`}[k] || keuzes.find(x => x[0] === k)[1];
   standBeeld = {...tabelNu, kern:tabelNu?.sk >= 0 ? tabelNu.sk : k === "doel" || k === "meer" ? 1 : -1, wat:wat + (tabelNu?.zin ? `, ${tabelNu.zin}` : ""), naam:r.naam, cat:r.cat, t:r.t};
-  return `${soortKnoppen(r, keuzes, k)}<main style="padding-bottom:0">${k === "cijfers" ? "" : `${t}<p class="stil uitleg">${uitleg}</p>`}${k === "schutters" || k === "cijfers" || k === "kruis" || k === "zwaar" || k === "als" ? "" : `<div class="kaart">${rij("deelstand","deel",k === "meer" ? "Tabel delen" : `${wat.split(",")[0]} delen`)}</div>`}${onder}
+  return `${soortKnoppen(r, keuzes, k)}<main style="padding-bottom:0">${k === "cijfers" ? "" : `${t}${uitleg && `<p class="stil uitleg">${uitleg}</p>`}`}${k === "schutters" || k === "cijfers" || k === "kruis" || k === "duo" || k === "zwaar" || k === "als" ? "" : `<div class="kaart">${rij("deelstand","deel",k === "meer" ? "Tabel delen" : `${wat.split(",")[0]} delen`)}</div>`}${onder}
     ${k === "cijfers" ? `<h2>Cijfers van de reeks</h2><div class="kaart">${c("kalender","Matchen gespeeld",`${af.length} van ${r.l.length}`)}${c("bal","Doelpunten",goals)}${c("grafiek","Gemiddeld per match",(goals / af.length).toFixed(1).replace(".", ","))}${reeksAfloop(af)}${(v => v.length ? `<div class="info">${ic("bal")}<span>Vaakst gevallen uitslagen<small class="stil" style="display:block">${v.map(x => `${x[0]} (${x[1]} keer)`).join(", ")}</small></span></div>` : "")(vaakst(af))}${groot.hg !== groot.ag ? `<button class="rijknop" data-act="wed" data-id="${esc(groot.id)}">${ic("beker")}<span>Grootste verschil: ${groot.hg}-${groot.ag}<small class="stil" style="display:block">${esc(groot.h.n)} tegen ${esc(groot.a.n)}</small></span>${ic("rechts")}</button>` : ""}</div>${reeksRecords(r, alg.rijen, af)}<p class="stil uitleg">${uitleg} Tik op een ploeg voor al haar matchen.</p>` : ""}</main>`;
 }
 function reeksScherm(id){
@@ -3369,6 +3385,10 @@ addEventListener("change", ev => {
     if (ev.target.name === "cat") catNaarPloeg(f);
     if (["type","thuis","cat","ploeg","titel"].includes(ev.target.name)) adresStart(f);
   }
+  if (/^duo[ha]$/.test(ev.target.id)) {        // dezelfde ploeg twee keer gekozen? Dan wisselen ze van kant
+    const h = $("#duoh"), a = $("#duoa"), was = [h, a].map(x => [...x.options].find(o => o.defaultSelected)?.value), i = ev.target === h ? 0 : 1, n = [h.value, a.value]; if (n[0] === n[1]) n[1 - i] = was[i];
+    const id = ev.target.id; scherm.duo = {r:h.closest("[data-reeks]")?.dataset.reeks, h:n[0], a:n[1]}; tekenRijen().then(() => document.getElementById(id)?.focus({preventScroll:true}));
+  }
   if (ev.target.id === "streekregio") { inst = {...inst, streek:+ev.target.value}; scherm.streekPl = ""; metaPut("inst", inst).catch(console.warn); laadStreek(); teken(); }
   if (ev.target.id === "streekplaats") { scherm.streekPl = ev.target.value; teken(); }
   if (ev.target.id === "eigenkleur") zetKleur({kleur:ev.target.value.toLowerCase(), wissel:false});
@@ -3973,6 +3993,7 @@ const acties = {
   vormkant(b){ scherm.vormKant = b.dataset.w; return tekenRijen(); },
   soort(b){ scherm.soort = b.dataset.w; return tekenRijen(); },
   kolom(b){ const w = b.dataset.w, k = scherm.kolom, plek = kolomPlek(), nu = k?.plek === plek && k.w === w; scherm.kolom = !nu ? {w, plek, om:false} : k.om ? null : {w, plek, om:true}; return tekenRijen(); },
+  duowissel(b){ const k = b.closest(".duokies"); scherm.duo = {r:k.dataset.reeks, h:$("#duoa").value, a:$("#duoh").value}; return tekenRijen(); },
   kolomweg(){ scherm.kolom = null; return tekenRijen(); },
   async sterclub(b){ await zetClub(b.dataset.id, !isFavClub(b.dataset.id)); return teken(); },
   ploeg(b){
