@@ -424,6 +424,8 @@ small.op{color:var(--omhoog)!important}small.neer{color:var(--rood)!important}.m
 .vb{padding-bottom:10px}.vb+.vb{margin-top:12px}.vb>.stil{margin:0;padding:4px 0 8px;font-size:.92rem}.vbrij{display:flex;gap:12px;padding:10px 0;border-top:1px solid var(--rand)}.vbrij.weet:first-child{border-top:0}.vbrij>span{width:22px;flex:none;display:grid;place-items:start center;padding-top:2px}.vbrij .ic{width:20px;height:20px}.vbrij>div{flex:1;min-width:0}.vbrij b{font-size:.84rem;font-weight:600;color:var(--zacht)}.vbrij p{margin:2px 0 0;font-size:.95rem;line-height:1.35;overflow-wrap:anywhere}.vbrij strong{font-weight:650}.weet{align-items:center}.weet p{margin:0}
 .keuze.vier.smal{grid-template-columns:1.2fr 1.1fr .85fr .95fr}.keuze.vier.smal button{font-size:.84rem;white-space:nowrap}
 .zmrij>span{flex:1;min-width:0}.zmrij>span>b{font-weight:600;line-height:1.25}.zmrij>b{white-space:nowrap;font-variant-numeric:tabular-nums}
+.wed .kanten{min-width:0}.notar{display:block;min-width:0;max-width:100%;font-style:normal;font-size:.8rem;line-height:1.3;color:var(--zacht);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:3px}.notar .ic{width:14px;height:14px;vertical-align:-2px;margin-right:4px}
+.notarij>span>*{display:block}.notarij>span>span{white-space:pre-line;overflow-wrap:anywhere;font-size:.92rem;line-height:1.35;margin-top:2px}.notarij{padding-top:10px;padding-bottom:10px}
 .alsrij{display:flex;align-items:center;gap:10px;padding:8px 0;min-height:60px}.alsrij+.alsrij{border-top:1px solid var(--rand)}.alsrij>span{flex:1;min-width:0;font-size:.9rem;line-height:1.35;overflow-wrap:anywhere}.alsrij>div{display:flex;gap:6px;flex:none}
 .alsrij button{width:46px;height:46px;border-radius:12px;background:var(--veld);border:2px solid transparent;display:grid;place-items:center}.alsrij button .embleem{width:26px;height:26px;margin:0}.alsrij button i{font-style:normal;font-weight:700;font-size:1.2rem}.alsrij [aria-pressed=true]{border-color:var(--lijn);background:var(--kaart);box-shadow:0 0 0 2px var(--lijn)}
 .alszin{display:flex;align-items:center;gap:10px;margin:0;padding:11px 0;line-height:1.3}.alszin+.alszin{border-top:1px solid var(--rand)}
@@ -450,9 +452,9 @@ dialog::backdrop{background:#1d2126a6}
 .bordlaatst{flex-basis:100%;text-align:center;margin:0;font-size:.95rem;min-height:1.4em}
 @media (orientation:landscape){.bordvak{flex-direction:row}.bordploeg strong{font-size:min(46vh,24vw)}.bordkop{padding-top:calc(2px + env(safe-area-inset-top));padding-bottom:2px}.bordvoet{padding-top:6px}.bordlaatst{flex-basis:auto;align-self:center}}
 @media (prefers-reduced-motion:no-preference){.bordploeg.raak strong{animation:raak .5s}@keyframes raak{40%{transform:scale(1.18)}}}
-#formdlg,#favdlg,#kiesdlg,#spelerdlg,#tipsdlg,#widgetdlg{width:100%;max-width:620px;height:100dvh;max-height:none}
+#formdlg,#favdlg,#kiesdlg,#spelerdlg,#tipsdlg,#notadlg,#widgetdlg{width:100%;max-width:620px;height:100dvh;max-height:none}
 #formdlg form{min-height:100%;display:flex;flex-direction:column}
-#favdlg .inhoud,#kiesdlg .inhoud,#spelerdlg .inhoud,#tipsdlg .inhoud,#widgetdlg .inhoud{padding:0 14px}
+#favdlg .inhoud,#kiesdlg .inhoud,#spelerdlg .inhoud,#tipsdlg .inhoud,#notadlg .inhoud,#widgetdlg .inhoud{padding:0 14px}
 #widgetdlg .inhoud{padding-bottom:calc(24px + env(safe-area-inset-bottom))}.wuitleg{padding:4px 16px 6px}
 .wkeuze{padding:14px 16px}.wkeuze .chip[aria-pressed=true]{background:var(--fel);color:var(--opfel);border-color:var(--fel);font-weight:600}.wkeuze .chips{flex-wrap:wrap}.wkeuze .stil{font-size:.9rem;padding:12px 0 8px}.wkeuze .stil:first-child{padding-top:0}.wkeuze .stil:last-child{padding-bottom:0}
 .wstap{padding:8px 0 10px 22px}.wstap li{padding:9px 0}.wstap .chip{margin:9px 0 2px -22px}#widgetdlg a.chip,.wstap .chip{display:flex;width:fit-content;align-items:center;text-decoration:none;color:var(--inkt)}
@@ -513,6 +515,7 @@ fieldset input:focus-visible+span{outline:3px solid var(--focus);outline-offset:
 <dialog id="spelerdlg" aria-label="Speler"></dialog>
 <dialog id="borddlg" aria-label="Scorebord"></dialog>
 <dialog id="tipsdlg" aria-label="Mijn tips"></dialog>
+<dialog id="notadlg" aria-label="Mijn notities"></dialog>
 <dialog id="favdlg" aria-label="Favorieten ontvangen"></dialog>
 <dialog id="widgetdlg" aria-label="Widget en meldingen"></dialog>
 <input type="file" id="fotokies" accept="image/*" multiple hidden>
@@ -949,6 +952,38 @@ function alsAfspraak(m, team, eigen){
 /* Officiële match waarvan de bond geen score toont: je kunt ze zelf bijhouden als je de ploeg of de club volgt */
 const mijnKant = m => [m.h, m.a].find(k => isFavTeam(k.id)) || [m.h, m.a].find(k => isFavClub(k.c));
 const kanZelf = m => !m.toon && m.hg === null && !m.st && m.d <= vandaag() && !!mijnKant(m);
+/* ---------- Notitie bij een match ----------
+   Hoort er al een eigen afspraak bij de match, dan staat de notitie daar. Anders apart in notas: {t, d, u, h, a}. Gaat nooit mee bij het delen. */
+let notas = {};
+const notaVan = m => { const e = ruw.find(e => e.off === m.id); return e?.notitie || notas[m.id]?.t || ""; };
+const notaRegel = x => x ? `<em class="notar">${ic("potlood")}<span class="weg">Notitie: </span>${esc(x)}</em>` : "";
+async function zetNota(m, tekst){
+  const e = ruw.find(e => e.off === m.id);
+  if (e) { await bewaar({...e, notitie:tekst}); mengen(); }
+  const n = {...notas}; if (tekst && !e) n[m.id] = {t:tekst, d:m.d, u:m.u || "", h:m.h.n, a:m.a.n}; else delete n[m.id];
+  await metaPut("notas", n); notas = n;
+}
+const notaKnop = m => { const x = notaVan(m); return `<div class="kaart"><button class="rijknop" data-act="nota" data-id="${esc(m.id)}">${ic("potlood")}<span>${x ? `<b>Notitie</b><small style="display:block;white-space:pre-line;overflow-wrap:anywhere">${esc(x)}</small>` : `<b>Notitie toevoegen</b><small class="stil" style="display:block">Kleur truitje, wie rijdt, wat meenemen</small>`}</span>${ic("rechts")}</button></div>`; };
+function notaForm(m){
+  $("#formdlg").innerHTML = `<form data-form="nota" data-id="${esc(m.id)}">${formKop("Notitie")}<div class="inhoud"><p class="stil bron">${esc(`${m.h.n} - ${m.a.n}, ${datum(m.d, {weekday:"short", day:"numeric", month:"long"})}`)}</p>
+    <div class="kaart"><label>Notitie <small>(kleur truitje, wie rijdt, wat meenemen)</small><textarea name="notitie" rows="4" maxlength="500">${esc(notaVan(m))}</textarea></label></div><p class="stil bron">Enkel jij ziet dit. Maak het vak leeg om de notitie te wissen.</p></div>
+    <div class="voet"><button class="groot">Opslaan</button></div></form>`;
+  $("#formdlg").showModal();
+}
+/* Alle notities samen, ook die van zelf toegevoegde matchen en tornooien */
+function notaLijst(){
+  const alle = alleMatchen(), l = events.filter(e => e.notitie).map(e => ({id:e.id, act:"open", d:e.datum, u:e.uur || "", n:titel(e), t:e.notitie}));
+  for (const [id, x] of Object.entries(notas)) if (!events.some(e => e.off === id)) { const m = alle.get(id); l.push({id, act:m ? "wed" : "", d:m?.d || x.d, u:m?.u || x.u, n:`${m?.h.n || x.h} - ${m?.a.n || x.a}`, t:x.t}); }
+  return l.sort((a, b) => (a.d + a.u).localeCompare(b.d + b.u));
+}
+function toonNotas(){
+  const d = $("#notadlg"), l = notaLijst(), nu = vandaag(), rij_ = x => { const in_ = `<span><small class="stil">${datum(x.d, {weekday:"short", day:"numeric", month:"long"})}</small><b>${esc(x.n)}</b><span>${esc(x.t)}</span></span>`; return x.act ? `<button class="rijknop notarij" data-act="notaopen" data-w="${x.act}" data-id="${esc(x.id)}">${in_}${ic("rechts")}</button>` : `<div class="rijknop notarij">${in_}<button class="link" data-act="notaweg" data-id="${esc(x.id)}">Wissen</button></div>`; };
+  const deel = (k, x) => x.length ? `<h2>${k}</h2><div class="kaart">${x.map(rij_).join("")}</div>` : "";
+  d.innerHTML = `<div class="inhoud">${lichteKop("Mijn notities", "", `<button class="rond" data-act="sluit" aria-label="Sluiten">${ic("links")}</button>`)}
+    ${l.length ? deel("Komende matchen", l.filter(x => x.d >= nu)) + deel("Voorbij", l.filter(x => x.d < nu).reverse()) : `<div class="kaart" style="padding:22px 18px;text-align:center"><p style="margin:0">Open een wedstrijd en tik op <b>Notitie toevoegen</b>. Handig voor de kleur van het truitje, wie er rijdt of wat je moet meenemen.</p></div>`}
+    <p class="stil bron">Je notities staan alleen op dit toestel en gaan mee in je reservekopie. Ze gaan nooit mee als je iets deelt.</p></div>`;
+  if (!d.open) d.showModal();
+}
 function zelfKnop(m){
   const bij = events.find(e => e.off === m.id);
   if (bij) return `<div class="kaart"><button class="rijknop" data-act="open" data-id="${esc(bij.id)}">${ic("bal")}<span><b>Jouw score</b><small class="stil" style="display:block">${gespeeld(bij.games[0]) ? `${bij.games[0].wij} - ${bij.games[0].zij} voor ${esc(mijnPloeg(bij).n)}` : "Nog niet ingevuld"}</small></span>${ic("rechts")}</button></div>`;
@@ -1630,7 +1665,7 @@ function matchRij(m, metDatum, volgende, van){
   const u = uitslagVan(m, van), net = netGewijzigd(m), kant = (t, i) => `<span class="kant${s && s[i] > s[1-i] ? " wint" : ""}${net && net[i ? "a" : "h"] ? " scoort" : ""}">${embleem(t.c)}<span>${esc(t.n)}</span><b>${s ? s[i] : ""}</b></span>`;
   return `<div class="wed${volgende ? " nu" : ""}${net ? " net" : ""}">${ster(isFavMatch(m), "stermatch", m.id, m.h.n + " tegen " + m.a.n)}<button${u ? ` class="metuit"` : ""} data-act="wed" data-id="${esc(m.id)}">
     <span class="tijd">${metDatum ? `<b>${datum(m.d,{day:"numeric",month:"numeric"})}</b>` : ""}${metDatum ? `<span>${esc(m.u)}</span>` : `<b>${esc(m.u)}</b>`}${isNu(m) ? `<span class="live">${m.live ? "Live" : "Bezig"}</span>` : m.st ? `<span>${esc(m.st)}</span>` : ""}</span>
-    <span class="kanten">${kant(m.h, 0)}${kant(m.a, 1)}</span>${u ? `<i class="v${u}" role="img" aria-label="${VORM[u]}">${u}</i>` : ""}</button></div>`;
+    <span class="kanten">${kant(m.h, 0)}${kant(m.a, 1)}${notaRegel(notaVan(m))}</span>${u ? `<i class="v${u}" role="img" aria-label="${VORM[u]}">${u}</i>` : ""}</button></div>`;
 }
 const opMoment = (a, b) => (a.d + a.u).localeCompare(b.d + b.u);
 /* Volgorde binnen een dag: per reeks, of alles door elkaar op uur met de reeksnaam bij elke wedstrijd */
@@ -2248,7 +2283,7 @@ function wedScherm(m){
   return lichteKop(m.r || "Wedstrijd", langeDatum(m.d), `<button class="rond" data-act="terug" aria-label="Terug">${ic("links")}</button>`, ster(isFavMatch(m), "stermatch", m.id, "deze wedstrijd"), (x => `<div class="mini" aria-hidden="true"><span><span>${esc(m.h.n)}</span>${embleem(m.h.c)}</span><b${isNu(m) ? ` class="nu"` : ""}>${x.hg !== null ? `${x.hg} - ${x.ag}` : m.st ? "-" : esc(m.u)}</b><span>${embleem(m.a.c)}<span>${esc(m.a.n)}</span></span></div>`)(metEigen(m))) + `<main>
     <div class="kaart duel${netGewijzigd(m) ? " net" : ""}">${kant(m.h)}<div><b>${(x => x.hg !== null ? `${x.hg} - ${x.ag}</b>${x.zelf ? `<span class="stil">Jouw score</span>` : ""}` : `${eigenNu(m) || esc(m.u)}</b>`)(metEigen(m))}${m.pen ? `<span class="stil">Na strafschoppen ${m.pen}</span>` : ""}${isNu(m) ? `<span class="live">${m.live ? "Live" : "Bezig"}</span>` : m.st ? `<span>${esc(m.st)}</span>` : ""}</div>${kant(m.a)}</div>
     <div class="keuze${vgl ? " vier" : stand ? "" : " twee"}" role="group" aria-label="Wat tonen">${[["info","Info"], vgl && ["vgl","Vergelijk"],["onderling","Onderling"], stand && ["stand","Stand"]].filter(Boolean).map(([w, x]) => `<button data-act="blad" data-w="${w}" aria-pressed="${blad === w}">${x}</button>`).join("")}</div>
-    ${blad !== "info" ? "" : `<div class="kaart"><div class="info">${ic("klok")}<span>Start</span><b>${esc(m.u)}</b></div>${plekken[m.id] ? routeRij(plekken[m.id], plekken["t" + m.id]) + (m.hg === null && !m.st ? weerRij(plekken[m.id], m.d, m.u) : "") : ""}${rij("wedics","kalender","Zet in agenda")}${rij("deel","deel","Delen")}</div>${zelfKnop(m)}${tipBlok(m)}${kansBlok(m)}${inzet(m)}${voorbeschouwing(m)}${verslagBlok(m)}
+    ${blad !== "info" ? "" : `<div class="kaart"><div class="info">${ic("klok")}<span>Start</span><b>${esc(m.u)}</b></div>${plekken[m.id] ? routeRij(plekken[m.id], plekken["t" + m.id]) + (m.hg === null && !m.st ? weerRij(plekken[m.id], m.d, m.u) : "") : ""}${rij("wedics","kalender","Zet in agenda")}${rij("deel","deel","Delen")}</div>${notaKnop(m)}${zelfKnop(m)}${tipBlok(m)}${kansBlok(m)}${inzet(m)}${voorbeschouwing(m)}${verslagBlok(m)}
     ${m.ri ? `<h2>Reeks</h2><div class="kaart">${reeksRij(m.ri, m.r, "Reeks bekijken")}${[m.h, m.a].map(t => { const p = plaatsTekst(m.ri, t.id), v = reeksen[m.ri]?.stand ? balans(reeksen[m.ri].l, t.id).vorm : []; return p ? `<div class="info">${embleem(t.c)}<span>${esc(t.n)}<small class="stil" style="display:block">${p}</small></span>${vormRij(v)}</div>` : ""; }).join("")}</div>` : ""}`}</main>
     ${blad === "info" ? ookDieDag(m.h.c, m.d, m.u, m.id) + zelfdeWeek(m) : ""}${blad === "vgl" ? `<main>${vgl}</main>` : ""}${blad === "stand" ? standDeel(reeksen[m.ri]) : ""}${blad === "onderling" ? kantRij([["","Alle matchen"],["1","Thuisploeg thuis, bezoekers uit"]]) + blok("Tegen elkaar", onderling) + zelfdeTegen(m) + laatste(m.h, "h") + laatste(m.a, "a") : ""}${blad === "stand" || blad === "vgl" ? "" : geenScore([m])}${buurMatchen(m)}`;
 }
@@ -2541,7 +2576,7 @@ function regel(e, {metDatum, nu} = {}){
   const onder = [e.type === "tornooi" ? "Tornooi" : "", e.off ? "" : catVan(e.ploeg), metDatum && e.uur ? "om " + e.uur : "", e.samen ? "aanwezig om " + e.samen : ""].filter(Boolean).join(", ");
   return `<button class="regel${nu ? " nu" : ""}" data-act="open" data-id="${esc(e.id)}">
     <span class="tijd">${tijd}</span>
-    <span class="mid">${e.type === "wedstrijd" && e.club ? embleem(e.club) : ""}<span><b>${esc(titel(e))}</b>${onder ? `<span>${esc(onder[0].toUpperCase() + onder.slice(1))}</span>` : ""}${e.plaats ? `<em class="stil">${esc(e.plaats)}</em>` : ""}</span></span>
+    <span class="mid">${e.type === "wedstrijd" && e.club ? embleem(e.club) : ""}<span><b>${esc(titel(e))}</b>${onder ? `<span>${esc(onder[0].toUpperCase() + onder.slice(1))}</span>` : ""}${e.plaats ? `<em class="stil">${esc(e.plaats)}</em>` : ""}${notaRegel(e.notitie)}</span></span>
     <span class="cijfer${e.status ? " klein" : /[a-z]/.test(cijfer) ? " dagen" : ""}">${cijfer}</span>${ic("rechts")}
     ${!metDatum && e.type === "tornooi" && e.games.length ? `<ul class="route">${opUur(e.games).map(m => `<li>${esc([m.uur, m.tegen].filter(Boolean).join(" "))}${gespeeld(m) ? ` <b>${m.wij} - ${m.zij}</b>` : ""}</li>`).join("")}</ul>` : ""}</button>`;
 }
@@ -2859,6 +2894,7 @@ function meer(){
     ${kleurKeuze()}
     ${icoonLink && !alsApp ? "" : icoonKeuze()}
     <h2>Wie wint?</h2><div class="kaart">${rij("tips","beker",`Mijn tips${tipScore() ? `, ${tipStand().juist} van ${tipStand().n} juist` : ""}`)}</div>
+    <h2>Notities</h2><div class="kaart">${rij("notas","potlood",`Mijn notities${(n => n ? ` (${n})` : "")(notaLijst().length)}`)}</div>
     <h2>Beginscherm</h2><div class="kaart">${rij("widget","klok","Widget en meldingen")}</div>
     ${kanFavLink() ? `<h2>Met familie of een ander toestel</h2><div class="kaart">${linkKnop(favLink(), "Mijn favorieten doorsturen", "Mijn favorieten in het Voetbalboekje")}</div><p class="stil" style="padding:0 16px;font-size:.92rem">Wie de link opent, kan jouw clubs, ploegen en reeksen in één tik volgen. Scores, notities en foto's gaan niet mee. De matchen die je zelf invulde, stuur je op de pagina van die ploeg.</p>` : ""}
     <h2>Reservekopie</h2><div class="kaart">${rij("export","neer","Kopie bewaren")}${rij("import","op","Kopie terugzetten")}</div>
@@ -3340,6 +3376,10 @@ addEventListener("submit", async ev => {
   const d = Object.fromEntries(new FormData(f));
   for (const k in d) d[k] = d[k].trim();
   try {
+    if (f.dataset.form === "nota") {
+      const m = alleMatchen().get(f.dataset.id); if (m) await zetNota(m, d.notitie);
+      $("#formdlg").close(); await teken(); return meld(d.notitie ? "Notitie bewaard" : "Notitie gewist");
+    }
     if (f.dataset.form === "off") {
       const e = huidig(); Object.assign(e, {samen:d.samen, notitie:d.notitie});
       await bewaar(e); $("#formdlg").close(); return teken();
@@ -3759,7 +3799,8 @@ function leesKopie(tekst){
   });
   const fotos = b.fotos.filter(f => s(f.id) && s(f.eventId) && /^data:image\/jpeg;base64,/.test(f.data)).map(({id,eventId,data}) => ({id,eventId,data}));
   const getip = Object.fromEntries(Object.entries(b.tips && typeof b.tips === "object" && !Array.isArray(b.tips) ? b.tips : {}).filter(([id, x]) => isNr(id) && ["h","g","a"].includes(x?.k) && /^\d{4}-\d\d-\d\d$/.test(x.d)).map(([id, x]) => [id, {k:x.k, d:x.d, u:uur(x.u), h:s(x.h), a:s(x.a), s:Array.isArray(x.s) && x.s.length === 2 && x.s.every(v => n(v) !== null) ? x.s : null}]));
-  return {ev, fotos, tips:getip, inst:{...(b.inst && "naam" in b.inst && {naam:"", team:isNr(b.inst.team) ? b.inst.team : "", teamNaam:s(b.inst.teamNaam), cat:s(b.inst.cat)}), ploeg:s(b.inst?.ploeg), club:club(b.inst?.club), kleur:/^(#[0-9a-f]{6}|\d{1,12}|standaard)$/.test(b.inst?.kleur) ? b.inst.kleur : "", wissel:b.inst?.wissel === true, thema:["licht","donker","auto"].includes(b.inst?.thema) ? b.inst.thema : "", letter:/^letter[23]$/.test(b.inst?.letter) ? b.inst.letter : "", sorteer:b.inst?.sorteer === "uur" ? "uur" : "", stand:isReeks(b.inst?.stand) ? b.inst.stand : "", standFav:s(b.inst?.standFav), mijn:s(b.inst?.mijn), links:Object.fromEntries(Object.entries(b.inst?.links && typeof b.inst.links === "object" ? b.inst.links : {}).filter(([c]) => isNr(c)).slice(0, 20).map(([c, l]) => [c, [...new Set(lijst(l).map(schoonLink).filter(Boolean))].slice(0, 6)])), leeftijd:lijst(b.inst?.leeftijd).filter(x => /^(U\d{1,2}|Volwassenen)$/.test(x))},
+  const genoteerd = Object.fromEntries(Object.entries(b.notas && typeof b.notas === "object" && !Array.isArray(b.notas) ? b.notas : {}).filter(([id, x]) => isNr(id) && s(x?.t) && /^\d{4}-\d\d-\d\d$/.test(x.d) && !isNaN(dag(x.d))).map(([id, x]) => [id, {t:s(x.t), d:x.d, u:uur(x.u), h:s(x.h), a:s(x.a)}]));
+  return {ev, fotos, tips:getip, notas:genoteerd, inst:{...(b.inst && "naam" in b.inst && {naam:"", team:isNr(b.inst.team) ? b.inst.team : "", teamNaam:s(b.inst.teamNaam), cat:s(b.inst.cat)}), ploeg:s(b.inst?.ploeg), club:club(b.inst?.club), kleur:/^(#[0-9a-f]{6}|\d{1,12}|standaard)$/.test(b.inst?.kleur) ? b.inst.kleur : "", wissel:b.inst?.wissel === true, thema:["licht","donker","auto"].includes(b.inst?.thema) ? b.inst.thema : "", letter:/^letter[23]$/.test(b.inst?.letter) ? b.inst.letter : "", sorteer:b.inst?.sorteer === "uur" ? "uur" : "", stand:isReeks(b.inst?.stand) ? b.inst.stand : "", standFav:s(b.inst?.standFav), mijn:s(b.inst?.mijn), links:Object.fromEntries(Object.entries(b.inst?.links && typeof b.inst.links === "object" ? b.inst.links : {}).filter(([c]) => isNr(c)).slice(0, 20).map(([c, l]) => [c, [...new Set(lijst(l).map(schoonLink).filter(Boolean))].slice(0, 6)])), leeftijd:lijst(b.inst?.leeftijd).filter(x => /^(U\d{1,2}|Volwassenen)$/.test(x))},
     favs:{reeksen:lijst(b.favs?.reeksen).filter(r => isReeks(r?.id)).slice(0, MAX_REEKSEN).map(r => ({id:r.id, naam:s(r.naam)})), clubs:[...new Set(lijst(b.favs?.clubs).filter(c => clubMet.has(c)))].slice(0, MAX_CLUBS), teams:lijst(b.favs?.teams).filter(t => isNr(t?.id)).slice(0, MAX_TEAMS).map(t => ({id:t.id, club:club(t.club), naam:s(t.naam)})), los:lijst(b.favs?.los).filter(l => isNr(l?.id) && isNr(l?.team)).map(({id, team}) => ({id, team})), uit:lijst(b.favs?.uit).filter(isNr), weg:lijst(b.favs?.weg).filter(x => isNr(x?.id) && isNr(x?.club)).slice(0, 300).map(({id, club}) => ({id, club})), eigen:lijst(b.favs?.eigen).filter(x => clubMet.has(x?.club) && JEUGD.includes(x?.cat)).slice(0, MAX_EIGEN).map(x => ({id:`${x.club}-${x.cat}`, club:x.club, cat:x.cat, t:0}))}};
 }
 $("#backupkies").addEventListener("change", async ev => {
@@ -3768,7 +3809,7 @@ $("#backupkies").addEventListener("change", async ev => {
   try {
     const k = leesKopie(await file.text());
     if (!confirm(`Deze kopie bevat ${k.ev.length} afspraken en ${k.fotos.length} foto's. Dezelfde afspraken op dit toestel worden overschreven, andere blijven staan. Doorgaan?`)) return;
-    await schrijf(["events","fotos","meta"], s => { k.ev.forEach(e => s("events").put(e)); k.fotos.forEach(f => s("fotos").put(f)); s("meta").put(k.inst, "inst"); s("meta").put(k.favs, "favs"); s("meta").put({...tips, ...k.tips}, "tips"); });
+    await schrijf(["events","fotos","meta"], s => { k.ev.forEach(e => s("events").put(e)); k.fotos.forEach(f => s("fotos").put(f)); s("meta").put(k.inst, "inst"); s("meta").put(k.favs, "favs"); s("meta").put({...tips, ...k.tips}, "tips"); s("meta").put({...notas, ...k.notas}, "notas"); });
     await laad(); ververs(); meld("Kopie teruggezet"); teken(true);
   } catch (x) { console.error(x); meld("Dit bestand is geen geldige kopie"); }
   finally { ev.target.value = ""; }
@@ -3947,6 +3988,10 @@ const acties = {
     await bewaarTips(); await teken(); $(`#app .gok [data-w=${k}]`)?.focus({preventScroll:true});
   },
   tips(){ return toonTips(); },
+  nota(b){ const m = alleMatchen().get(b.dataset.id); if (m) notaForm(m); },
+  notas(){ return toonNotas(); },
+  notaopen(b){ $("#notadlg").close(); return acties[b.dataset.w](b); },
+  async notaweg(b){ const n = {...notas}; delete n[b.dataset.id]; await metaPut("notas", n); notas = n; toonNotas(); },
   tipwed(b){ $("#tipsdlg").close(); return stap({wed:b.dataset.id}); },
   spkaart(b){ return toonSpeler(b.dataset.r, b.dataset.id, b.dataset.w); },
   kaartwed(b){ $("#spelerdlg").close(); if (scherm.wed !== b.dataset.id) return stap({wed:b.dataset.id}); },
@@ -4009,7 +4054,7 @@ const acties = {
   deel(){ return openDelen(); },
   async zelfbij(b){
     const m = alleMatchen().get(b.dataset.id); if (!m) return;
-    if (!events.some(e => e.off === m.id)) { if (!kanZelf(m)) return; await bewaar(alsAfspraak(m, mijnKant(m).id)); mengen(); }
+    if (!events.some(e => e.off === m.id)) { if (!kanZelf(m)) return; const x = notas[m.id]?.t; await bewaar({...alsAfspraak(m, mijnKant(m).id), ...(x && {notitie:x})}); mengen(); if (x) { const n = {...notas}; delete n[m.id]; await metaPut("notas", n); notas = n; } }
     return open("off-" + m.id);
   },
   kalenderbij(b){ const x = favs.eigen.find(y => y.id === b.dataset.id); if (x) kalenderForm(x); },
@@ -4122,7 +4167,7 @@ const acties = {
   },
   async export(){
     const fotos = await vraag(lees("fotos").getAll());
-    const bestand = `voetbalboekje-${vandaag()}.json`, inhoud = JSON.stringify({app:"voetbalboekje", versie:1, inst, favs, events:ruw, fotos, tips});
+    const bestand = `voetbalboekje-${vandaag()}.json`, inhoud = JSON.stringify({app:"voetbalboekje", versie:1, inst, favs, events:ruw, fotos, tips, notas});
     const file = new File([inhoud], bestand, {type:"application/json"});
     if (isIphone && navigator.canShare?.({files:[file]})) {   // iPhone: via het deelmenu, bv. "Bewaar in Bestanden"
       try { return await navigator.share({files:[file]}); }
@@ -4154,7 +4199,7 @@ async function laad(){
   inst = {...inst, ...await vraag(lees("meta").get("inst"))};
   favs = {...favs, ...await vraag(lees("meta").get("favs"))};
   await zonderSpeler(); zorgClub(); bewaarThema(); zetLetter();
-  plekken = await vraag(lees("meta").get("plekken")) || {}; weerplek = await vraag(lees("meta").get("weerplek")) || {}; tips = await vraag(lees("meta").get("tips")) || {};
+  plekken = await vraag(lees("meta").get("plekken")) || {}; weerplek = await vraag(lees("meta").get("weerplek")) || {}; tips = await vraag(lees("meta").get("tips")) || {}; notas = await vraag(lees("meta").get("notas")) || {};
   nieuws = await vraag(lees("meta").get("nieuws")) || []; recent = await vraag(lees("meta").get("recent")) || [];
   for (const t of nodig()) { const k = await vraag(lees("meta").get("kal:" + t)); if (k) kalenders[t] = k; }
   mengen();
