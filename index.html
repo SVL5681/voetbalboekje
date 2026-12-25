@@ -428,6 +428,9 @@ small.op{color:var(--omhoog)!important}small.neer{color:var(--rood)!important}.m
 .notarij>span>*{display:block}.notarij>span>span{white-space:pre-line;overflow-wrap:anywhere;font-size:.92rem;line-height:1.35;margin-top:2px}.notarij{padding-top:10px;padding-bottom:10px}
 .stand thead th.kolkop{padding:0}.kolkop button{position:relative;display:block;width:100%;min-width:25px;min-height:44px;padding:0 0 0 7px;text-align:right;font:inherit;color:inherit}.kolkop[aria-sort] button{color:var(--inkt);font-weight:750}.kolkop i{position:absolute;right:0;bottom:3px;font-style:normal;font-size:.55rem;line-height:1}.koltip .link{display:inline;padding:6px 0;min-height:0}
 .duokies{display:grid;grid-template-columns:1fr 48px;gap:4px 10px;align-items:center;padding:12px 14px 14px}.duokies label{grid-column:1;font-size:.85rem;color:var(--zacht);min-width:0}.duokies select{margin-top:4px;font-size:1rem;color:var(--inkt);min-width:0;text-overflow:ellipsis}.duokies .rond{grid-column:2;grid-row:1/3;font-size:1.4rem}
+.pploeg{display:flex;align-items:center;gap:8px;min-height:44px;font-weight:600;font-size:.92rem;line-height:1.2;overflow-wrap:anywhere;text-align:left}.pploeg .embleem{width:24px;height:24px;flex:none;margin:0}.eigen .pploeg{font-weight:750}
+.prij{display:grid;grid-template-columns:1fr 46px 46px 1fr;gap:8px;align-items:center;padding:7px 0;font-size:.9rem;line-height:1.25}.prij+.prij{border-top:1px solid var(--rand)}.prij span{min-width:0;overflow-wrap:anywhere}.prij span:first-child{text-align:right}.prij .pscore{margin:0;padding:0;text-align:center;font-weight:700;font-size:1.1rem}
+.ptel{display:flex;align-items:center;gap:12px;min-height:52px;padding:8px 0}.ptel input{width:24px;height:24px;min-height:0;margin:0;flex:none;accent-color:var(--lijn)}
 .alsrij{display:flex;align-items:center;gap:10px;padding:8px 0;min-height:60px}.alsrij+.alsrij{border-top:1px solid var(--rand)}.alsrij>span{flex:1;min-width:0;font-size:.9rem;line-height:1.35;overflow-wrap:anywhere}.alsrij>div{display:flex;gap:6px;flex:none}
 .alsrij button{width:46px;height:46px;border-radius:12px;background:var(--veld);border:2px solid transparent;display:grid;place-items:center}.alsrij button .embleem{width:26px;height:26px;margin:0}.alsrij button i{font-style:normal;font-weight:700;font-size:1.2rem}.alsrij [aria-pressed=true]{border-color:var(--lijn);background:var(--kaart);box-shadow:0 0 0 2px var(--lijn)}
 .alszin{display:flex;align-items:center;gap:10px;margin:0;padding:11px 0;line-height:1.3}.alszin+.alszin{border-top:1px solid var(--rand)}
@@ -882,6 +885,40 @@ function torNu(e){
 }
 const beurt = (d, u) => { const a = aftel(d, u); return a === "Bezig" ? "Nu aan de beurt" : a; };
 const beurtTegel = (d, u) => `<em class="aftel" style="font-style:normal;font-size:.85rem;font-weight:600" data-d="${esc(d)}" data-u="${esc(u)}" data-v="" data-beurt="1">${beurt(d, u)}</em>`;
+/* ---------- Poulestand van een eigen tornooi ----------
+   Je eigen matchen tellen vanzelf mee. Van de andere ploegen vul je hun onderlinge scores in: e.andere = {"sleutelA|sleutelB":[a, b]}.
+   Een match die niet bij de poule hoort (een finale of plaatsingsmatch) krijgt buiten:true. */
+const pouleSleutel = (a, b) => [a, b].sort().join("|");
+function pouleVan(e){
+  if (e.type !== "tornooi") return null;
+  const zij = new Map(); for (const g of opUur(e.games)) { const k = g.tegen && !g.buiten ? tegenSleutel(g.tegen) : ""; if (k && !k.includes("|") && !zij.has(k)) zij.set(k, {id:k, n:g.tegen, c:g.club || ""}); }
+  const l = [...zij.values()]; if (l.length < 2 || l.length > 9) return null;
+  const paren = l.flatMap((a, i) => l.slice(i + 1).map(b => { const [x, y] = [a, b].sort((p, q) => p.id < q.id ? -1 : 1), k = pouleSleutel(x.id, y.id); return {k, x, y, s:e.andere?.[k] || [null, null]}; }));
+  return {ploegen:[{id:"", ...mijnPloeg(e), eigen:true}, ...l], paren};
+}
+const pouleVol = s => s[0] !== null && s[1] !== null;
+function pouleStand(e, p){
+  const m = (h, a, hg, ag) => ({h:{id:h}, a:{id:a}, hg, ag}), l = [...e.games.filter(g => g.tegen && !g.buiten && gespeeld(g) && !isBezig(g)).map(g => m("", tegenSleutel(g.tegen), g.wij, g.zij)), ...p.paren.filter(x => pouleVol(x.s)).map(x => m(x.x.id, x.y.id, ...x.s))];
+  const duel = (a, b) => { const x = balans(l.filter(y => [y.h.id, y.a.id].includes(a.id) && [y.h.id, y.a.id].includes(b.id)), a.id); return x.ds; };
+  const rijen = p.ploegen.map(x => ({...balans(l, x.id), ...x})).sort((a, b) => b.pt - a.pt || b.ds - a.ds || b.vo - a.vo || duel(b, a) || a.n.localeCompare(b.n, "nl"));
+  return `<table><thead><tr><th scope="col"><span class="weg">Plaats</span></th><th scope="col" class="ploeg">Ploeg</th>${[["M","Matchen gespeeld"],["W","Gewonnen"],["G","Gelijk"],["V","Verloren"],["+/-","Doelpuntensaldo"],["Ptn","Punten"]].map(([k, u]) => `<th scope="col"><abbr title="${u}">${k}</abbr></th>`).join("")}</tr></thead><tbody>${rijen.map((x, i) =>
+    `<tr${x.eigen ? ` class="eigen"` : ""}><td>${i + 1}</td><th scope="row"><span class="pploeg">${embleem(x.c)}<span>${esc(x.n)}</span></span></th>${[x.m, x.w, x.g, x.v, plus(x.ds)].map(v => `<td>${v}</td>`).join("")}<td class="slot">${x.pt}</td></tr>`).join("")}</tbody></table>`;
+}
+function pouleBlok(e){
+  const p = pouleVan(e); if (!p) return "";
+  if (!scherm.alles.has("poule") && !p.paren.some(x => x.s.some(v => v !== null))) return `<div class="kaart"><button class="rijknop" data-act="allesvan" data-w="poule">${ic("grafiek")}<span>Poulestand bijhouden<small class="stil" style="display:block">Vul de scores van de andere ploegen in, de app maakt de stand</small></span>${ic("rechts")}</button></div>`;
+  const vak = (x, i) => `<input class="pscore" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off" data-paar="${esc(x.k)}" data-i="${i}" value="${x.s[i] ?? ""}" aria-label="${esc(`Doelpunten ${(i ? x.y : x.x).n}, tegen ${(i ? x.x : x.y).n}`)}">`;
+  return `<h2>Poulestand</h2><div class="kaart stand" id="poulestand" aria-live="polite">${pouleStand(e, p)}</div>
+    <h2>Scores van de andere ploegen</h2><div class="kaart">${p.paren.map(x => `<div class="prij"><span>${esc(x.x.n)}</span>${vak(x, 0)}${vak(x, 1)}<span>${esc(x.y.n)}</span></div>`).join("")}</div>
+    <p class="stil bron" style="padding-top:0">Je eigen matchen tellen vanzelf mee. Ken je een score niet, laat ze dan leeg. Winst is 3 punten, gelijk 1. Bij evenveel punten beslist het doelpuntensaldo, dan de gemaakte goals en dan hun onderlinge match. Een tornooi kan andere regels hebben. Hoort een match niet bij de poule, zoals een finale? Tik bij die match op Wijzig en zet Telt mee uit.</p>`;
+}
+async function pouleScore(v){
+  const e = huidig(), {paar, i} = v.dataset; if (!e || !paar) return;
+  const n = /^\d{1,2}$/.test(v.value.trim()) ? +v.value : null, s = [...(e.andere?.[paar] || [null, null])]; v.value = n ?? ""; if (s[+i] === n) return;
+  s[+i] = n; const andere = {...e.andere}; if (s[0] === null && s[1] === null) delete andere[paar]; else andere[paar] = s;
+  e.andere = andere; scherm.alles.add("poule"); await bewaar(e);
+  const p = pouleVan(e), d = $("#poulestand"); if (p && d) d.innerHTML = pouleStand(e, p);
+}
 function torOverzicht(e){
   if (e.type !== "tornooi" || !e.games.length) return "";
   const {bezig, straks, eerste} = torNu(e), k = eigenMatchen([e]), tel = u => k.filter(x => x.u === u).length, som = v => k.reduce((n, x) => n + x[v], 0), naam = g => esc(g.tegen || "onbekende ploeg");
@@ -2748,6 +2785,7 @@ async function detail(e){
     ${opUur(e.games).map(g => wedstrijdBlok(e, g)).join("")}
     ${e.off ? `<p class="stil bron" style="padding-top:0">${e.games[0].off ? "Officiële uitslag." : e.toon ? "De officiële uitslag verschijnt hier zodra de bond ze publiceert." : "De bond publiceert voor deze reeks bewust geen scores. Wat je hier invult, zie alleen jij."}</p>` : ""}
     ${e.type === "tornooi" ? `<div class="kaart">${rij("match","plus","Match toevoegen")}${rij("programma","tekst","Heel programma toevoegen")}</div>` : ""}
+    ${pouleBlok(e)}
     ${eigenDuels(e)}
     ${(x => x ? `</main>${x}<main>` : "")(e.type === "wedstrijd" ? ookDieDag(e.thuis ? e.ploegClub : e.club, e.datum, e.uur, e.off) : "")}
     <h2>Foto's</h2><div class="kaart">
@@ -3282,6 +3320,7 @@ function matchForm(g){
   $("#formdlg").innerHTML = `<form data-form="match" data-id="${esc(g?.id)}">${formKop(g ? "Match wijzigen" : "Nieuwe match")}<div class="inhoud">
     <div class="kaart"><label>Tegenstander<input name="tegen" required maxlength="80" value="${esc(g?.tegen)}" autocomplete="off" list="tegenkeuzes"></label>${tegenKeuzes()}${kiesVeld(g?.club)}
     <div class="duo"><label>Uur<input type="time" name="uur" value="${esc(g?.uur)}"></label><label>Veld<input name="veld" maxlength="30" value="${esc(g?.veld)}" autocomplete="off"></label></div></div>
+    <div class="kaart"><label class="ptel"><input type="checkbox" name="poule" value="1"${g?.buiten ? "" : " checked"}><span>Telt mee in de poulestand<small class="stil" style="display:block">Zet uit voor een finale of plaatsingsmatch</small></span></label></div>
     ${g ? `<div class="kaart"><button type="button" class="rijknop gevaar" data-act="matchweg" data-id="${esc(g.id)}">${ic("bak")}<span>Match verwijderen</span></button></div>` : ""}</div>
     <div class="voet"><button class="groot">Opslaan</button></div></form>`;
   $("#formdlg").showModal();
@@ -3389,6 +3428,7 @@ addEventListener("change", ev => {
     const h = $("#duoh"), a = $("#duoa"), was = [h, a].map(x => [...x.options].find(o => o.defaultSelected)?.value), i = ev.target === h ? 0 : 1, n = [h.value, a.value]; if (n[0] === n[1]) n[1 - i] = was[i];
     const id = ev.target.id; scherm.duo = {r:h.closest("[data-reeks]")?.dataset.reeks, h:n[0], a:n[1]}; tekenRijen().then(() => document.getElementById(id)?.focus({preventScroll:true}));
   }
+  if (ev.target.matches(".pscore")) pouleScore(ev.target).catch(x => { console.error(x); meld("Opslaan is niet gelukt"); });
   if (ev.target.id === "streekregio") { inst = {...inst, streek:+ev.target.value}; scherm.streekPl = ""; metaPut("inst", inst).catch(console.warn); laadStreek(); teken(); }
   if (ev.target.id === "streekplaats") { scherm.streekPl = ev.target.value; teken(); }
   if (ev.target.id === "eigenkleur") zetKleur({kleur:ev.target.value.toLowerCase(), wissel:false});
@@ -3446,6 +3486,11 @@ addEventListener("submit", async ev => {
     if (f.dataset.form === "match") {
       if (!d.tegen) return meld("Vul een tegenstander in");
       const e = huidig(), oud = e.games.find(g => g.id === f.dataset.id);
+      d.buiten = !d.poule; delete d.poule;
+      const van = oud && tegenSleutel(oud.tegen || ""), naar = tegenSleutel(d.tegen);
+      if (van && van !== naar && e.andere && !e.games.some(g => g !== oud && tegenSleutel(g.tegen || "") === van)) {      // andere naam voor dezelfde ploeg: de poulescores gaan mee
+        const n = {}; for (const [k, s] of Object.entries(e.andere)) { const q = k.split("|"); if (!q.includes(van)) { n[k] = s; continue; } const [x, y] = q.map(z => z === van ? naar : z); if (x !== y) n[pouleSleutel(x, y)] = x < y ? s : [s[1], s[0]]; } e.andere = n;
+      }
       if (oud) Object.assign(oud, d); else e.games.push(leegMatch(d));
       await bewaar(e);
       $("#formdlg").close();
@@ -3825,9 +3870,9 @@ function leesKopie(tekst){
   const ev = b.events.map(e => {
     if (!s(e.id) || !/^\d{4}-\d\d-\d\d$/.test(e.datum) || isNaN(dag(e.datum)) || !Array.isArray(e.games)) throw new Error("Beschadigde kopie");
     const type = e.type === "tornooi" ? "tornooi" : "wedstrijd";
-    const games = e.games.map(g => { const wij = n(g.wij), k = g.klok, tijd = v => Number.isFinite(v) && v >= 0; return {...(wij !== null && k && tijd(k.start) && tijd(k.acc) && {klok:{start:k.start, van:tijd(k.van) && k.van ? k.van : null, acc:k.acc, eind:k.eind === true}, loop:lijst(g.loop).filter(x => ["wij","zij"].includes(x?.w)).slice(0, 99).map(x => ({w:x.w, m:n(x.m)}))}), id:s(g.id) || nieuwId(), tegen:s(g.tegen), club:club(g.club), uur:uur(g.uur), veld:s(g.veld), wij, zij:wij === null ? null : n(g.zij) ?? 0, eigen:wij === null ? null : n(g.eigen) ?? 0}; });
+    const games = e.games.map(g => { const wij = n(g.wij), k = g.klok, tijd = v => Number.isFinite(v) && v >= 0; return {...(wij !== null && k && tijd(k.start) && tijd(k.acc) && {klok:{start:k.start, van:tijd(k.van) && k.van ? k.van : null, acc:k.acc, eind:k.eind === true}, loop:lijst(g.loop).filter(x => ["wij","zij"].includes(x?.w)).slice(0, 99).map(x => ({w:x.w, m:n(x.m)}))}), ...(g.buiten === true && {buiten:true}), id:s(g.id) || nieuwId(), tegen:s(g.tegen), club:club(g.club), uur:uur(g.uur), veld:s(g.veld), wij, zij:wij === null ? null : n(g.zij) ?? 0, eigen:wij === null ? null : n(g.eigen) ?? 0}; });
     if (type === "wedstrijd" && !games.length) games.push(leegMatch());
-    return {id:e.id, ...(isNr(e.off) && {off:e.off}), type, titel:s(e.titel), club:club(e.club), thuis:!!e.thuis, datum:e.datum, samen:uur(e.samen), uur:uur(e.uur), plaats:s(e.plaats), notitie:s(e.notitie), games, ...(s(e.ploeg) && {ploeg:s(e.ploeg), ploegClub:club(e.ploegClub)})};
+    return {id:e.id, ...(isNr(e.off) && {off:e.off}), type, titel:s(e.titel), club:club(e.club), thuis:!!e.thuis, datum:e.datum, samen:uur(e.samen), uur:uur(e.uur), plaats:s(e.plaats), notitie:s(e.notitie), games, ...(type === "tornooi" && e.andere && typeof e.andere === "object" && {andere:Object.fromEntries(Object.entries(e.andere).filter(([k, v]) => /^[^|]+\|[^|]+$/.test(k) && Array.isArray(v) && v.length === 2).slice(0, 60).map(([k, v]) => [k, v.map(n)]))}), ...(s(e.ploeg) && {ploeg:s(e.ploeg), ploegClub:club(e.ploegClub)})};
   });
   const fotos = b.fotos.filter(f => s(f.id) && s(f.eventId) && /^data:image\/jpeg;base64,/.test(f.data)).map(({id,eventId,data}) => ({id,eventId,data}));
   const getip = Object.fromEntries(Object.entries(b.tips && typeof b.tips === "object" && !Array.isArray(b.tips) ? b.tips : {}).filter(([id, x]) => isNr(id) && ["h","g","a"].includes(x?.k) && /^\d{4}-\d\d-\d\d$/.test(x.d)).map(([id, x]) => [id, {k:x.k, d:x.d, u:uur(x.u), h:s(x.h), a:s(x.a), s:Array.isArray(x.s) && x.s.length === 2 && x.s.every(v => n(v) !== null) ? x.s : null}]));
